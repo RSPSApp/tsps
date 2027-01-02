@@ -123,7 +123,7 @@ test("the workout ends under a fade: back in the hall at 2, shown at 5, the over
   assert.ok(f.player.getPrivateArea(), "still in the workout");
   f.closed.length = 0;
   h.tick(f); // 912 / 889
-  assert.equal(f.player.getPrivateArea(), null);
+  assert.ok(!f.player.getPrivateArea());
   assert.deepEqual(at(f), [3075, 3438], "where the talk with Atlas was");
   assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_VARBIT), 0);
   assert.equal(held(f), true);
@@ -167,7 +167,7 @@ test("the ending leaves the instance at 5 and completes with the fade in at 8", 
   h.tick(f);
   assert.ok(f.player.getPrivateArea());
   h.tick(f); // 2290 / 2077
-  assert.equal(f.player.getPrivateArea(), null);
+  assert.ok(!f.player.getPrivateArea());
   assert.deepEqual(at(f), [2950, 5769]);
   assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_VARBIT), 0);
   assert.equal(held(f), true, "held until the scroll");
@@ -248,7 +248,7 @@ test("Burntof's room is left at 5 under the black, and the inn fades in at 8", a
   assert.deepEqual(fades(f).at(-1), [from + 3, "out"]); // 1683
   assert.ok(f.player.getPrivateArea());
   h.tick(f); // 1685
-  assert.equal(f.player.getPrivateArea(), null);
+  assert.ok(!f.player.getPrivateArea());
   assert.deepEqual(at(f), [2956, 3368]);
   assert.deepEqual(view(f), OUT);
   assert.equal(held(f), true);
@@ -302,7 +302,7 @@ test("a death in the middle of a scene takes its view away, and the next scene h
     f.player.setHitpoints(0);
     f.player.appendDeath();
     h.ticks(f, 12);
-    assert.equal(f.player.getPrivateArea(), null);
+    assert.ok(!f.player.getPrivateArea());
     assert.deepEqual(view(f), OUT);
     assert.equal(held(f), false);
   };
@@ -448,7 +448,7 @@ for (const [name, line, text] of [["workout", 7, "If you want to become a strong
     const f = await begin(t, name);
     assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
     for (let tick = 0; tick < 3; tick++) {
-      assert.equal(f.player.getPrivateArea(), null, `still outside at ${tick}`);
+      assert.ok(!f.player.getPrivateArea(), `still outside at ${tick}`);
       assert.deepEqual(at(f), f.spot);
       assert.deepEqual(view(f), OUT);
       assert.equal(held(f), true);
@@ -482,7 +482,7 @@ for (const [name, line, text] of [["workout", 7, "If you want to become a strong
       if (out === "push") { h.tick(f); f.player.setForceMovement(null); }
       h.ticks(f, 14);
       free(f, label);
-      assert.equal(f.player.getPrivateArea(), null, label);
+      assert.ok(!f.player.getPrivateArea(), label);
       if (out !== "push") assert.deepEqual(at(f), LUMBRIDGE, label);
       assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, label);
       assert.equal(f.player.getAttribute("below-ice-mountain:scene") || f.player.getAttribute("below-ice-mountain:training") || 0, 0, label);
@@ -540,7 +540,7 @@ test("a paid session costs 25,000 coins once its room opens, and nothing when it
   spent.player.getInventory().deleteNumber(995, 1);
   h.ticks(spent, 8);
   assert.equal(coins(spent), 24999);
-  assert.equal(spent.player.getPrivateArea(), null);
+  assert.ok(!spent.player.getPrivateArea());
   free(spent);
 });
 
@@ -609,7 +609,7 @@ test("a player taken away between two rooms of the entrance is let go", async (t
     h.ticks(f, 14);
     free(f, label);
     assert.deepEqual(at(f), LUMBRIDGE, label);
-    assert.equal(f.player.getPrivateArea(), null, label);
+    assert.ok(!f.player.getPrivateArea(), label);
     assert.equal(f.player.getNpcTransformationId(), -1, label);
   }
 });

@@ -5932,6 +5932,7 @@ for (const inProgress of [false, true]) for (const sessions of [1, 2, 3]) {
         assert.ok(!done(f, "pay-atlas-to-re-train-you"));
         assert.ok(lines.some(line => /don't have enough money/.test(line)), String(lines));
       } else {
+        await ticks(f, 3); // the room opens, and is paid, under the black
         assert.equal(inventory.getAmount(core.ItemIdentifiers.COINS), 0, "the real paid-training action takes exactly 25,000");
         assert.ok(done(f, "pay-atlas-to-re-train-you"), String(f.messages));
         assert.equal(f.player.getAttribute("below-ice-mountain:training"), 1);

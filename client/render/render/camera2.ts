@@ -224,6 +224,7 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
             px = cameraTarget.x;
             py = cameraTarget.y;
         }
+        const free = cameraTarget?.height !== undefined;
         const playerX = px / 128;
         const playerZ = py / 128;
 
@@ -254,10 +255,10 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
         const onWorldEntity = host.getControlledPlayerWorldViewId() >= 0;
         // Pitch pressure eases on the client-cycle timebase like the focal point;
         // per-frame easing would converge several times faster than OSRS at high refresh rates.
-        if (!onWorldEntity) {
+        if (!onWorldEntity && !free) {
             host.updateCameraTerrainPitchPressure(focalSubX, focalSubZ, basePlane, smoothingCycles);
         } else {
-            // On a world entity (ship) the deck is flat; let pressure decay to the minimum
+            // On a world entity (ship) the deck is flat, and a free camera doesn't mind hills; let pressure decay to the minimum
             // so it doesn't artificially restrict the camera pitch.
             for (let i = 0; i < smoothingCycles; i++) {
                 const current = host.cameraTerrainPitchPressure | 0;
@@ -271,7 +272,7 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
 
         const camera = host.osrsClient.camera;
         if (
-            host.osrsClient.clientPlugins.handleCameraFollow({
+            !free && host.osrsClient.clientPlugins.handleCameraFollow({
                 camera,
                 playerX,
                 playerY: playerHeightSample.valid ? playerHeightSample.height : undefined,
@@ -350,12 +351,12 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
 
         // If height data isn't valid yet (map not loaded), skip Y updates entirely.
         // This prevents the camera from snapping to height=0 then jumping when data loads.
-        if (!playerHeightSample.valid) {
+        if (!playerHeightSample.valid && !free) {
             return;
         }
 
         const focusHeightTiles = (host.osrsClient.camFollowHeight | 0) / 128.0;
-        const targetY = playerHeightSample.height - focusHeightTiles;
+        const targetY = cameraTarget?.height ?? playerHeightSample.height - focusHeightTiles;
         camera.setFocalPoint(targetX, targetY, targetZ);
         // Camera Y is purely the orbit position around the focal point; terrain clipping is
         // handled by the pitch clamp pressure, never by raising the camera off its orbit.

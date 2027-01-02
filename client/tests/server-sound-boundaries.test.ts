@@ -25,7 +25,7 @@ new Function("subscribeSound", ts.transpileModule(source.slice(start, end), {
     compilerOptions: { target: ts.ScriptTarget.ES2020 },
 }).outputText).call({ soundEffectSystem: system, updateSoundListener() {
     if (receiptListener) system.updateListenerPosition(...receiptListener);
-}, getControlledPlayerMovementTile() { return receiptTile; }, getCameraTargetPosition() { return cameraTarget; } }, (cb: typeof receive) => { receive = cb; return () => {}; });
+}, getControlledPlayerMovementTile() { return receiptTile; }, getSpectatedPosition() { return cameraTarget; } }, (cb: typeof receive) => { receive = cb; return () => {}; });
 
 system.updateListenerPosition(64, 64, 0);
 receive!({ soundId: 513, x: 0, y: 0, level: 0, loops: 1, delay: 0, radius: 0 });

@@ -82,11 +82,11 @@ export function getControlledPlayerWorldViewId(renderer: WebGPURenderer): number
  */
 /** Higher ground near the focal point raises the minimum pitch, as on WebGL (camera2.ts). */
 function updateTerrainPitchPressure(
-    renderer: WebGPURenderer, basePlane: number, onWorldEntity: boolean, cycles: number,
+    renderer: WebGPURenderer, basePlane: number, level: boolean, cycles: number,
 ): void {
     if (cycles <= 0) return;
-    if (onWorldEntity) {
-        // A deck is flat: the pressure only decays, so it doesn't hold the pitch up at sea.
+    if (level) {
+        // A deck is flat, and a free camera doesn't mind hills: the pressure only decays, so it doesn't hold the pitch up at sea.
         if (renderer.cameraTerrainPitchPressure > PITCH_PRESSURE_MIN) {
             renderer.cameraTerrainPitchPressure =
                 stepPitchPressure(renderer.cameraTerrainPitchPressure, PITCH_PRESSURE_MIN, cycles);
@@ -152,6 +152,7 @@ function followPlayer(
         px = cameraTarget.x;
         py = cameraTarget.y;
     }
+    const free = cameraTarget?.height !== undefined;
     const playerX = px / 128;
     const playerZ = py / 128;
 
@@ -175,14 +176,14 @@ function followPlayer(
     const followClock = worldViewId >= 0 ? osrsClient.getFrameCycle() : getClientCycleFloat();
     const smoothingCycles = easeFollowFocal(renderer, px, py, followClock);
 
-    updateTerrainPitchPressure(renderer, basePlane, worldViewId >= 0, smoothingCycles);
+    updateTerrainPitchPressure(renderer, basePlane, worldViewId >= 0 || free, smoothingCycles);
 
     const targetX = renderer.followCamFocalXSub / 128;
     const targetZ = renderer.followCamFocalZSub / 128;
     const camera = osrsClient.camera;
     // A plugin camera (the backquote third-person view) places the camera itself.
     if (
-        osrsClient.clientPlugins.handleCameraFollow({
+        !free && osrsClient.clientPlugins.handleCameraFollow({
             camera,
             playerX,
             playerY: playerHeightSample.valid ? playerHeightSample.height : undefined,
@@ -316,12 +317,12 @@ function followPlayer(
     }
     camera.snapToPosition(desiredPosX, undefined, desiredPosZ);
 
-    if (!playerHeightSample.valid) {
+    if (!playerHeightSample.valid && !free) {
         return;
     }
 
     const focusHeightTiles = (osrsClient.camFollowHeight | 0) / 128.0;
-    const targetY = playerHeightSample.height - focusHeightTiles;
+    const targetY = cameraTarget?.height ?? playerHeightSample.height - focusHeightTiles;
         camera.setFocalPoint(targetX, targetY, targetZ);
     const desiredPosY = Math.round((targetY - forward[1] * dist) * 128) / 128;
     camera.snapToPosition(undefined, desiredPosY, undefined);

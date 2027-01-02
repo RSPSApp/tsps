@@ -13,7 +13,7 @@ const FOREST = [2290, 3146, 0], ELF_TILE = [2291, 3146, 0];
 const BY_THE_CHALICE = [2604, 9901, 0], CRYSTAL_TILE = [2604, 9902, 0];
 const CRYSTAL = 5248, GROW = 1635, DIG = 830, DROP = 827, DIG_SOUND = 1747, BUSY = 12393, ISLWYN_FORM = 9051;
 const DIG_TEXT = "You dig a small hole with your spade.", DROP_TEXT = "You drop the crystal seed in the hole.";
-const SCROLL = 153, RATING = 983;
+const SCROLL = 153, RATING = 983, EQUIPMENT_STATS = 84;
 const HEADS = [(231 << 16) | 2, (217 << 16) | 2];
 const LAST_LINE = "Now, let us know when you are ready to be taken to Arianwyn.";
 const BOW = "Shields are for wimps! Give me the bow!";
@@ -193,6 +193,17 @@ test("a second Plant, on the same tick or during the planting, does nothing (B t
   assert.deepEqual(f.messages.map((m) => [m.tick, m.text]), [[0, DIG_TEXT], [2, DROP_TEXT]]);
   assert.equal(count(f, I.CONSECRATION_SEED_2), 1, "one seed is planted");
   assert.equal(h.stage(f), 5);
+  h.ticks(f, 20);
+});
+
+test("planting closes a window that is open and then plays out", async (t) => {
+  const f = planter(t);
+  f.player.getPacketSender().sendInterface(EQUIPMENT_STATS);
+  await clickPlant(f);
+  assert.equal(f.player.getInterfaceId(), -1);
+  h.ticks(f, 4);
+  assert.equal(h.stage(f), 5);
+  assert.ok(free(f));
   h.ticks(f, 20);
 });
 

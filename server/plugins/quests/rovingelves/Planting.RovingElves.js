@@ -35,6 +35,7 @@ function createPlanting({ Animation, CountdownTask, GameObject, Location, Object
   /** Plays it; `planted()` runs as the crystal grows. */
   return function plant(player, planted) {
     const tile = freeSide(player);
+    player.getPacketSender().sendInterfaceRemoval(); // a window open over the pack
     let crystal = null;
     const clear = () => ObjectManager.deregister(crystal, true);
     ObstacleRunner.run({ player }, [

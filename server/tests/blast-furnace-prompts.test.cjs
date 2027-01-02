@@ -494,6 +494,25 @@ test("belt No keeps ore, Yes asks again, and option two remembers only a success
   assert.equal(f.state.conveyor.reduce((n, load) => n + load.count, 0) + f.state.ores[453], 13);
 });
 
+for (const kind of ["belt", "coffer"]) test(`the ${kind} asks its question after a PIN that takes three ticks to type`, async t => {
+  const Common = require("../plugins/interface/bankpin/Common.BankPin");
+  const f = actor(t, kind);
+  Common.set(f.player, "settings", 1);
+  Common.set(f.player, "hash", Common.hash(f.player, "1739"));
+  f.player.getSkillManager().setCurrentLevel(h.core.Skill.SMITHING, 45, false);
+  f.state.permitUntil = Date.now() + 60000;
+  f.player.getInventory().adds(453, 1);
+  if (kind === "belt") await h.clickObject(f, 9100, [1943, 4967]);
+  else await coffer(f);
+  assert.equal(f.player.getInterfaceId(), 213);
+  h.ticks(f, 3);
+  await amount(f, 1739);
+  const question = h.shown(f)?.text;
+  assert.match(question ?? "", kind === "belt" ? /^Yes\|Yes, and don't ask again\.\|No$/ : /coins\.\|Cancel$/);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f)?.text, question, "and it stays");
+});
+
 test("belt rejects superseded busy and movement holds and leaves their owners alone", async () => {
   for (const replace of [
     f => sender(f).sendVarbit(12393, 1),

@@ -1,0 +1,249 @@
+{
+  "item": "Economy, trading & banking/Bank PIN",
+  "note": "2026-12-31, Bank PIN Part 1: Tool Leprechaun Exchange shows Leprechaun Protection, covers the inventory and opens storage on the successful entry tick (rsprox.com 6d317d496ad5423caa69833f97fe1cab t381-386). The bank, the Grand Exchange, a house portal's Build mode, Recover-boat, Clan Info, bonds, the Seed Vault, Fossil Storage, Customise-boat, the costume room, a servant's fetch and the Leagues shop open on the tick of the right PIN too (recordings below). Every other feature behind the PIN takes the same path without a recording we know of: inferred. Stale replies and interrupted callbacks are local safeguards. Verified by server/tests/bank-pin-interruptions.test.cjs and the Bank PIN and save suites. All four task statuses unchanged.",
+  "implementedIn": ["server/plugins/interface/bankpin/Windows.BankPin.js", "server/tests/bank-pin-interruptions.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "protected-actions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6d317d496ad5423caa69833f97fe1cab",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 429",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tool Leprechaun op 3 at t381. At t382 script 2524, keypad 213, inventory overlay 907, forgotten visible, Leprechaun Protection title and PIN instruction. Busy 12393 rises at t383. At t386 success message, keypad close, inventory 149, sound 2274 and storage 125/126."
+            ]
+          },
+          {
+            "id": "239/4280",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank, at a banker: keypad t10, busy t11, right PIN t12."
+            ]
+          },
+          {
+            "id": "237/4085",
+            "visibility": "local",
+            "revision": 237,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank, at a banker: keypad t23, busy t24, right PIN t25."
+            ]
+          },
+          {
+            "id": "238/4237",
+            "visibility": "local",
+            "revision": 238,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank, at a booth: keypad t6, busy t7, right PIN t9."
+            ]
+          },
+          {
+            "id": "236/3949",
+            "visibility": "local",
+            "revision": 236,
+            "captureDate": null,
+            "worldActivity": "normal world 420",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bank: keypad t356, busy t357, right PIN t359."
+            ]
+          },
+          {
+            "id": "229/689",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange clerk: keypad t37, right PIN t40. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "239/4254",
+            "visibility": "local",
+            "revision": 239,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange clerk: keypad t62, busy t63, right PIN t66."
+            ]
+          },
+          {
+            "id": "233/3250",
+            "visibility": "local",
+            "revision": 233,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Grand Exchange clerk: keypad t8099, right PIN t8102. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "229/2593",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "House portal Build mode: keypad t6, right PIN t9, when the house loads. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "235/1037",
+            "visibility": "local",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Recover-boat: keypad t58, busy t59, right PIN and the boat list (934) t61."
+            ]
+          },
+          {
+            "id": "229/2778",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 350",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Clan Info: keypad t38, right PIN and the clan window (690) t42. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "229/2517",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bonds, from the settings tab: keypad titled Old School Bonds t16 and t32, right PIN and the bond window (861) t35."
+            ]
+          },
+          {
+            "id": "231/2979",
+            "visibility": "local",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Bonds, from the settings tab: keypad t266, right PIN and the bond window (861) t273."
+            ]
+          },
+          {
+            "id": "238/4222",
+            "visibility": "local",
+            "revision": 238,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Seed Vault at the Farming Guild: clicked t148, keypad titled Seed Vault t149, busy t150, right PIN and the vault (631, 630) t156."
+            ]
+          },
+          {
+            "id": "231/712",
+            "visibility": "local",
+            "revision": 231,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Fossil Storage: keypad titled Fossil Storage t650, right PIN and the storage (605, 610) t701. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "235/934",
+            "visibility": "local",
+            "revision": 235,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Customise-boat: keypad titled Shipyard t354, right PIN and the boat list (934) t360. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "229/2808",
+            "visibility": "local",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Costume room storage in a house: keypad titled Housing Security System t23, right PIN and the storage (675, 674) t26. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "230/303",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Servant, Bring something from the bank: keypad titled Bank of Gielinor t73, right PIN and the cook's answer (231) t76. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "230/2935",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Servant, the same: keypad t294, right PIN and the answer t299. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "230/2937",
+            "visibility": "local",
+            "revision": 230,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Servant, the same: keypad t66, right PIN and the answer t69. Busy 12393 is not sent."
+            ]
+          },
+          {
+            "id": "227/1000147",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Leagues Rewards Shop, title and tick only: keypad t524, right PIN and the shop t533. The inventory is covered by 268 there."
+            ]
+          }
+        ],
+        "removeUncovered": ["The bank and nearly all of the Wiki's listed actions call the guard; the Arena recruitment board was not identified."],
+        "uncovered": ["Inferred from the recorded ones: every other protected action (coffers, other reward shops, other storage, pets, STASH units). They, and the Arena recruitment board, still need normal-world checks. Live's Last Man Standing coffer asks for the PIN too, titled Coffer (rsprox.net 428 t1614-1619); ours does not yet. Tool Leprechaun cancellation, deposit routes and busy continuity into storage remain uncaptured or unmatched."],
+        "notes": "In every recording listed but the league one the keypad covers the inventory (907), and the right PIN gives the success line, keypad close, inventory 149, sound 2274 and what was asked for on one tick. A click in that turn comes after the opening, so a walk or Esc then closes the window. Choosing or changing a PIN keeps its own timing."
+      }
+    ]
+  }
+}

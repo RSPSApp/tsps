@@ -587,6 +587,7 @@ test('the recovery delay and the logout behaviour toggle; stay unlocked within 5
   time += 6 * 60 * 1000;
   Settings.login({ player });
   assert.equal(Common.isUnlocked(player), false);
+  Settings.show(player); // The previous session's settings closed at logout.
   click(player, u().settings.logoutToggle);
   enter(player, '1234');
   tick();
@@ -801,15 +802,30 @@ test('the guard: no PIN or an entered one passes; a locked PIN asks under the fe
   assert.equal(player.messages.at(-1), 'You have correctly entered your PIN.');
   // As live (rsprox-689-rev229): the guarded feature's correct PIN plays synth 2274 too.
   assert.ok(player.sounds.includes(2274), 'synth 2274 plays on a guarded correct PIN');
-  assert.equal(resumed, 0, 'a tick later');
-  tick();
-  assert.equal(resumed, 1);
+  assert.equal(resumed, 1, 'on the same tick (rsprox-689-rev229 t40)');
+  tick(3);
+  assert.equal(resumed, 1, 'once');
   const next = { player, feature: 'stash', resume: () => assert.fail('already entered') };
   Guard.guard(next);
   assert.equal(next.locked, undefined, 'entered once for the session');
   const bank = { player, allow: null, source: 'open' };
   Settings.canBank(bank);
   assert.equal(bank.allow, null, 'the bank too');
+});
+
+test('Fossil Storage, Customise-boat, the costume room, a servant and the Leagues shop ask under their recorded titles', () => {
+  const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
+  // rsprox.net 712 t650, 934 t354, 2808 t23, 303 t73; the Leagues title is from a league world's local recording.
+  for (const [feature, title] of [['fossil-storage', 'Fossil Storage'], ['customise-boat', 'Shipyard'], ['poh-costume-room', 'Housing Security System'],
+    ['servant', 'Bank of Gielinor']]) {
+    const player = withPin('1111');
+    Guard.guard({ player, feature, resume() {} });
+    assert.equal(player.strings[u().keypad.title], title);
+  }
+  const player = withPin('1111'), event = { player, shopId: 1450, allow: null };
+  Guard.canShop(event);
+  assert.equal(event.allow, false);
+  assert.equal(player.strings[u().keypad.title], 'Leagues Rewards Shop');
 });
 
 test('an unlisted feature shows the bank title; a locked-out player gets no keypad', () => {
@@ -1004,7 +1020,7 @@ test('every ordinary watering-can state requires a PIN before a tool deposit', t
   }
 });
 
-test('the guard resumes `delay` ticks after the right PIN: 0 at once, 1 by default', () => {
+test('the guard resumes `delay` ticks after the right PIN: at once without one', () => {
   const Guard = require('../plugins/interface/bankpin/Guard.BankPin');
   const now = withPin('1111');
   let resumed = 0;

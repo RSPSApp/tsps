@@ -55,6 +55,11 @@ function tutorialPlayer(progress, x = 3102, y = 3095) {
       // Unset vars read 0: Adam (311) resolves his name through a varbit transform from rev 242.
       if (key === "getVarbit" || key === "getVarp") return 0;
       if (key === "getChatboxGroupId") return -1; // no chatbox tracking here
+      if (key === "getSubInterfaceAt") return null; // nor mounts
+      if (key === "hasInputPrompt") return !!(player.getEnteredAmountAction() || player.getEnteredSyntaxAction());
+      // The main window and its prompt, which the PIN keypad checks before it takes an answer.
+      if (key === "sendInterface") player.setInterfaceId(args[0]);
+      if (key === "sendInterfaceRemoval") { player.setInterfaceId(-1); player.setEnteredAmountAction(null); player.getDialogueManager().reset(); }
       if (key === "sendMessage") sent.messages.push(args[0]);
       else sent.texts.push(...args.filter((arg) => typeof arg === "string"));
       if (key === "sendConfig") sent.varps.set(args[0], args[1]);
@@ -907,6 +912,12 @@ async function openTutorSetup(player, sent) {
   assert.ok(sent.interfaces.includes(890), "the tutor opens the setup");
 }
 
+/** The main window goes first, then the plugins hear of it, as a real close does. */
+function closeWindow(player, interfaceId) {
+  player.setInterfaceId(-1);
+  PluginManager.emitCustomEvent("interface:closed", { player, interfaceId });
+}
+
 const TUTOR_LAST_LINE = "Make sure you've got your Ironman settings all sorted";
 
 test("closing the Ironman tutor's setup plays his closing line, also after the PIN message reopens it (rsprox 241/900087, tick 864)", async () => {
@@ -914,7 +925,7 @@ test("closing the Ironman tutor's setup plays his closing line, also after the P
   const { player, sent } = tutorialPlayer(620, 3132, 3085);
   await openTutorSetup(player, sent);
   assert.ok(!dialogueTexts(player).includes(TUTOR_LAST_LINE), "not while the setup is up");
-  PluginManager.emitCustomEvent("interface:closed", { player, interfaceId: 890 });
+  closeWindow(player, 890);
   await flush();
   assert.ok(dialogueTexts(player).includes(TUTOR_LAST_LINE), "closing the setup plays his next line");
 
@@ -927,7 +938,7 @@ test("closing the Ironman tutor's setup plays his closing line, also after the P
   assert.equal(chooserSent.interfaces.at(-1), 890, "the setup is shown again");
   await flush();
   assert.equal(chooser.getDialogueManager().getCurrent?.() ?? null, null, "nothing said while it is up");
-  PluginManager.emitCustomEvent("interface:closed", { player: chooser, interfaceId: 890 });
+  closeWindow(chooser, 890);
   await flush();
   assert.ok(dialogueTexts(chooser).includes(TUTOR_LAST_LINE), "closing the reopened setup plays his line");
 });
@@ -970,7 +981,7 @@ test("cancelling the keypad, a mismatched PIN or closing it leaves the setup cho
 
   click(player, IRONMAN_SETUP_HARDCORE);
   player.getEnteredAmountAction().execute(1);
-  PluginManager.emitCustomEvent("interface:closed", { player, interfaceId: 213 });
+  closeWindow(player, 213);
   await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(sent.interfaces.at(-1), 890, "the setup comes back after closing the keypad");

@@ -12,6 +12,7 @@
  *   While a first PIN is coming it asks once a login whether it was wanted.
  */
 const Common = require("./Common.BankPin");
+const Windows = require("./Windows.BankPin");
 const Keypad = require("./Keypad.BankPin");
 
 const OPEN_TARGET = "Bank PIN";
@@ -27,6 +28,7 @@ function days(player) {
 
 /** Players with a yes/no question on the settings screen -> what each answer does: { yes, no }. */
 const asking = new WeakMap();
+const displayedLayer = new WeakMap();
 
 /** A yes/no question (bank-pin.json `questions`) in place of the settings. Closing it answers nothing. */
 function ask(player, name, answers, values = {}) {
@@ -35,12 +37,14 @@ function ask(player, name, answers, values = {}) {
   const { question, yes, no } = Common.data.questions[name];
   const sender = player.getPacketSender();
   sender.sendInterfaceRemoval();
-  sender.sendInterface(groups.settings);
-  sender.sendInterfaceDisplayState(u.root, true);
-  sender.sendInterfaceDisplayState(u.warning, false);
-  sender.sendString(Common.fill(question, values), u.question);
-  if (yes) sender.sendString(yes, u.yes);
-  if (no) sender.sendString(no, u.no);
+  Windows.present(player, groups.settings, () => {
+    sender.sendInterface(groups.settings);
+    sender.sendInterfaceDisplayState(u.root, true);
+    sender.sendInterfaceDisplayState(u.warning, false);
+    sender.sendString(Common.fill(question, values), u.question);
+    if (yes) sender.sendString(yes, u.yes);
+    if (no) sender.sendString(no, u.no);
+  });
   asking.set(player, answers);
 }
 
@@ -62,22 +66,25 @@ function show(player, message = null) {
   const pending = Common.pendingPin(player) || Common.pendingDelete(player);
   sender.sendInterfaceRemoval();
   asking.delete(player);
-  sender.sendInterface(groups.settings);
-  sender.sendInterfaceDisplayState(u.root, false);
-  sender.sendInterfaceDisplayState(u.warning, true);
-  const status = Common.pendingDelete(player) ? texts.pendingDelete : Common.pendingPin(player) ? texts.pendingPin : has ? texts.hasPin : texts.noPin;
-  sender.sendString(status, u.status);
-  sender.sendString(days(player), u.delay);
-  sender.sendString(Common.staysUnlocked(player) ? texts.lockAfter : texts.alwaysLock, u.logout);
-  const fallback = Common.pendingDelete(player)
-    ? Common.fill(texts.pendingDeleteMessage, { time: Common.timeUntil(Common.get(player, "deleteAt")) })
-    : Common.pendingPin(player)
-      ? Common.fill(has ? texts.pendingChangeMessage : texts.pendingMessage, { time: Common.timeUntil(Common.get(player, "pendingAt")) })
-      : texts.message;
-  sender.sendString(message ?? fallback, u.message);
-  sender.sendInterfaceDisplayState(u.noPin, pending || has);
-  sender.sendInterfaceDisplayState(u.hasPin, pending || !has);
-  sender.sendInterfaceDisplayState(u.pending, !pending);
+  displayedLayer.set(player, pending ? "pending" : has ? "hasPin" : "noPin");
+  Windows.present(player, groups.settings, () => {
+    sender.sendInterface(groups.settings);
+    sender.sendInterfaceDisplayState(u.root, false);
+    sender.sendInterfaceDisplayState(u.warning, true);
+    const status = Common.pendingDelete(player) ? texts.pendingDelete : Common.pendingPin(player) ? texts.pendingPin : has ? texts.hasPin : texts.noPin;
+    sender.sendString(status, u.status);
+    sender.sendString(days(player), u.delay);
+    sender.sendString(Common.staysUnlocked(player) ? texts.lockAfter : texts.alwaysLock, u.logout);
+    const fallback = Common.pendingDelete(player)
+      ? Common.fill(texts.pendingDeleteMessage, { time: Common.timeUntil(Common.get(player, "deleteAt")) })
+      : Common.pendingPin(player)
+        ? Common.fill(has ? texts.pendingChangeMessage : texts.pendingMessage, { time: Common.timeUntil(Common.get(player, "pendingAt")) })
+        : texts.message;
+    sender.sendString(message ?? fallback, u.message);
+    sender.sendInterfaceDisplayState(u.noPin, pending || has);
+    sender.sendInterfaceDisplayState(u.hasPin, pending || !has);
+    sender.sendInterfaceDisplayState(u.pending, !pending);
+  });
 }
 
 /** Live's sound for an entry or answer taken: the confirm keypad, a PIN set, a coming PIN confirmed. */
@@ -91,7 +98,7 @@ function enterNew(player, done) {
   return Keypad.show(player, keypad.newTitle, (first) => {
     if (Common.isSimple(first)) return show(player, messages.simple);
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
-    Common.later(player, 1, () => {
+    Windows.defer(player, 1, () => {
       playAccepted(player);
       Keypad.show(player, keypad.confirmTitle, (second) => {
         if (first !== second) return show(player, messages.mismatch);
@@ -104,7 +111,7 @@ function enterNew(player, done) {
 /** The current PIN first; `then()` once it is right. A wrong entry leaves its box up: no redraw here. */
 function verify(player, then) {
   Keypad.show(player, Common.data.keypad.settingsTitle, (pin) => {
-    if (Keypad.check(player, pin)) Common.later(player, 1, then);
+    if (Keypad.check(player, pin)) Windows.defer(player, 1, then);
   }, { onForgotten: () => deleteAfterDelay(player) });
 }
 
@@ -131,7 +138,7 @@ function setPin(player) {
         Common.wanted.add(player);
         setPending(player, pin, Common.data.setDays);
       });
-      if (!opened) show(player);
+      if (!opened && Windows.current(player, Common.ids.groups.settings)) show(player);
     },
     no: () => show(player),
   });
@@ -151,8 +158,7 @@ function askPending(player, proceed) {
         player.sendMessage(Common.data.messages.stillPending);
         playAccepted(player);
       }
-      player.getPacketSender().sendInterfaceRemoval();
-      proceed();
+      if (Windows.close(player)) proceed();
     },
     no: () => (Common.pendingFirst(player) ? cancelPending(player) : show(player)),
   }, { time: Common.timeUntil(Common.get(player, "pendingAt")) });
@@ -193,9 +199,9 @@ function setup(request) {
       return;
     }
     // The entered-amount action is cleared after this answer; the second prompt opens next tick.
-    Common.later(player, 1, () => {
+    Windows.defer(player, 1, () => {
       playAccepted(player);
-      Keypad.show(player, confirmTitle, (second) => {
+      const opened = Keypad.show(player, confirmTitle, (second) => {
         if (pin !== second) {
           player.sendMessage(Common.data.messages.mismatch);
           cancelled();
@@ -204,7 +210,8 @@ function setup(request) {
         activatePin(player, second);
         request.done?.(second);
       }, { instruction: keypad.again, onCancel: cancelled });
-    });
+      if (!opened) cancelled();
+    }, cancelled);
   }, { instruction: keypad.newInstruction, onCancel: cancelled });
   if (!first) cancelled();
 }
@@ -261,16 +268,19 @@ function onClick(event) {
   if (event.groupId !== groups.settings) return;
   const player = event.player;
   event.handled = true;
-  if (player.getInterfaceId?.() !== groups.settings) return;
+  if (!Windows.mounted(player, groups.settings, event.clickedMount)) return;
+  // Taken away with the screen still up: it closes, so it can be asked for again.
+  if (!Windows.current(player, groups.settings)) return Windows.close(player);
   Common.settle(player);
   const u = uids.settings;
   const uid = (groups.settings << 16) | event.childId;
   const has = Common.hasPin(player);
   const pending = Common.pendingPin(player) || Common.pendingDelete(player);
   const layer = pending ? "pending" : has ? "hasPin" : "noPin";
+  if (!asking.has(player) && displayedLayer.get(player) !== layer) return show(player);
   const actions = new Map([
     [u.setPin, ["noPin", () => setPin(player)]],
-    [u.noPinDelay, ["noPin", () => toggleDelay(player)]],
+    [u.noPinDelay, ["noPin", () => Windows.redrawn(player, () => toggleDelay(player))]],
     [u.hasPinDelay, ["hasPin", () => guarded(player, () => toggleDelay(player))]],
     [u.changePin, ["hasPin", () => changePin(player)]],
     [u.deletePin, ["hasPin", () => deletePin(player)]],
@@ -282,7 +292,7 @@ function onClick(event) {
   const entry = actions.get(uid);
   if (!entry) return;
   const [needs, action] = entry;
-  if (needs && needs !== layer) return;
+  if (needs && (asking.has(player) || needs !== layer)) return;
   action();
 }
 
@@ -292,7 +302,7 @@ function onAction(event) {
   event.handled = true;
   event.end = true;
   // The conversation closes its window as it ends; the settings open on the next tick.
-  Common.later(event.player, 1, () => show(event.player));
+  Windows.defer(event.player, 1, () => show(event.player));
 }
 
 /**
@@ -317,10 +327,9 @@ function canBank(event) {
   const shown = Keypad.show(player, Common.data.keypad.bankTitle, (pin) => {
     if (!Keypad.check(player, pin)) return;
     Common.unlock(player);
-    player.sendMessage(Common.data.messages.correct);
     player.getPacketSender().sendSoundEffect(Keypad.CORRECT_SOUND, 1, 0);
-    Common.later(player, 1, openBank);
-  }, { onForgotten: () => deleteAfterDelay(player) });
+    openBank(); // On the PIN's own tick (rsprox.net 4280 t12, 4085 t25, 4237 t9).
+  }, { unlocks: true, onForgotten: () => deleteAfterDelay(player) });
   // Live (rsprox.net 4269 t38-42, 4287 t31-34): the player stops following the banker a tick after the
   // keypad opens, before the PIN is answered. A keypad refused by a lockout leaves the turn alone.
   if (shown) player.settleFacingOnInteractingNpc?.();
@@ -345,6 +354,9 @@ function login({ player }) {
 
 /** The offline window starts only from a session that entered the PIN. */
 function logout({ player }) {
+  Windows.logout(player);
+  Keypad.logout(player);
+  asking.delete(player);
   const unlocked = Common.isUnlocked(player);
   Common.set(player, "logoutAt", unlocked ? Common.now() : 0);
   Common.set(player, "logoutHost", unlocked ? Common.hostKey(player) : "");

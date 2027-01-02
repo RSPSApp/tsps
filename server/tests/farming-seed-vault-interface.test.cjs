@@ -274,8 +274,11 @@ test("standard Ironman still unlocks and uses the Seed Vault with a PIN", async 
     f.p.setAttribute(Patches.FARM_ATTRIBUTE, undefined);
     Pin.set(f.p, "hash", Pin.hash(f.p, "2468"));
     f.p.getInventory().add(new core.Item(seed(), 6), false);
+    const texts = [], sender = f.p.getPacketSender(), sendString = sender.sendString;
+    t.mock.method(sender, "sendString", function (...args) { texts.push(args); return sendString.apply(this, args); });
     f.open();
     assert.equal(f.p.getInterfaceId(), Pin.ids.groups.keypad, "vault PIN prompt");
+    assert.deepEqual(texts.filter(([, uid]) => uid === ((213 << 16) | 2)).map(([text]) => text), ["Seed Vault"], "rsprox.net 4222 t149");
     assert.equal(f.p.getAttribute(Patches.FARM_ATTRIBUTE), undefined);
     await amount(f, 2468);
     core.TaskManager.process();

@@ -160,7 +160,6 @@ test("mountain PIN continuation refuses wrong or exited PIN and changed actor co
     if (change === "wrong" || change === "exit") answerPin(f, change === "wrong" ? 9999 : PinKeypad.EXIT_ANSWER);
     else {
       const answer = f.p.getEnteredAmountAction();
-      answer.execute(1234); // The guard's continuation is now queued for the next task cycle.
       if (change === "move") f.p.setLocation(new core.Location(3201, 3200, 0));
       if (change === "logout") f.p.setRegistered(false);
       if (change === "interface") f.p.getPacketSender().sendInterface(550);
@@ -178,6 +177,7 @@ test("mountain PIN continuation refuses wrong or exited PIN and changed actor co
         area.add(f.p);
         t.after(() => { area.remove(f.p); area.destroy(); });
       }
+      answer.execute(1234); // The right PIN opens what it was for at once, so the change comes before it.
       core.TaskManager.process();
       core.TaskManager.process();
     }

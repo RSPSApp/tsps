@@ -24,9 +24,10 @@
     "_confirmSound": "Recorded: sound 1040 plays as the confirm keypad opens, when its entry matches (rsprox 240/911359 t34, 241/900121 t2687) and on Yes to the question about a coming PIN (240/911360 t34, 240/911362 t959).",
     "confirmSound": 1040
   },
-  "_guardTitles": "The keypad's title for each \"bank-pin:guard\" feature. Recorded: grand-exchange (rsprox 3250), bond (1375), poh-building-mode (a house portal's Build mode, rsprox 2593), boat-recovery (a shipwright's Recover-boat, rsprox 1037). Anything else shows the bank's title, uncalibrated.",
+  "_guardTitles": "The keypad's title for each \"bank-pin:guard\" feature. Recorded: grand-exchange (rsprox 3250), bond (1375), poh-building-mode (a house portal's Build mode, rsprox 2593), boat-recovery (a shipwright's Recover-boat, rsprox 1037). Tool Leprechaun (rsprox.com 6d317d496ad5423caa69833f97fe1cab t382), seed-vault (rsprox 4222 t149), clan-info (rsprox 2778 t38), fossil-storage (rsprox 712 t650), customise-boat (rsprox 934 t354), poh-costume-room (rsprox 2808 t23), leagues-shop (a league world, rev 227 local recording 1000147 t524). servant shows the bank's title, as recorded (rsprox 303 t73, 2935 t294, 2937 t66). Anything else shows it uncalibrated.",
   "guardTitles": { "grand-exchange": "Grand Exchange", "bond": "Old School Bonds", "clan-info": "Clan Info", "poh-building-mode": "Housing Security System",
-    "boat-recovery": "Boat Recovery" },
+    "tool-leprechaun": "Leprechaun Protection", "boat-recovery": "Boat Recovery", "seed-vault": "Seed Vault",
+    "fossil-storage": "Fossil Storage", "customise-boat": "Shipyard", "poh-costume-room": "Housing Security System", "leagues-shop": "Leagues Rewards Shop" },
   "_guardShops": "shops.json ids of the point shops the Wiki lists: 1449 Last Man Standing, 1450 Leagues, 1459 PvP Arena, 1465 Speedrunning, 1481 Events.",
   "guardShops": { "1449": "lms-shop", "1450": "leagues-shop", "1459": "pvp-arena-rewards", "1465": "speedrun-shop", "1481": "events-shop" },
   "delays": [3, 7],

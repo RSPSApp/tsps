@@ -460,7 +460,7 @@ for (const moveDuringPin of [false, true]) {
     await actor.connection.dispatch([{ type: "dialogue_amount", amount: 1234 }]);
     actor.connection.processTurnPackets();
     for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
-    assert.equal(Common.isUnlocked(actor.player), true);
+    assert.equal(Common.isUnlocked(actor.player), !moveDuringPin, "a teleport under the keypad closes it");
     assert.equal(bank.getAmount(id), 25000, "PIN entry alone never charges");
     if (moveDuringPin) {
       assert.equal(MultiChatboxPrompt.getPending(actor.player), null);
@@ -516,9 +516,9 @@ test("a PIN resume does not replace an unrelated interface", async t => {
   assert.equal(nativeObject(PluginManager, actor, 2), true);
   await nativeChoice(actor, 1);
   assert.ok(actor.player.getEnteredAmountAction());
+  actor.player.getPacketSender().sendInterface(12);
   await actor.connection.dispatch([{ type: "dialogue_amount", amount: 1234 }]);
   actor.connection.processTurnPackets();
-  actor.player.getPacketSender().sendInterface(12);
   assert.equal(actor.player.getInterfaceId(), 12);
   for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
   assert.equal(actor.player.getInterfaceId(), 12);

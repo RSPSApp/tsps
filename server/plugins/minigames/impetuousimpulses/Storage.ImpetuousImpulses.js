@@ -131,7 +131,10 @@ function unlocked(event, run) {
   const resume = () => {
     if (!state || Session.pending.get(player) !== state) return;
     Session.pending.delete(player);
-    if (Session.ready(player, state) && (!npc || near(player, npc))) run(event);
+    // The keypad calls back only while it is still the open window, and itself opens, raises busy a tick later and
+    // closes: those counts are taken anew.
+    const { opens, windows, writes } = Session.snapshot(player);
+    if (Session.ready(player, { ...state, opens, windows, writes }) && (!npc || near(player, npc))) run(event);
   };
   const pin = { player, feature: PIN_FEATURE, resume };
   api.emitCustomEvent("bank-pin:guard", pin);

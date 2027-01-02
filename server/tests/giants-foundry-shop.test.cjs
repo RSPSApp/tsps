@@ -475,7 +475,61 @@ for (const talk of [false, true]) {
     assert.deepEqual(assets(f), [38, 1]);
   });
 
+  test(`${route} opens the shop for a PIN that takes three ticks to type`, async t => {
+    const f = smith(t), pin = lock(f);
+    await requestShop(f, talk);
+    assert.equal(f.player.getInterfaceId(), 213);
+    h.ticks(f, 3); // Busy rises under the keypad on the first of them.
+    await send(f, { type: "dialogue_amount", amount: 1234 });
+    h.ticks(f, 2);
+    assert.ok(pin.isUnlocked(f.player));
+    assert.equal(f.player.getInterfaceId(), 753);
+  });
+
+  // The keypad is the same request after Play draws it again, a lockout reopens it or anything writes busy under it.
+  for (const [what, again] of Object.entries({
+    "Play redrew": f => {
+      sender(f).forgetClosedSubInterfaces();
+      h.PM.emitCustomEvent("gameframe:ready", { player: f.player });
+    },
+    "a lockout reopened": async (f, pin, t) => {
+      let now = Date.now();
+      pin.setClock(() => now);
+      t.after(() => pin.setClock(() => Date.now()));
+      pin.set(f.player, "failures", 1);
+      await send(f, { type: "dialogue_amount", amount: 9988 });
+      assert.equal(f.player.getInterfaceId(), -1);
+      for (let i = 0; i < 30; i++) { now += 600; h.tick(f); }
+    },
+    "a busy write reached": f => sender(f).sendVarbit(12393, 1),
+  })) test(`${route} opens the shop from a keypad ${what}`, async t => {
+    const f = smith(t), pin = lock(f);
+    await requestShop(f, talk);
+    h.ticks(f, 3);
+    await again(f, pin, t);
+    assert.equal(f.player.getInterfaceId(), 213);
+    h.ticks(f, 3);
+    await send(f, { type: "dialogue_amount", amount: 1234 });
+    assert.ok(pin.isUnlocked(f.player));
+    assert.equal(f.player.getInterfaceId(), 753);
+  });
+
   test(`${route} cannot resume a displaced PIN request`, async () => {
+    for (const interrupt of [f => f.player.moveTo(f.player.getLocation().clone()), f => sender(f).sendInterface(84),
+      f => f.player.interactionCleared("interface"), () => h.PM.emitServerShutdown({})]) await each(async t => {
+      const f = smith(t);
+      lock(f);
+      await requestShop(f, talk);
+      h.ticks(f, 3);
+      assert.equal(f.player.getInterfaceId(), 213);
+      interrupt(f);
+      await send(f, { type: "dialogue_amount", amount: 1234 });
+      h.ticks(f, 2);
+      assert.notEqual(f.player.getInterfaceId(), 753);
+    });
+  });
+
+  test(`${route} does not keep a shop opened by the PIN through an interruption`, async () => {
     for (const interrupt of [f => f.player.moveTo(f.player.getLocation().clone()),
       f => sender(f).sendVarbit(12393, 1), f => sender(f).sendInterface(84),
       f => f.player.interactionCleared("interface"), () => h.PM.emitServerShutdown({})]) await each(async t => {
@@ -483,8 +537,10 @@ for (const talk of [false, true]) {
       const pin = lock(f);
       await requestShop(f, talk);
       assert.equal(f.player.getInterfaceId(), 213);
+      h.ticks(f, 3);
       await send(f, { type: "dialogue_amount", amount: 1234 });
       assert.ok(pin.isUnlocked(f.player));
+      assert.equal(f.player.getInterfaceId(), 753);
       interrupt(f);
       h.ticks(f, 2);
       assert.notEqual(f.player.getInterfaceId(), 753);

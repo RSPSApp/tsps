@@ -391,14 +391,66 @@ test("real Bank PIN resumes Quick-withdraw once unless the player moved or a win
     PM.emitNpcInteraction({ player: p, npc, npcId: ELNOCK, definition: NpcDefinition.forId(ELNOCK),
       action: "Quick-withdraw", clickType: 5, handled: false });
     assert.equal(p.getInterfaceId(), Common.ids.groups.keypad);
-    p.getEnteredAmountAction().execute(1739);
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+    const answer = p.getEnteredAmountAction();
     if (interrupt === "move") p.moveTo(p.getLocation().clone());
     if (interrupt === "window") p.getPacketSender().sendInterface(540);
     if (interrupt === "shutdown") PM.emitServerShutdown({ stopCalledOff: true });
     if (interrupt === "logout") { p.saveLast = () => {}; p.onLogout(); }
+    answer.execute(1739);
     core.TaskManager.process();
     assert.equal(inv(p, I.IMPLING_JAR), interrupt === "none" ? 4 : 0, interrupt);
     if (interrupt === "window") assert.equal(p.getInterfaceId(), 540);
+  }
+});
+
+test("Exchange and Quick-withdraw go on after a PIN that takes three ticks to type", () => {
+  const Common = require("../plugins/interface/bankpin/Common.BankPin");
+  for (const option of ["Exchange", "Quick-withdraw"]) {
+    const { p } = player();
+    p.setLocation(new core.Location(2591, 4319));
+    const npc = { getId: () => ELNOCK, getLocation: () => new core.Location(2591, 4320) };
+    p.setAttribute(S.STORAGE_ATTRIBUTE.jars, 4);
+    Common.set(p, "settings", 1);
+    Common.set(p, "hash", Common.hash(p, "1739"));
+    PM.emitNpcInteraction({ player: p, npc, npcId: ELNOCK, definition: NpcDefinition.forId(ELNOCK),
+      action: option, clickType: NpcDefinition.forId(ELNOCK).getActions().indexOf(option) + 1, handled: false });
+    assert.equal(p.getInterfaceId(), Common.ids.groups.keypad);
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process(); // Busy rises under the keypad on the first of them.
+    p.getEnteredAmountAction().execute(1739);
+    core.TaskManager.process();
+    if (option === "Exchange") assert.equal(p.getInterfaceId(), MAIN);
+    else assert.equal(inv(p, I.IMPLING_JAR), 4);
+  }
+});
+
+test("Exchange and Quick-withdraw go on from a keypad that Play redrew or a lockout reopened", t => {
+  const Common = require("../plugins/interface/bankpin/Common.BankPin");
+  let now = Date.now();
+  Common.setClock(() => now);
+  t.after(() => Common.setClock(() => Date.now()));
+  for (const option of ["Exchange", "Quick-withdraw"]) for (const again of ["play", "lockout"]) {
+    const { p } = player();
+    p.setLocation(new core.Location(2591, 4319));
+    const npc = { getId: () => ELNOCK, getLocation: () => new core.Location(2591, 4320) };
+    p.setAttribute(S.STORAGE_ATTRIBUTE.jars, 4);
+    Common.set(p, "settings", 1);
+    Common.set(p, "hash", Common.hash(p, "1739"));
+    PM.emitNpcInteraction({ player: p, npc, npcId: ELNOCK, definition: NpcDefinition.forId(ELNOCK),
+      action: option, clickType: NpcDefinition.forId(ELNOCK).getActions().indexOf(option) + 1, handled: false });
+    core.TaskManager.process();
+    if (again === "play") PM.emitCustomEvent("gameframe:ready", { player: p });
+    else {
+      Common.set(p, "failures", 1);
+      p.getEnteredAmountAction().execute(9988);
+      assert.equal(p.getInterfaceId(), -1);
+      for (let tick = 0; tick < 30; tick++) { now += 600; core.TaskManager.process(); }
+    }
+    assert.equal(p.getInterfaceId(), Common.ids.groups.keypad, again);
+    p.getEnteredAmountAction().execute(1739);
+    core.TaskManager.process();
+    if (option === "Exchange") assert.equal(p.getInterfaceId(), MAIN, again);
+    else assert.equal(inv(p, I.IMPLING_JAR), 4, again);
   }
 });
 

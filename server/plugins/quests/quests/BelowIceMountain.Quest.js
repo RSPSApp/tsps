@@ -979,7 +979,6 @@ module.exports = function registerBelowIceMountainQuest(api) {
       });
       resumeTalk(event, "burntof-master-of-explosives-rock-paper-scissors", 3);
     });
-    later(player, 1, () => { if (entering.has(player)) player.getPacketSender().sendSound(3424, 1, 0); });
   }
 
   function endStoryScene(player, tile) {
@@ -1798,6 +1797,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
           arena.crew = [sceneActor(player, arena, NpcIdentifiers.BURNTOF_3, 2950, 5772, 7), sceneActor(player, arena, NpcIdentifiers.CHECKAL_2, 2956, 5770, 3),
             sceneActor(player, arena, NpcIdentifiers.MARLEY_2, 2952, 5772, 7), sceneActor(player, arena, NpcIdentifiers.WILLOW_2, 2953, 5771, 6)];
           arena.crew.forEach((actor, index) => actor?.faceTile(arena.sourceTile(2953, index === 1 ? 5771 : 5770)));
+          arena.guardianRubble = sceneActor(player, arena, NpcIdentifiers.COL_00FFFF_RUBBLE_COL, 2952, 5778, 6); // until it wakes: 47c392ab 2017 to 2138
           player.setPositionToFace(arena.sourceTile(2953, 5771));
           sceneCamera(player, arena, [2952, 5761, 200], [2952, 5768, 50]);
           api.emitCustomEvent("music:unlock-track", { player, trackId: 691 });
@@ -1815,6 +1815,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
       event.handled = true;
       const area = arenas.get(player);
       if (area) {
+        if (area.guardianRubble) api.removeNpc(area.guardianRubble);
         area.awakening = sceneActor(player, area, NpcIdentifiers.ANCIENT_GUARDIAN_2, 2952, 5778);
         area.awakening?.performAnimation?.(new Animation(8944));
         area.awakening?.faceTile(area.sourceTile(2953, 5769));

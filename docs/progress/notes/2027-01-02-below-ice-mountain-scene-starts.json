@@ -1,6 +1,6 @@
 {
   "item": "Quests/Below Ice Mountain",
-  "note": "2027-01-02: The ways into the scenes follow the recordings. The workout, rock-paper-scissors and the entrance start with a fade out where the player stands and open their room three ticks later, under the black; the two changes of room inside the entrance come two ticks after the fade out. The workout had no fade out before. Clicks on an NPC in the black go unanswered. A player who dies, leaves, teleports or is moved in the black is let go, and a paid workout takes its coins only as the room opens. Still different: inside the workout the later rooms follow revision 226, 1 to 4 ticks sooner; the hall lacks rubble NPC 10666; rock-paper-scissors keeps revision 226's sound 3424. Not built: the Wiki's question before eating a steak sandwich that Marley has not had yet. Task statuses unchanged.",
+  "note": "2027-01-02: The ways into the scenes follow the recordings. The workout, rock-paper-scissors and the entrance start with a fade out where the player stands and open their room three ticks later, under the black; the two changes of room inside the entrance come two ticks after the fade out. The workout had no fade out before. The Guardian lies in the hall as rubble until it wakes, and rock-paper-scissors starts without revision 226's sound. Clicks on an NPC in the black go unanswered. A player who dies, leaves, teleports or is moved in the black is let go, and a paid workout takes its coins only as the room opens. Still different: inside the workout the later rooms follow revision 226, 1 to 4 ticks sooner. Not built: the Wiki's question before eating a steak sandwich that Marley has not had yet. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/BelowIceMountain.Quest.js",
     "server/tests/below-ice-mountain-rev243-parity.test.cjs",
@@ -23,7 +23,8 @@
               "t1571-1577: into rock-paper-scissors: the room at 3, shown at 5, first line at 6.",
               "t1829-1836: into the entrance: 3, 5, 7.",
               "t1973-1979: Marley goes in: 2, 4, 6.",
-              "t671, t673, t1572-1574, t1830-1832: NPC clicks in the black go unanswered."
+              "t671, t673, t1572-1574, t1830-1832: NPC clicks in the black go unanswered.",
+              "t2017-2138: rubble NPC 10666 lies in the hall until the Guardian wakes."
             ]
           },
           {
@@ -36,7 +37,20 @@
             "covered": [
               "t649-656: into the workout: the room at 3, shown at 5, first line at 7.",
               "t1424-1430, t1653-1660, t1789-1795: the same three scenes as in 47c392ab.",
-              "t1829-1836: the hall: 2, the crew at 3, shown at 5, first line at 7."
+              "t1829-1836: the hall: 2, the crew at 3, shown at 5, first line at 7.",
+              "t1832-1944: the same rubble."
+            ]
+          },
+          {
+            "id": "rsprox.com:0a5a5e4d9cec43a49fb253eb2fd4ef22",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t15841-15848, t16833-16838, t17090-17096, t17239-17244, t17283-17290: the same room ticks; rock-paper-scissors, the entrance and Marley show a tick sooner.",
+              "t16833-16838: no sound."
             ]
           },
           {
@@ -51,9 +65,9 @@
             ]
           }
         ],
-        "notes": "Where the two revision 243 recordings differ by a tick (the workout, the hall), 6e92e721 is followed. Letting go of a player who is taken away in the black, and the tick a paid session's coins leave, are inferences.",
+        "notes": "The tick a room shows varies by one with the client's loading; 6e92e721 is followed throughout. Letting go of a player who is taken away in the black, and the tick a paid session's coins leave, are inferences.",
         "uncovered": [
-          "No recording read shows a scene's start cut short, or a paid workout."
+          "No recording read shows a scene's start cut short. No recording of a paid workout was found: varbit 12131 has no hit in 12,002 recordings on rsprox.com and at least 4,301 on rsprox.net."
         ]
       }
     ]

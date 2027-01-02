@@ -502,6 +502,25 @@ for (const [name, line, text] of [["workout", 7, "If you want to become a strong
   });
 }
 
+test("rock-paper-scissors starts without a sound", async (t) => {
+  const f = await begin(t, "rps"), sender = f.player.getPacketSender(), send = sender.sendSound.bind(sender), heard = [];
+  sender.sendSound = (...args) => { heard.push(args[0]); return send(...args); };
+  h.ticks(f, 6); // none in 47c392ab 1571 to 1577, 6e92e721 1424 to 1430, 0a5a5e4d 16833 to 16838
+  assert.deepEqual(heard, []);
+});
+
+test("the Guardian lies in the hall as rubble until it wakes", async (t) => {
+  const f = await passOn(t, "Alright guys"); // 6e92e721 1832 to 1944, 47c392ab 2017 to 2138
+  h.ticks(f, 2);
+  const arena = f.player.getPrivateArea(), lies = () => [10666, 10665].map((id) => arena.getNpcs().filter((npc) => npc.getId() === id && npc.isRegistered()).length);
+  assert.deepEqual(lies(), [0, 0]);
+  h.tick(f);
+  assert.deepEqual(lies(), [1, 0]);
+  assert.ok(arena.guardianRubble.getLocation().equals(arena.sourceTile(2952, 5778)));
+  for (let i = 0; i < 400 && lies()[1] === 0; i++) { const shown = h.shown(f); if (shown && shown.text !== "") await h.continueLine(f); else h.tick(f); }
+  assert.deepEqual(lies(), [0, 1]);
+});
+
 test("a click on the NPC goes unanswered in the black before the room", async (t) => {
   const f = await begin(t, "workout"), atlas = h.spawn(f, ATLAS, [3076, 3438, 0]); // 47c392ab 671 and 673
   const before = f.said.length, click = async () => { await f.connection.dispatch([{ type: "npc_option", index: atlas.getIndex(), clickType: 1 }]); h.tick(f); };

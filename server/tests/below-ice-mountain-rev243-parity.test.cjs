@@ -123,7 +123,7 @@ test("the workout ends under a fade: back in the hall at 2, shown at 5, the over
   assert.ok(f.player.getPrivateArea(), "still in the workout");
   f.closed.length = 0;
   h.tick(f); // 912 / 889
-  assert.equal(f.player.getPrivateArea(), null);
+  assert.ok(!f.player.getPrivateArea());
   assert.deepEqual(at(f), [3075, 3438], "where the talk with Atlas was");
   assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_VARBIT), 0);
   assert.equal(held(f), true);
@@ -167,7 +167,7 @@ test("the ending leaves the instance at 5 and completes with the fade in at 8", 
   h.tick(f);
   assert.ok(f.player.getPrivateArea());
   h.tick(f); // 2290 / 2077
-  assert.equal(f.player.getPrivateArea(), null);
+  assert.ok(!f.player.getPrivateArea());
   assert.deepEqual(at(f), [2950, 5769]);
   assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_VARBIT), 0);
   assert.equal(held(f), true, "held until the scroll");
@@ -248,7 +248,7 @@ test("Burntof's room is left at 5 under the black, and the inn fades in at 8", a
   assert.deepEqual(fades(f).at(-1), [from + 3, "out"]); // 1683
   assert.ok(f.player.getPrivateArea());
   h.tick(f); // 1685
-  assert.equal(f.player.getPrivateArea(), null);
+  assert.ok(!f.player.getPrivateArea());
   assert.deepEqual(at(f), [2956, 3368]);
   assert.deepEqual(view(f), OUT);
   assert.equal(held(f), true);
@@ -302,7 +302,7 @@ test("a death in the middle of a scene takes its view away, and the next scene h
     f.player.setHitpoints(0);
     f.player.appendDeath();
     h.ticks(f, 12);
-    assert.equal(f.player.getPrivateArea(), null);
+    assert.ok(!f.player.getPrivateArea());
     assert.deepEqual(view(f), OUT);
     assert.equal(held(f), false);
   };
@@ -332,8 +332,8 @@ async function entrance(t, text) {
   await readTo(f, text, ["Yes"]);
   return f;
 }
-const free = (f) => { const sender = f.player.getPacketSender();
-  assert.deepEqual(view(f), OUT);
+const free = (f, label) => { const sender = f.player.getPacketSender();
+  assert.deepEqual(view(f), OUT, label);
   assert.equal(held(f), false);
   assert.equal(f.player.isUntargetable(), false);
   assert.equal(sender.getSubInterfaceAt(FADE_UID), undefined, "no black left over the screen");
@@ -404,5 +404,328 @@ test("a teleport out of the ending, resumed after a login, lands without its bla
     assert.deepEqual(at(f), LUMBRIDGE);
     free(f);
     assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD, "the ending is there to do again");
+  }
+});
+
+// The ways into the scenes: the fade out where the player stands, the room under the black, the fade in, the first line.
+const START = { workout: { spot: [3075, 3438, 0], state: { [RECRUIT + "checkal"]: 10 }, stage: 1,
+  open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain", "checkal-the-strongman-talking-to-atlas",
+    (steps) => steps.at(-1).options[0].steps) },
+rps: { spot: [2956, 3368, 0], state: { [RECRUIT + "burntof"]: 15 }, stage: 1,
+  open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10659, "Below Ice Mountain", "burntof-master-of-explosives-rock-paper-scissors") },
+entrance: { spot: [2995, 3495, 0], state: Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40])), stage: 2,
+  open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow") } };
+/** A player at the tick one of them begins: the last Continue or answer before the fade out. `first`: what they did before the talk. */
+async function begin(t, name, first) {
+  const { spot, state, stage, open } = START[name];
+  const f = h.actor(t, { stage, at: spot, attributes: state, done: [] });
+  h.ticks(f, 2);
+  await first?.(f);
+  open(f);
+  for (let i = 0; i < 40 && !fades(f).length; i++) {
+    const shown = h.shown(f);
+    if (shown?.who === "menu") { const { options } = h.MultiChatboxPrompt.getPending(f.player); await h.choose(f, options.find((o) => o.startsWith("Yes")) ?? options[0]); }
+    else if (shown && shown.text !== "") await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.deepEqual(fades(f).map(([, way]) => way), ["out"]);
+  f.from = fades(f)[0][0];
+  f.spot = spot.slice(0, 2);
+  assert.equal(f.tick, f.from);
+  f.shots = cameraMoves(f);
+  return f;
+}
+/** Ticks since the fade out at which the camera is put somewhere. */
+function cameraMoves(f) {
+  const sender = f.player.getPacketSender(), send = sender.sendCameraMoveTo.bind(sender), moves = [];
+  sender.sendCameraMoveTo = (...args) => { moves.push(f.tick - f.from); return send(...args); };
+  return moves;
+}
+
+// Ticks from the fade out (47c392ab; 6e92e721): workout 670, 673, -, 678; 649, 652, 654, 656. Rock-paper-scissors 1571, 1574, 1576, 1577;
+// 1424, 1427, 1429, 1430. Entrance 1829, 1832, 1834, 1836; 1653, 1656, 1658, 1660. In 47c392ab the workout's map was a tick longer in loading.
+for (const [name, line, text] of [["workout", 7, "If you want to become a strongman"], ["rps", 6, "The rulesh are ash followsh"], ["entrance", 7, "Right, that's everyone gathered"]]) {
+  test(`${name}: the room opens 3 ticks after the fade out, and shows at 5`, async (t) => {
+    const f = await begin(t, name);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
+    for (let tick = 0; tick < 3; tick++) {
+      assert.ok(!f.player.getPrivateArea(), `still outside at ${tick}`);
+      assert.deepEqual(at(f), f.spot);
+      assert.deepEqual(view(f), OUT);
+      assert.equal(held(f), true);
+      h.tick(f);
+    }
+    assert.ok(f.player.getPrivateArea());
+    assert.deepEqual(view(f), IN_SCENE);
+    assert.equal(fades(f).length, 1, "under the black");
+    h.ticks(f, 2);
+    assert.deepEqual(fades(f).slice(1), [[f.from + 5, "in"]]);
+    assert.deepEqual(f.shots, [5]);
+    const before = f.said.length;
+    h.ticks(f, line - 6);
+    assert.equal(f.said.length, before);
+    h.tick(f);
+    assert.equal(f.tick, f.from + line);
+    assert.ok(h.shown(f).text.startsWith(text), h.shown(f).text);
+  });
+
+  test(`${name}: a player taken away before the room opens is let go, and can start again`, async (t) => {
+    const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"), { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+    const home = new h.core.Location(...LUMBRIDGE, 0);
+    for (const wait of [0, 1, 2]) for (const out of ["death", "move", "teleport", "push"]) {
+      const f = await begin(t, name), label = `${out} at ${wait}`;
+      h.ticks(f, wait);
+      assert.equal(TeleportHandler.checkReqs(f.player, home, 20), false, "held, a player casts nothing");
+      if (out === "death") { f.player.setHitpoints(0); f.player.appendDeath(); }
+      else if (out === "move") f.player.moveTo(home);
+      else if (out === "teleport") TeleportHandler.teleport(f.player, home, TeleportType.NORMAL, false); // one that asks nobody
+      else f.player.setForceMovement(new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 1, 0));
+      if (out === "push") { h.tick(f); f.player.setForceMovement(null); }
+      h.ticks(f, 14);
+      free(f, label);
+      assert.ok(!f.player.getPrivateArea(), label);
+      if (out !== "push") assert.deepEqual(at(f), LUMBRIDGE, label);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, label);
+      assert.equal(f.player.getAttribute("below-ice-mountain:scene") || f.player.getAttribute("below-ice-mountain:training") || 0, 0, label);
+      assert.deepEqual(fades(f).map(([, way]) => way), ["out"], label);
+      if (wait !== 1) continue;
+      f.player.moveTo(new h.core.Location(...f.spot, 0));
+      h.ticks(f, 2);
+      START[name].open(f);
+      for (let i = 0; i < 40 && !f.player.getPrivateArea(); i++) {
+        const shown = h.shown(f);
+        if (shown?.who === "menu") await h.choose(f, h.MultiChatboxPrompt.getPending(f.player).options.find((o) => o.startsWith("Yes")));
+        else if (shown && shown.text !== "") await h.continueLine(f);
+        else h.tick(f);
+      }
+      assert.ok(f.player.getPrivateArea(), `${label}: it starts again`);
+    }
+  });
+}
+
+test("rock-paper-scissors starts without a sound", async (t) => {
+  const f = await begin(t, "rps"), sender = f.player.getPacketSender(), send = sender.sendSound.bind(sender), heard = [];
+  sender.sendSound = (...args) => { heard.push(args[0]); return send(...args); };
+  h.ticks(f, 6); // none in 47c392ab 1571 to 1577, 6e92e721 1424 to 1430, 0a5a5e4d 16833 to 16838
+  assert.deepEqual(heard, []);
+});
+
+test("the Guardian lies in the hall as rubble until it wakes", async (t) => {
+  const f = await passOn(t, "Alright guys"); // 6e92e721 1832 to 1944, 47c392ab 2017 to 2138
+  h.ticks(f, 2);
+  const arena = f.player.getPrivateArea(), { World } = h.core; // one still queued for its first tick counts
+  const lies = () => [10666, 10665].map((id) => [...World.getNpcs(), ...World.getAddNPCQueue()].filter((npc) => npc?.getId?.() === id && npc.getOwner?.() === f.player).length);
+  assert.deepEqual(lies(), [0, 0]);
+  h.tick(f);
+  assert.deepEqual(lies(), [1, 0]);
+  assert.ok(arena.guardianRubble.getLocation().equals(arena.sourceTile(2952, 5778)));
+  for (let i = 0; i < 400 && lies()[1] === 0; i++) { const shown = h.shown(f); if (shown && shown.text !== "") await h.continueLine(f); else h.tick(f); }
+  assert.deepEqual(lies(), [0, 1]);
+});
+
+test("a click on the NPC goes unanswered in the black before the room", async (t) => {
+  const f = await begin(t, "workout"), atlas = h.spawn(f, ATLAS, [3076, 3438, 0]); // 47c392ab 671 and 673
+  const before = f.said.length, click = async () => { await f.connection.dispatch([{ type: "npc_option", index: atlas.getIndex(), clickType: 1 }]); h.tick(f); };
+  await click();
+  await click();
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.equal(f.said.length, before);
+  h.tick(f);
+  assert.ok(f.player.getPrivateArea());
+});
+
+test("a paid session costs 25,000 coins once its room opens, and nothing when it does not", async (t) => {
+  const replay = async (coins) => {
+    const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 20, [RECRUIT + "atlas-sessions"]: 1 }, done: [] });
+    f.player.getInventory().adds(995, coins);
+    const event = { player: f.player, npcId: ATLAS, stepId: "zwa0Ry" };
+    h.PM.emitCustomEvent("npc-dialogue:action", event);
+    return f;
+  };
+  const coins = (f) => f.player.getInventory().getAmount(995);
+  const played = await replay(60000);
+  h.ticks(played, 2);
+  assert.equal(coins(played), 60000);
+  h.tick(played);
+  assert.ok(played.player.getPrivateArea());
+  h.ticks(played, 3);
+  assert.equal(coins(played), 35000);
+  const moved = await replay(60000);
+  h.tick(moved);
+  moved.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+  h.ticks(moved, 8);
+  assert.equal(coins(moved), 60000);
+  free(moved);
+  const spent = await replay(25000);
+  h.tick(spent);
+  spent.player.getInventory().deleteNumber(995, 1);
+  h.ticks(spent, 8);
+  assert.equal(coins(spent), 24999);
+  assert.ok(!spent.player.getPrivateArea());
+  free(spent);
+});
+
+// A trade answered in the black. Nobody in a recording does it; before the wait was there the player was in their own room by then.
+const { TRADING, NONE } = require("../dist/game/model/PlayerStatus").PlayerStatus, TRADE_WITH = 2, TRADE_SCREEN = 335;
+/** `f` clicks Trade with on a player beside them, who has not answered yet. */
+async function askToTrade(t, f) {
+  const [x, y] = at(f), other = h.actor(t, { at: [x, y - 1, 0], done: [] });
+  h.ticks(other, 2);
+  for (const [one, two] of [[f, other], [other, f]]) one.player.getLocalPlayers().push(two.player);
+  await f.connection.dispatch([{ type: "player_option", index: other.player.getIndex(), option: TRADE_WITH }]);
+  h.tick(f);
+  assert.ok(f.messages.some(({ text }) => text === "Sending trade offer..."));
+  return other;
+}
+async function answerTrade(f, other) {
+  await other.connection.dispatch([{ type: "player_option", index: f.player.getIndex(), option: TRADE_WITH }]);
+  other.connection.processTurnPackets();
+  h.core.TaskManager.processWalkTo(other.player.getIndex());
+  for (const { player } of [f, other]) assert.deepEqual([player.getStatus(), player.getInterfaceId()], [TRADING, TRADE_SCREEN]);
+}
+const unmarked = (f, label) => assert.equal(f.player.getAttribute("below-ice-mountain:scene") || f.player.getAttribute("below-ice-mountain:training") || 0, 0, label);
+/** The trade is still up once the room would have opened, and the player is free of the scene, before it closes and after. */
+async function keepsTheTrade(f, other, closer, label) {
+  h.ticks(f, 4);
+  for (const { player } of [f, other]) assert.deepEqual([player.getStatus(), player.getInterfaceId()], [TRADING, TRADE_SCREEN], label);
+  const let_go = () => { free(f, label); unmarked(f, label); assert.ok(!f.player.getPrivateArea(), label); assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, label); };
+  let_go();
+  await closer.connection.dispatch([{ type: "interface_close" }]);
+  closer.connection.processTurnPackets();
+  h.ticks(f, 10);
+  for (const { player } of [f, other]) assert.deepEqual([player.getStatus(), player.getInterfaceId()], [NONE, -1], label);
+  let_go();
+  assert.deepEqual(at(f), f.spot, label);
+}
+
+for (const name of ["rps", "entrance"]) {
+  test(`${name}: a trade answered in the black keeps its player out of the scene, which can start again`, async (t) => {
+    for (const wait of [0, 1, 2]) for (const own of [true, false]) {
+      let other;
+      const f = await begin(t, name, async (asker) => { other = await askToTrade(t, asker); }), label = `answered at ${wait}, closed by ${own ? "the player" : "the other"}`;
+      h.ticks(f, wait);
+      await answerTrade(f, other);
+      await keepsTheTrade(f, other, own ? f : other, label);
+      assert.deepEqual(fades(f).map(([, way]) => way), ["out"], label);
+      START[name].open(f);
+      for (let i = 0; i < 40 && !f.player.getPrivateArea(); i++) {
+        const shown = h.shown(f);
+        if (shown?.who === "menu") await h.choose(f, h.MultiChatboxPrompt.getPending(f.player).options.find((o) => o.startsWith("Yes")));
+        else if (shown && shown.text !== "") await h.continueLine(f);
+        else h.tick(f);
+      }
+      assert.ok(f.player.getPrivateArea(), `${label}: it starts again`);
+    }
+  });
+}
+
+test("a trade answered in the black before a paid session costs no coins, and gives no session and no task", async (t) => {
+  for (const wait of [0, 1, 2]) for (const own of [true, false]) {
+    const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 20, [RECRUIT + "atlas-sessions"]: 1 }, done: [] });
+    f.player.getInventory().adds(995, 60000);
+    h.ticks(f, 2);
+    f.spot = at(f);
+    const other = await askToTrade(t, f), tasks = [], label = `answered at ${wait}, closed by ${own ? "the player" : "the other"}`;
+    const emit = h.PM.emitCustomEvent;
+    h.PM.emitCustomEvent = function (event, ...rest) { if (event === "league:complete-task") tasks.push(rest[0].id); return emit.call(this, event, ...rest); };
+    try {
+      h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: ATLAS, stepId: "zwa0Ry" });
+      h.ticks(f, wait);
+      await answerTrade(f, other);
+      await keepsTheTrade(f, other, own ? f : other, label);
+    } finally { h.PM.emitCustomEvent = emit; }
+    assert.equal(f.player.getInventory().getAmount(995), 60000, label);
+    assert.deepEqual(tasks, [], label);
+    assert.equal(f.player.getAttribute(RECRUIT + "atlas-sessions"), 1, label);
+  }
+});
+
+test("a trade answered and closed again in the black does not stop the scene", async (t) => {
+  let other;
+  const f = await begin(t, "rps", async (asker) => { other = await askToTrade(t, asker); });
+  await answerTrade(f, other);
+  await other.connection.dispatch([{ type: "interface_close" }]);
+  other.connection.processTurnPackets();
+  h.ticks(f, 6);
+  assert.ok(f.player.getPrivateArea());
+  assert.match(h.shown(f).text, /^The rulesh are ash followsh/);
+});
+
+/** Reads the entrance up to `text`, continues it, and gives the tick of that fade out. */
+async function passOn(t, text) {
+  const f = await entrance(t, text);
+  const count = fades(f).length;
+  for (let i = 0; i < 6 && fades(f).length === count; i++) await h.continueLine(f);
+  f.from = fades(f).at(-1)[0];
+  assert.equal(f.tick, f.from);
+  f.shots = cameraMoves(f);
+  return f;
+}
+
+test("inside the entrance the passage opens at 2, shows at 4, and Marley speaks at 6", async (t) => {
+  const f = await passOn(t, "Try not to die"); // 47c392ab 1973 to 1979, 6e92e721 1789 to 1795
+  const scene = f.player.getPrivateArea(), before = f.player.getLocation().clone(), template = scene.template.tick;
+  h.tick(f);
+  assert.ok(f.player.getLocation().equals(before));
+  assert.equal(scene.template.tick, template);
+  h.tick(f);
+  assert.notEqual(scene.template.tick, template);
+  assert.ok(f.player.getLocation().equals(scene.sourceTile(2952, 5763)));
+  assert.equal(f.player.getNpcTransformationId(), 10662);
+  assert.equal(fades(f).at(-1)[1], "out");
+  h.ticks(f, 2);
+  assert.deepEqual(fades(f).at(-1), [f.from + 4, "in"]);
+  assert.deepEqual(f.shots, [4]);
+  h.tick(f);
+  assert.equal(h.shown(f)?.text || "", "");
+  h.tick(f);
+  assert.match(h.shown(f).text, /^Right, let's see what hidden surprises/);
+});
+
+test("the hall opens at 2, its crew and song come at 3, it shows at 5, and the player speaks at 7", async (t) => {
+  const f = await passOn(t, "Alright guys"); // 6e92e721 1829 to 1836
+  const heard = songs(f), old = f.player.getPrivateArea();
+  assert.equal(h.stage(f), 3);
+  h.tick(f);
+  assert.ok(f.player.getPrivateArea() === old);
+  h.tick(f);
+  const arena = f.player.getPrivateArea();
+  assert.ok(arena && arena !== old);
+  assert.equal(old.isDestroyed(), true);
+  assert.ok(f.player.getLocation().equals(arena.sourceTile(2953, 5769)));
+  assert.ok(f.player.getPacketSender().getSubInterfaceAt(FADE_UID), "still black");
+  assert.deepEqual([held(f), view(f)], [true, IN_SCENE]);
+  assert.deepEqual(heard, []);
+  h.tick(f);
+  assert.deepEqual(heard, [691]);
+  assert.equal(arena.crew.length, 4);
+  h.ticks(f, 2);
+  assert.deepEqual(fades(f).at(-1), [f.from + 5, "in"]);
+  assert.deepEqual(f.shots, [3, 5]);
+  h.ticks(f, 2);
+  assert.equal(f.tick, f.from + 7);
+  assert.match(h.shown(f).text, /^Wow, this place is amazing/);
+});
+
+test("12063 is 30 as \"Alright guys!\" appears, and the hall fades out after it: 47c392ab 2009 and 2013, 6e92e721 1825 and 1829, 0a5a5e4d 17279 and 17283", async (t) => {
+  const f = await passOn(t, "Alright guys"); // the ticks between the two are the player's reading time
+  const line = f.said.find(({ text }) => text.startsWith("Alright guys!")).tick;
+  const value = (tick) => varbits(f, MAIN_VARBIT).findLast(([sent]) => sent <= tick)?.[1];
+  assert.deepEqual([value(line - 1), value(line)], [25, 30]);
+  assert.ok(f.from > line);
+  assert.deepEqual(fades(f).at(-1), [f.from, "out"]);
+});
+
+test("a player taken away between two rooms of the entrance is let go", async (t) => {
+  for (const text of ["Try not to die", "Alright guys"]) for (const wait of [0, 1, 2, 3]) for (const out of ["death", "move"]) {
+    const f = await passOn(t, text), label = `${text}, ${out} at ${wait}`;
+    h.ticks(f, wait);
+    if (out === "death") { f.player.setHitpoints(0); f.player.appendDeath(); }
+    else f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+    h.ticks(f, 14);
+    free(f, label);
+    assert.deepEqual(at(f), LUMBRIDGE, label);
+    assert.ok(!f.player.getPrivateArea(), label);
+    assert.equal(f.player.getNpcTransformationId(), -1, label);
   }
 });

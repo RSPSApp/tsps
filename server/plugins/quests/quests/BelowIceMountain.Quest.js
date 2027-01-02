@@ -4,7 +4,7 @@
  * The five saved story stages remain compatible with existing characters; the
  * cache receives OSRS's separate main, recruitment, reward and emote varbits.
  */
-const { landing } = require("../../world/Landing");
+const { landing, staying, taken } = require("../../world/Landing");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
 const { createSandwiches } = require("../belowicemountain/Sandwich.BelowIceMountain");
@@ -875,6 +875,53 @@ module.exports = function registerBelowIceMountainQuest(api) {
     sceneLater(player, scene, fadeInTick, () => sceneFade(player, false));
   }
 
+  /** Ticks from a scene's fade out to its room (rsprox 47c392ab 670 -> 673, 1571 -> 1574, 1829 -> 1832; 6e92e721 and 1636 the same), and from one room of the entrance to the next (1973 -> 1975, 2013 -> 2015). */
+  const ROOM_TICKS = 3, NEXT_ROOM_TICKS = 2;
+  /** Players who wait in the black for a scene's room -> that wait. */
+  const entering = new WeakMap();
+
+  /**
+   * The way into a scene: the player waits where they are, held, in the black and behind an empty box, and `enter` opens the
+   * room under it. One who dies, leaves or is moved meanwhile is let go, and so is one who trades by then (or is at a
+   * bank, a shop or a duel), or whom `enter` refuses (false).
+   */
+  function enterUnderBlack(player, enter) {
+    const stays = staying(player), wait = {};
+    const there = () => stays() && player.isRegistered?.() !== false && player.getForceMovement?.() == null;
+    if (entering.has(player) || !there()) return;
+    const sender = player.getPacketSender(), movement = player.getMovementQueue();
+    entering.set(player, wait);
+    movement.reset();
+    holdPlayer(player, true);
+    const hold = movement.getBlockMovementGeneration?.();
+    player.getDialogueManager().reset();
+    sender.withChatboxOwner(wait, () => StatementDialogue.send(player, "", false));
+    sceneFade(player, true);
+    const fade = fadeMounts.get(player);
+    const step = (left) => later(player, 1, () => {
+      if (entering.get(player) !== wait) return;
+      const here = there();
+      if (here && left > 1) return step(left - 1);
+      entering.delete(player);
+      const occupied = player.getStatus != null && player.getStatus() !== api.core.PlayerStatus.NONE;
+      if (here && !occupied && enter() !== false) return;
+      // A death or a teleport holds and frees the player itself.
+      if (movement.getBlockMovementGeneration?.() === hold) movement.setBlockMovement(false);
+      if (!taken(player)) player.setUntargetable(false);
+      sender.closeChatboxFor(wait);
+      if (fade) sender.closeSubInterfaceMount(fade);
+    });
+    step(ROOM_TICKS);
+  }
+
+  /** From one room of the entrance to the next, under the black; not for a player who has died or been moved since. */
+  function openNextRoom(event, scene, open) {
+    const { player } = event, stays = staying(player);
+    emptyBox(event);
+    sceneFade(player, true);
+    sceneLater(player, scene, NEXT_ROOM_TICKS, () => { if (stays()) open(); });
+  }
+
   function sceneTail(steps, stepId) {
     for (let i = 0; i < steps.length; i++) {
       if (steps[i].id === stepId) return steps.slice(i + 1);
@@ -890,38 +937,50 @@ module.exports = function registerBelowIceMountainQuest(api) {
     return null;
   }
 
-  function pauseSceneAction(event, variant, ticks, beforeResume, prefix = [], tailStepId = event.stepId) {
+  function emptyBox(event) {
+    event.player.getDialogueManager().reset();
+    StatementDialogue.send(event.player, "", false);
+    event.handled = true;
+  }
+
+  function pauseSceneAction(event, ...rest) {
+    emptyBox(event);
+    return resumeTalk(event, ...rest);
+  }
+
+  /** The talk goes on after the event's step in `ticks`, for a player who is still in the room they are in now. */
+  function resumeTalk(event, variant, ticks, beforeResume, prefix = [], tailStepId = event.stepId) {
     const { player, npcId } = event;
     const area = player.getPrivateArea();
-    player.getDialogueManager().reset();
-    StatementDialogue.send(player, "", false);
     const resume = new CountdownTask(player, ticks, () => {
       if (player.isRegistered?.() === false || player.getPrivateArea() !== area) return;
       beforeResume?.();
       startTranscript(api, player, npcId, PAGE, variant, (steps) => [...prefix, ...(sceneTail(steps, tailStepId) ?? [])]);
     });
     TaskManager.submit(resume);
-    event.handled = true;
     return resume;
   }
 
   function startRpsScene(event) {
     const { player } = event;
-    const scene = new TrainingScene(player, "Rock, paper, scissors", 1);
-    scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 903));
-    storyScenes.set(player, scene);
-    player.setAttribute(STORY_SCENE_ATTRIBUTE, 1);
-    scene.enter(player);
-    player.moveTo(scene.sourceTile(2956, 3369));
-    cutscene(player, true);
-    player.getMovementQueue().setBlockMovement(true);
-    player.setUntargetable(true);
-    scene.burntof = sceneActor(player, scene, NpcIdentifiers.BURNTOF_3, 2956, 3370);
-    player.setPositionToFace(scene.sourceTile(2956, 3370));
-    sceneLater(player, scene, 1, () => player.getPacketSender().sendSound(3424, 1, 0));
-    sceneLater(player, scene, 4, () => sceneCamera(player, scene, [2961, 3369, 400], [2955, 3369, 180]));
-    transitionFade(player, scene, 4); // 900 fade out, 904 fade in, 905 first line.
-    pauseSceneAction(event, "burntof-master-of-explosives-rock-paper-scissors", 5);
+    event.handled = true;
+    enterUnderBlack(player, () => {
+      const scene = new TrainingScene(player, "Rock, paper, scissors", 1);
+      scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 903));
+      storyScenes.set(player, scene);
+      player.setAttribute(STORY_SCENE_ATTRIBUTE, 1);
+      scene.enter(player);
+      player.moveTo(scene.sourceTile(2956, 3369));
+      cutscene(player, true);
+      scene.burntof = sceneActor(player, scene, NpcIdentifiers.BURNTOF_3, 2956, 3370);
+      player.setPositionToFace(scene.sourceTile(2956, 3370));
+      // 1571 out, 1574 the room, 1576 in, 1577 first line (rsprox 47c392ab; 6e92e721 the same from 1424).
+      sceneLater(player, scene, 2, () => {
+        sceneCamera(player, scene, [2961, 3369, 400], [2955, 3369, 180]);
+        sceneFade(player, false);
+      });
+      resumeTalk(event, "burntof-master-of-explosives-rock-paper-scissors", 3);
+    });
   }
 
   function endStoryScene(player, tile) {
@@ -1018,21 +1077,26 @@ module.exports = function registerBelowIceMountainQuest(api) {
 
   function startEntranceScene(event) {
     const { player } = event;
-    const scene = new TrainingScene(player, "Opening Camdozaal");
-    scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 1943));
-    storyScenes.set(player, scene);
-    player.setAttribute(STORY_SCENE_ATTRIBUTE, 2);
-    scene.enter(player);
-    player.moveTo(scene.sourceTile(2995, 3495));
-    cutscene(player, true);
-    player.getMovementQueue().setBlockMovement(true);
-    player.setUntargetable(true);
-    scene.crew = [sceneActor(player, scene, NpcIdentifiers.CHECKAL_2, 2994, 3494, 4), sceneActor(player, scene, NpcIdentifiers.BURNTOF_3, 2996, 3492, 2),
-      sceneActor(player, scene, NpcIdentifiers.WILLOW_2, 2997, 3494, 3), sceneActor(player, scene, NpcIdentifiers.MARLEY_2, 2996, 3496, 7)];
-    scene.crew.forEach((actor, index) => actor?.faceTile(scene.sourceTile(index === CREW_WILLOW ? 2996 : 2997, 3494)));
-    sceneLater(player, scene, 4, () => sceneCamera(player, scene, [2990, 3490, 600], [2997, 3494, 400]));
-    transitionFade(player, scene, 4); // 1940 out, 1944 in, 1946 Willow.
-    pauseSceneAction(event, ENTRANCE_VARIANT, 6);
+    event.handled = true;
+    enterUnderBlack(player, () => {
+      const scene = new TrainingScene(player, "Opening Camdozaal");
+      scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 1943));
+      storyScenes.set(player, scene);
+      player.setAttribute(STORY_SCENE_ATTRIBUTE, 2);
+      scene.enter(player);
+      player.moveTo(scene.sourceTile(2995, 3495));
+      cutscene(player, true);
+      // 1829 out, 1832 the room, 1834 the crew and in, 1836 Willow (rsprox 47c392ab; 6e92e721 the same from 1653).
+      sceneLater(player, scene, 2, () => {
+        scene.crew = [sceneActor(player, scene, NpcIdentifiers.CHECKAL_2, 2994, 3494, 4), sceneActor(player, scene, NpcIdentifiers.BURNTOF_3, 2996, 3492, 2),
+          sceneActor(player, scene, NpcIdentifiers.WILLOW_2, 2997, 3494, 3), sceneActor(player, scene, NpcIdentifiers.MARLEY_2, 2996, 3496, 7)];
+        scene.crew.forEach((actor, index) => actor?.faceTile(scene.sourceTile(index === CREW_WILLOW ? 2996 : 2997, 3494)));
+        player.setPositionToFace(scene.sourceTile(2997, 3494));
+        sceneCamera(player, scene, [2990, 3490, 600], [2997, 3494, 400]);
+        sceneFade(player, false);
+      });
+      resumeTalk(event, ENTRANCE_VARIANT, 4);
+    });
   }
 
   function handleEntranceSceneAction(event) {
@@ -1113,15 +1177,21 @@ module.exports = function registerBelowIceMountainQuest(api) {
         if (scene.rubble) ObjectManager.deregister(scene.rubble, true);
       });
     } else if (stepId === "JSFicf") {
-      for (const actor of scene.crew ?? []) api.removeNpc(actor);
-      scene.musicTracks = entranceTracks(player);
-      scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 2031));
-      player.setNpcTransformationId?.(NpcIdentifiers.MARLEY_2);
-      player.moveTo(scene.sourceTile(2952, 5763));
-      scene.tripwires = [sourceObject(player, scene, ObjectIdentifiers.TRIPWIRE_4, 2952, 5766), sourceObject(player, scene, ObjectIdentifiers.TRIPWIRE_4, 2953, 5766)];
-      sceneLater(player, scene, 3, () => sceneCamera(player, scene, [2954, 5771, 500], [2952, 5764, 250]));
-      transitionFade(player, scene, 3); // 2029 out, 2032 in, 2034 Marley.
-      pauseSceneAction(event, ENTRANCE_VARIANT, 5);
+      // 1973 out, 1975 inside, 1977 the wires and in, 1979 Marley (rsprox 47c392ab; 6e92e721 the same from 1789).
+      openNextRoom(event, scene, () => {
+        for (const actor of scene.crew ?? []) api.removeNpc(actor);
+        scene.musicTracks = entranceTracks(player);
+        scene.setSource(CAPTURE_TEMPLATES.find(template => template.tick === 2031));
+        player.setNpcTransformationId?.(NpcIdentifiers.MARLEY_2);
+        player.moveTo(scene.sourceTile(2952, 5763));
+        sceneLater(player, scene, 2, () => {
+          scene.tripwires = [sourceObject(player, scene, ObjectIdentifiers.TRIPWIRE_4, 2952, 5766), sourceObject(player, scene, ObjectIdentifiers.TRIPWIRE_4, 2953, 5766)];
+          player.setPositionToFace(scene.sourceTile(2952, 5765));
+          sceneCamera(player, scene, [2954, 5771, 500], [2952, 5764, 250]);
+          sceneFade(player, false);
+        });
+        resumeTalk(event, ENTRANCE_VARIANT, 4);
+      });
     } else if (stepId === "_xHt7N") {
       player.performAnimation(new Animation(TRAP_DISABLE_SEQ));
       player.getPacketSender().sendSound(4981, 1, 0);
@@ -1241,35 +1311,41 @@ module.exports = function registerBelowIceMountainQuest(api) {
     }
   }
 
-  function startTraining(player) {
-    if (training.has(player)) return;
-    const scene = new TrainingScene(player);
-    scene.workoutActors = new Map();
-    scene.setSource(CAPTURE_TEMPLATES[0]);
-    // Back where the talk was (rsprox 1636 345 -> 565, 47c392ab 673 -> 912, 6e92e721 652 -> 889).
-    scene.hallTile = { x: player.getLocation().getX(), y: player.getLocation().getY() };
-    training.set(player, scene);
-    player.setAttribute(TRAINING_ATTRIBUTE, 1);
-    scene.enter(player);
-    player.moveTo(scene.sourceTile(...SCENES.workout[0].position));
-    cutscene(player, true);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    player.setUntargetable(true);
+  /** `pay`: what the session costs, taken as the room opens, so that a start cut short costs nothing; false when it is gone. */
+  function startTraining(player, pay) {
+    if (training.has(player) || entering.has(player)) return;
     player.getPacketSender().sendInterfaceRemoval();
-    api.emitCustomEvent("music:unlock-track", { player, trackId: WORKOUT_TRACK });
-    for (const event of SCENES.workout) {
-      TaskManager.submit(new CountdownTask(player, Math.max(1, event.tick), () => trainingAction(player, scene, event)));
-    }
-    TaskManager.submit(new CountdownTask(player, 206, () => {
-      if (training.get(player) !== scene || player.isRegistered?.() === false) return;
-      if (memberState(player, CHECKAL_ATTRIBUTE) < 15) setMemberState(player, CHECKAL_ATTRIBUTE, 15);
-      setFlag(player, FLEX_UNLOCKED_ATTRIBUTE, true);
-      player.setAttribute(ATLAS_SESSIONS_ATTRIBUTE, Math.min(attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) + 1, 65536));
-      setFlag(player, ATLAS_DECLINED_ATTRIBUTE, false);
-      syncVariables(player);
-      startTranscript(api, player, ATLAS_NPC_ID, PAGE, "checkal-the-strongman-talking-to-atlas",
-        (steps) => steps.at(-1).options[0].steps.slice(7));
-    }));
+    enterUnderBlack(player, () => {
+      if (pay?.() === false) return false;
+      const scene = new TrainingScene(player);
+      scene.workoutActors = new Map();
+      scene.setSource(CAPTURE_TEMPLATES[0]);
+      // Back where the talk was (rsprox 1636 345 -> 565, 47c392ab 673 -> 912, 6e92e721 652 -> 889).
+      scene.hallTile = { x: player.getLocation().getX(), y: player.getLocation().getY() };
+      training.set(player, scene);
+      player.setAttribute(TRAINING_ATTRIBUTE, 1);
+      scene.enter(player);
+      cutscene(player, true);
+      api.emitCustomEvent("music:unlock-track", { player, trackId: WORKOUT_TRACK });
+      // The timeline is 1636's, whose room shows a tick after it opens; in revision 243 that is 2 (6e92e721 649 out, 652 the
+      // room, 654 the actors and in, 656 first line).
+      for (const event of SCENES.workout) {
+        if (event.tick === 0) trainingAction(player, scene, event);
+        else later(player, event.tick + 1, () => trainingAction(player, scene, event));
+      }
+      later(player, 207, () => finishTraining(player, scene));
+    });
+  }
+
+  function finishTraining(player, scene) {
+    if (training.get(player) !== scene || player.isRegistered?.() === false) return;
+    if (memberState(player, CHECKAL_ATTRIBUTE) < 15) setMemberState(player, CHECKAL_ATTRIBUTE, 15);
+    setFlag(player, FLEX_UNLOCKED_ATTRIBUTE, true);
+    player.setAttribute(ATLAS_SESSIONS_ATTRIBUTE, Math.min(attrFlag(player, ATLAS_SESSIONS_ATTRIBUTE) + 1, 65536));
+    setFlag(player, ATLAS_DECLINED_ATTRIBUTE, false);
+    syncVariables(player);
+    startTranscript(api, player, ATLAS_NPC_ID, PAGE, "checkal-the-strongman-talking-to-atlas",
+      (steps) => steps.at(-1).options[0].steps.slice(7));
   }
 
   function stopTraining(player, returnToHall) {
@@ -1610,10 +1686,12 @@ module.exports = function registerBelowIceMountainQuest(api) {
     if (stepId === ACTION_ATLAS_REPLAY_TRAINING || stepId === ACTION_ATLAS_POST_REPLAY_TRAINING) {
       event.handled = true;
       if (training.has(player) || !held(player, COINS_ITEM_ID, 25000)) return;
-      player.getInventory().deleteNumber(COINS_ITEM_ID, 25000);
-      // Leagues IV's "Pay Atlas to re-train you".
-      api.emitCustomEvent("league:complete-task", { player, id: "pay-atlas-to-re-train-you" });
-      startTraining(player);
+      startTraining(player, () => {
+        if (!held(player, COINS_ITEM_ID, 25000)) return false;
+        player.getInventory().deleteNumber(COINS_ITEM_ID, 25000);
+        // Leagues IV's "Pay Atlas to re-train you".
+        api.emitCustomEvent("league:complete-task", { player, id: "pay-atlas-to-re-train-you" });
+      });
       return;
     }
     if (stepId === ACTION_BURNTOF_DRINK || stepId === ACTION_BURNTOF_DRINK_AGAIN) {
@@ -1702,39 +1780,44 @@ module.exports = function registerBelowIceMountainQuest(api) {
     }
     if (handleEntranceSceneAction(event)) return;
     if (stepId === ACTION_CUTSCENE_INSIDE) {
-      event.handled = true;
       const old = storyScenes.get(player);
-      storyScenes.delete(player);
-      player.setNpcTransformationId?.(-1);
-      const arena = enterArena(player);
-      arena.musicTracks = entranceTracks(player);
-      arena.sceneHolds = true;
-      setPillars(arena, SCENE_PILLAR_OBJECT_ID);
-      storyScenes.set(player, arena);
-      old?.destroy();
-      player.moveTo(arena.sourceTile(2953, 5769));
-      player.getMovementQueue().setBlockMovement(true);
-      player.setUntargetable(true);
-      arena.crew = [sceneActor(player, arena, NpcIdentifiers.BURNTOF_3, 2950, 5772, 7), sceneActor(player, arena, NpcIdentifiers.CHECKAL_2, 2956, 5770, 3),
-        sceneActor(player, arena, NpcIdentifiers.MARLEY_2, 2952, 5772, 7), sceneActor(player, arena, NpcIdentifiers.WILLOW_2, 2953, 5771, 6)];
-      arena.crew.forEach((actor, index) => actor?.faceTile(arena.sourceTile(2953, index === 1 ? 5771 : 5770)));
-      player.setPositionToFace(arena.sourceTile(2953, 5770));
-      sceneLater(player, arena, 3, () => sceneCamera(player, arena, [2952, 5761, 200], [2952, 5768, 50]));
-      sceneLater(player, arena, 5, () => sceneCamera(player, arena, [2952, 5763, 800, 2, 2], [2952, 5771, 50, 1, 1]));
       if (quest.getStage(player) === STAGE_RECRUITED) quest.setStage(player, STAGE_GUARDIAN);
       setMainProgress(player, 30);
-      sceneLater(player, arena, 3, () => { // 2055
-        api.emitCustomEvent("music:unlock-track", { player, trackId: 691 });
-        arena.musicTracks = null;
+      // 1829 out, 1831 the hall, 1832 the crew, 1834 in, 1836 first line (rsprox 6e92e721; 1636 the same from 2052).
+      openNextRoom(event, old ?? null, () => {
+        storyScenes.delete(player);
+        if (old) old.leavingBlack = true;
+        player.setNpcTransformationId?.(-1);
+        const arena = enterArena(player);
+        arena.musicTracks = entranceTracks(player);
+        arena.sceneHolds = true;
+        setPillars(arena, SCENE_PILLAR_OBJECT_ID);
+        storyScenes.set(player, arena);
+        old?.destroy();
+        player.moveTo(arena.sourceTile(2953, 5769));
+        sceneLater(player, arena, 1, () => {
+          arena.guardianRubble = sceneActor(player, arena, NpcIdentifiers.COL_00FFFF_RUBBLE_COL, 2952, 5778, 6); // until it wakes: 47c392ab 2017 to 2138
+          arena.crew = [sceneActor(player, arena, NpcIdentifiers.BURNTOF_3, 2950, 5772, 7), sceneActor(player, arena, NpcIdentifiers.CHECKAL_2, 2956, 5770, 3),
+            sceneActor(player, arena, NpcIdentifiers.MARLEY_2, 2952, 5772, 7), sceneActor(player, arena, NpcIdentifiers.WILLOW_2, 2953, 5771, 6)];
+          arena.crew.forEach((actor, index) => actor?.faceTile(arena.sourceTile(2953, index === 1 ? 5771 : 5770)));
+          player.setPositionToFace(arena.sourceTile(2953, 5771));
+          sceneCamera(player, arena, [2952, 5761, 200], [2952, 5768, 50]);
+          api.emitCustomEvent("music:unlock-track", { player, trackId: 691 });
+          arena.musicTracks = null;
+        });
+        sceneLater(player, arena, 3, () => {
+          sceneCamera(player, arena, [2952, 5763, 800, 2, 2], [2952, 5771, 50, 1, 1]);
+          sceneFade(player, false);
+        });
+        resumeTalk(event, ENTRANCE_VARIANT, 5);
       });
-      transitionFade(player, arena, 5); // 2052 out, 2057 in, 2059 first line.
-      pauseSceneAction(event, ENTRANCE_VARIANT, 7);
       return;
     }
     if (stepId === ACTION_GUARDIAN_WAKES) {
       event.handled = true;
       const area = arenas.get(player);
       if (area) {
+        if (area.guardianRubble) api.removeNpc(area.guardianRubble);
         area.awakening = sceneActor(player, area, NpcIdentifiers.ANCIENT_GUARDIAN_2, 2952, 5778);
         area.awakening?.performAnimation?.(new Animation(8944));
         area.awakening?.faceTile(area.sourceTile(2953, 5769));
@@ -1930,20 +2013,23 @@ module.exports = function registerBelowIceMountainQuest(api) {
     defeatGuardian(player);
   }
 
-  // Talk-to at 1342, 1344 and 1346 in 47c392ab leaves the blank box up until 1347.
-  function protectMarleyMeal(input) {
+  // Talk-to at 1342, 1344 and 1346 in 47c392ab leaves the blank box up until 1347; at 671 and 673, in the black before a
+  // scene's room, it goes unanswered too (also 1572 to 1574, 1830 and 1832).
+  function protectSceneBox(input) {
     const { player, packet } = input;
-    if (!marleyMeals.get(player)?.isRunning()) return;
+    const waits = entering.has(player);
+    if (!waits && !marleyMeals.get(player)?.isRunning()) return;
     let index;
     if (packet.type === "npc_option" && packet.clickType === 1) index = packet.index;
     else if (packet.type === "item_on_npc") index = packet.targetIndex;
     else if (packet.type === "inventory_use_on" && packet.target.kind === "npc") index = packet.target.id;
     else return;
-    if (api.core.World.getNpcs().get(index)?.getContentId(player) === MARLEY_NPC_ID) input.handled = true;
+    if (waits || api.core.World.getNpcs().get(index)?.getContentId(player) === MARLEY_NPC_ID) input.handled = true;
   }
 
   function handlePlayerLogout({ player }) {
     marleyMeals.delete(player);
+    entering.delete(player);
     inCutscene.delete(player); // a new login starts with the client's own state
     const npc = guardians.get(player);
     if (npc) {
@@ -2426,7 +2512,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onCustomEvent("interface:closed", handleRewardClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handlePlayerLogout);
-  api.onCustomEvent("player:world-input", protectMarleyMeal);
+  api.onCustomEvent("player:world-input", protectSceneBox);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(handleRamarnoTalk);

@@ -94,6 +94,11 @@ function setup({ nativeSpawns = false } = {}) {
   return { api, hooks, core, quest, attrs, inventory, varbits, messages, animations, xp, player, tasks, spawned, removed, objects, projectiles, graphics, areaSounds, closedSubs, tabs, now: () => tick,
     emit, action, line, cameras, tick(count) { while (count-- > 0) { tick++; for (const task of [...tasks]) if (!executed.has(task) && task.due <= tick) { executed.add(task); task.run(); } } }, menu: () => menu, setMiningLevel(value) { miningLevel = value; } };
 }
+// A scene's room opens this long after its fade out, the next room of the entrance a tick sooner; its actors come 2 and 1 ticks later
+// (rsprox 47c392ab, 6e92e721: 1829 -> 1832 -> 1834, 1653 -> 1656 -> 1658, 1829 -> 1831 -> 1832).
+const ROOM = 3, NEXT_ROOM = 2, CREW = 5, INSIDE_CREW = 3;
+/** The workout's timeline is 1636's; its room opens at ROOM and its first cue comes a tick later than there. */
+const WORKOUT = ROOM + 1;
 const CHECKAL = 'quest.below_ice_mountain.checkal', MARLEY = 'quest.below_ice_mountain.marley';
 test('capture start/recruitment milestones preserve cache morphs and old saves', () => {
   const h = setup(), N = h.core.NpcIdentifiers;
@@ -159,9 +164,9 @@ test('RPS third-round cheat beats the actual shown sign for every player pick', 
     assert.equal(h.line(N.BURNTOF, "You quickly change your sign to [sign that beats Burntof's].").text, `You quickly change your sign to ${cheat.toLowerCase()}.`);
   }
 });
-test('workout lasts 206 ticks, unlocks Flex at its end and cleans up logout', () => {
+test('workout lasts 206 ticks from its first cue, unlocks Flex at its end and cleans up logout', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 1); h.attrs.set(CHECKAL, 10);
-  h.action(N.ATLAS, '_RwWTk'); assert.equal(h.player.getPrivateArea().getName(), 'Barbarian Workout');
+  h.action(N.ATLAS, '_RwWTk'); assert.equal(h.player.getPrivateArea(), null); h.tick(ROOM); assert.equal(h.player.getPrivateArea().getName(), 'Barbarian Workout');
   const workoutEntry = h.player.getPrivateArea().sourceTile(3250, 3398);
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY()], [workoutEntry.getX(), workoutEntry.getY()], 'Atlas enters the workout scene before its first scheduled action');
   assert.equal(h.attrs.get('below-ice-mountain:training'), 1); assert.equal(h.varbits.get(12062), 0);
@@ -176,17 +181,17 @@ test('workout lasts 206 ticks, unlocks Flex at its end and cleans up logout', ()
   for (const task of cancelledTasks) task.run();
   assert.equal(h.attrs.get(CHECKAL), 10, 'cancelled workout tasks cannot complete after cleanup');
 
-  h.action(N.ATLAS, '_RwWTk');
+  h.action(N.ATLAS, '_RwWTk'); h.tick(ROOM);
   assert.equal(h.player.getPrivateArea().getName(), 'Barbarian Workout', 'Atlas can start a fresh workout after cancellation');
   assert.equal(h.attrs.get('below-ice-mountain:training'), 1);
   const completeWorkout = h.tasks.at(-1);
-  for (const task of h.tasks.filter(task => task.ticks < 206)) task.run();
+  for (const task of h.tasks.filter(task => task.ticks < 207)) task.run();
   const woman = h.spawned.find(npc => npc.getId() === 10674);
   assert.equal(woman.chat, 'Catch!'); assert.equal(woman.animation, 385); assert.equal(woman.graphic, 30);
   assert.equal(h.projectiles[0][4], 29); assert.equal(h.graphics[0][0].id, 31); assert.equal(h.graphics[0][0].delay, 81);
   assert.ok(h.spawned.some(npc => npc.getId() === 10675), 'the recorded dog appears in the final run');
   assert.ok(h.spawned.some(npc => npc.getId() === 10678), 'the barbarian crowd appears for the last pushups');
-  assert.equal(completeWorkout.ticks, 206); completeWorkout.run(); assert.equal(h.attrs.get(CHECKAL), 15); assert.equal(h.varbits.get(12062), 1);
+  assert.equal(completeWorkout.ticks, 207); completeWorkout.run(); assert.equal(h.attrs.get(CHECKAL), 15); assert.equal(h.varbits.get(12062), 1);
   assert.equal(h.attrs.get('quest.below_ice_mountain.atlas-sessions'), 1);
   assert.equal(h.attrs.get('below-ice-mountain:training'), 1, 'the scene stays active through the final dialogue');
   assert.equal(h.hooks.variants[0]({ player: h.player, npcId: N.CHECKAL }), 'checkal-the-strongman-talking-to-checkal-after-completing-atlas-training');
@@ -312,13 +317,13 @@ test('a quest-owned Guardian does not regenerate between pillars; ordinary NPCs 
 test('entrance uses a private crew and Marley scene, then replaces the awakening with a combat guardian', () => {
   const h = setup(), N = h.core.NpcIdentifiers;
   h.quest.setStage(h.player, 2);
-  h.action(N.WILLOW, 'fOQUgc');
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(CREW);
   const exterior = h.player.getPrivateArea();
   assert.equal(exterior.getName(), 'Opening Camdozaal');
   assert.deepEqual(h.spawned.map(npc => npc.getId()), [N.CHECKAL_2, N.BURNTOF_3, N.WILLOW_2, N.MARLEY_2]);
-  h.action(N.WILLOW, 'JSFicf');
+  h.action(N.WILLOW, 'JSFicf'); h.tick(NEXT_ROOM);
   assert.equal(exterior.template.tick, 2031);
-  h.action(N.WILLOW, '1Pscfp');
+  h.action(N.WILLOW, '1Pscfp'); h.tick(INSIDE_CREW);
   const arena = h.player.getPrivateArea();
   assert.notEqual(arena, exterior);
   assert.equal(h.varbits.get(12063), 30);
@@ -379,9 +384,9 @@ test('Ramarno stands at his forge for a finished save without his flag, and afte
 
 test('the complete workout camera track matches all captured targets, ticks and rates', () => {
   const h = setup(); h.quest.setStage(h.player, 1); h.attrs.set(CHECKAL, 10);
-  h.action(h.core.NpcIdentifiers.ATLAS, '_RwWTk'); h.tick(205);
+  h.action(h.core.NpcIdentifiers.ATLAS, '_RwWTk'); h.tick(WORKOUT + 204);
   // Raw capture 1636 cycles 346–549: original instance coordinates, not RSProx text normalization.
-  assert.deepEqual(h.cameras, [
+  assert.deepEqual(h.cameras.map(([tick, ...shot]) => [tick - WORKOUT, ...shot]), [
     [1, "sendCameraMoveTo", 13568, 717, 500, {"rate": 232, "rate2": 232}],
     [1, "sendCameraLookAt", 13574, 717, 350, {"rate": 232, "rate2": 232}],
     [18, "sendCameraLookAt", 13576, 719, 280, {"rate": 1, "rate2": 1}],
@@ -444,7 +449,7 @@ test('Camdozaal camera changes follow each scene transition and dialogue cue', (
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
   const camera = (method, x, y, height, rate = 232, rate2 = rate) => [method, x, y, height, { rate, rate2 }];
   const latest = (count) => h.cameras.slice(-count).map(([, ...shot]) => shot);
-  h.action(N.WILLOW, 'fOQUgc'); h.tick(3); assert.equal(h.cameras.length, 0);
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(CREW - 1); assert.equal(h.cameras.length, 0);
   h.tick(1); assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2990, 3490, 600), camera('sendCameraLookAt', 2997, 3494, 400)]);
   h.tick(9); h.action(N.WILLOW, 'tVCp4g'); h.tick(7); assert.equal(h.cameras.length, 2);
   h.tick(1); assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2989, 3501, 700), camera('sendCameraLookAt', 2997, 3494, 350)]);
@@ -452,13 +457,13 @@ test('Camdozaal camera changes follow each scene transition and dialogue cue', (
   assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2991, 3500, 800, 1), camera('sendCameraLookAt', 2997, 3494, 400)]);
   h.tick(4); assert.deepEqual(latest(1), [['sendCameraShake', 0, 75]]);
   h.tick(10); assert.deepEqual(latest(3), [['sendCameraReset'], camera('sendCameraMoveTo', 2990, 3490, 600), camera('sendCameraLookAt', 2997, 3494, 400)]);
-  h.tick(2); h.action(N.WILLOW, 'JSFicf'); h.tick(3);
+  h.tick(2); h.action(N.WILLOW, 'JSFicf'); h.tick(NEXT_ROOM + 2);
   assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2954, 5771, 500), camera('sendCameraLookAt', 2952, 5764, 250)]);
   h.line(N.WILLOW, "Right, let's see what hidden surprises you have in store for me.").after();
   assert.deepEqual(latest(2), [camera('sendCameraLookAt', 2952, 5764, 250, 1), camera('sendCameraMoveTo', 2954, 5772, 500, 1)]);
   h.line(N.WILLOW, 'That would have been nasty.').after(); h.tick(1);
   assert.deepEqual(latest(2), [camera('sendCameraLookAt', 2952, 5766, 250, 1), camera('sendCameraMoveTo', 2954, 5773, 500, 1)]);
-  h.action(N.WILLOW, '1Pscfp'); h.tick(3);
+  h.action(N.WILLOW, '1Pscfp'); h.tick(INSIDE_CREW);
   assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2952, 5761, 200), camera('sendCameraLookAt', 2952, 5768, 50)]);
   h.tick(2); assert.deepEqual(latest(2), [camera('sendCameraMoveTo', 2952, 5763, 800, 2), camera('sendCameraLookAt', 2952, 5771, 50, 1)]);
   h.line(N.WILLOW, "You're impressed? There's nothing here but dust and fallen rocks.").before(); h.tick(2);
@@ -621,26 +626,26 @@ function assertCapturedScene(h) {
 test('every workout tick replays its exact captured palette including rotations and holes', () => {
   const h = setup(), N = h.core.NpcIdentifiers;
   h.quest.setStage(h.player, 1); h.attrs.set(CHECKAL, 10);
-  h.action(N.ATLAS, '_RwWTk');
-  for (let tick = 0; tick < 206; tick++) { assertCapturedScene(h); h.tick(1); }
+  h.action(N.ATLAS, '_RwWTk'); h.tick(ROOM);
+  for (let tick = 0; tick < 207; tick++) { assertCapturedScene(h); h.tick(1); }
   h.hooks.logout[0]({ player: h.player });
 });
 
 test('RPS preserves lower-floor scenery and the captured player facing', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 1);
-  h.action(N.BURNTOF, 'Lv8k9i');
+  h.action(N.BURNTOF, 'Lv8k9i'); h.tick(ROOM);
   assertCapturedScene(h);
   assert.deepEqual(h.player.facing, h.player.getPrivateArea().sourceTile(2956, 3370));
   h.hooks.logout[0]({ player: h.player });
 });
 test('entrance and interior crew preserve capture 1636 spawn directions and targets', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
-  h.action(N.WILLOW, 'fOQUgc');
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(CREW);
   let area = h.player.getPrivateArea();
   assertCapturedScene(h);
   assert.deepEqual(h.spawned.map(npc => npc.def.face), [4, 2, 3, 7]);
   h.spawned.forEach((npc, i) => assert.deepEqual(npc.facing, area.sourceTile(i === 2 ? 2996 : 2997, 3494)));
-  h.action(N.WILLOW, '1Pscfp');
+  h.action(N.WILLOW, '1Pscfp'); h.tick(INSIDE_CREW);
   area = h.player.getPrivateArea();
   assertCapturedScene(h);
   const crew = h.spawned.slice(-4);
@@ -660,8 +665,8 @@ test('entrance and interior crew preserve capture 1636 spawn directions and targ
 test('workout resets interrupted animations and preserves the captured cheer delay', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 1); h.attrs.set(CHECKAL, 10);
   h.action(N.ATLAS, '_RwWTk');
-  h.tick(1); assert.equal(h.animations.at(-1).id, -1);
-  h.tick(76); assert.equal(h.animations.at(-1).id, -1);
+  h.tick(ROOM); assert.equal(h.animations.at(-1).id, -1);
+  h.tick(78); assert.equal(h.animations.at(-1).id, -1);
   h.tick(82); assert.equal(h.animations.at(-1).id, -1);
   h.tick(38); assert.equal(h.animations.at(-1).id, 862); assert.equal(h.animations.at(-1).delay, 2);
   h.hooks.logout[0]({ player: h.player });
@@ -669,7 +674,7 @@ test('workout resets interrupted animations and preserves the captured cheer del
 
 test('canonical source tiles match raw actor positions across rotated cache joins', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 1); h.attrs.set(CHECKAL, 10);
-  h.action(N.ATLAS, '_RwWTk');
+  h.action(N.ATLAS, '_RwWTk'); h.tick(ROOM);
   const area = h.player.getPrivateArea();
   const raw = (x, y, sourceX, sourceY) => {
     const tile = area.sourceTile(sourceX, sourceY);
@@ -680,14 +685,14 @@ test('canonical source tiles match raw actor positions across rotated cache join
   raw(13593, 722, 3245, 3417); // Raw Man addition at 374.
   const before = area.sourceTile(3245, 3416), after = area.sourceTile(3245, 3415);
   assert.equal(Math.max(Math.abs(before.getX() - after.getX()), Math.abs(before.getY() - after.getY())), 1);
-  h.tick(56); raw(13668, 655, 3076, 3423);
+  h.tick(57); raw(13668, 655, 3076, 3423);
   h.tick(103); raw(13575, 756, 3211, 3399);
   h.hooks.logout[0]({ player: h.player });
 });
 
 test('interior crew walks and turns follow the captured dialogue cues', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
-  h.action(N.WILLOW, 'fOQUgc'); h.action(N.WILLOW, '1Pscfp');
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(CREW); h.action(N.WILLOW, '1Pscfp'); h.tick(INSIDE_CREW);
   const area = h.player.getPrivateArea(), [burntof, checkal, marley, willow] = h.spawned.slice(-4);
   const before = text => h.line(N.WILLOW, text).before();
   before("Thrilled? What's there to be excited about?");
@@ -716,7 +721,7 @@ test('interior crew walks and turns follow the captured dialogue cues', () => {
 // rsprox 47c392ab 1887-1909 and 1636 1973-1989.
 test('the fuse burns down and the rocks blow in three blasts', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
-  h.action(N.WILLOW, 'fOQUgc'); h.tick(6); h.action(N.WILLOW, 'tVCp4g'); h.tick(8);
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(7); h.action(N.WILLOW, 'tVCp4g'); h.tick(8);
   const area = h.player.getPrivateArea(), fuse = h.spawned.at(-1);
   const on = (x, y) => assert.deepEqual(fuse.getLocation(), area.sourceTile(x, y));
   const blasts = () => h.objects.filter(object => object.getId() === 20246).map(object => [2992, 2993, 2994, 2995, 2996, 2997, 2998, 2999]
@@ -742,7 +747,7 @@ test('the fuse burns down and the rocks blow in three blasts', () => {
 // rsprox 47c392ab 2119-2134 and 1636 2142-2155.
 test('the quake brings rocks down in three waves, the last as the player reads on', () => {
   const h = setup(), N = h.core.NpcIdentifiers; h.quest.setStage(h.player, 2);
-  h.action(N.WILLOW, 'fOQUgc'); h.action(N.WILLOW, '1Pscfp');
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(CREW); h.action(N.WILLOW, '1Pscfp'); h.tick(INSIDE_CREW);
   const area = h.player.getPrivateArea(), wave = () => h.graphics.splice(0).map(([graphic, tile]) => {
     for (let x = 2946; x < 2960; x++) for (let y = 5768; y < 5780; y++) if (area.sourceTile(x, y).equals(tile)) return [graphic.id, x, y, graphic.delay ?? 0];
   }).sort((a, b) => a[3] - b[3]);
@@ -759,7 +764,7 @@ test('the quake brings rocks down in three waves, the last as the player reads o
 test('the pillars can be mined only during the fight, and stand whole in the scene after it', () => {
   const h = setup(), N = h.core.NpcIdentifiers, O = h.core.ObjectIdentifiers; h.quest.setStage(h.player, 2);
   const pillars = () => h.objects.map(object => object.getId()).filter(id => [O.STRUCTURAL_PILLAR, O.STRUCTURAL_PILLAR_2, O.BROKEN_PILLAR_3].includes(id));
-  h.action(N.WILLOW, 'fOQUgc'); h.line(N.WILLOW, 'That got it!').after(); h.action(N.WILLOW, '1Pscfp');
+  h.action(N.WILLOW, 'fOQUgc'); h.tick(CREW); h.line(N.WILLOW, 'That got it!').after(); h.action(N.WILLOW, '1Pscfp'); h.tick(NEXT_ROOM);
   assert.deepEqual(pillars(), Array(4).fill(O.STRUCTURAL_PILLAR_2));
   h.line(N.WILLOW, 'I can\'t believe they ran so quickly. I suppose I should take care of this thing.').after();
   h.tick(4); assert.deepEqual(pillars(), Array(4).fill(O.STRUCTURAL_PILLAR_2));
@@ -892,7 +897,7 @@ test('each scene puts the client in a cutscene and gives the tabs back after it 
   const state = () => [h.varbits.get(542), h.varbits.get(6719), h.varbits.get(12139)];
   const inventoryClosed = () => h.closedSubs.some(([, uid]) => uid === ((161 << 16) | 79));
   h.quest.setStage(h.player, 1); h.attrs.set(CHECKAL, 10);
-  h.action(N.ATLAS, '_RwWTk');
+  h.action(N.ATLAS, '_RwWTk'); h.tick(ROOM);
   assert.deepEqual(state(), [1, 2, 1], 'workout, 837: cutscene_status 1, minimap off, gravestone hidden');
   assert.ok(inventoryClosed(), 'the side tabs close with it');
   h.line(N.ATLAS, 'My work is done. Return to Checkal and show him your new-found muscles.').after();
@@ -901,7 +906,7 @@ test('each scene puts the client in a cutscene and gives the tabs back after it 
   assert.ok(h.tabs.some(([, , group]) => group === 149), 'the inventory tab is mounted again');
 
   h.closedSubs.length = 0; h.tabs.length = 0;
-  h.action(N.BURNTOF, 'Lv8k9i');
+  h.action(N.BURNTOF, 'Lv8k9i'); h.tick(ROOM);
   assert.deepEqual(state(), [1, 2, 1], 'rock-paper-scissors, 2038');
   assert.ok(inventoryClosed());
   h.action(N.BURNTOF, 'CU6FG0'); h.tick(8);
@@ -910,10 +915,10 @@ test('each scene puts the client in a cutscene and gives the tabs back after it 
 
   // A logout inside a scene leaves nothing for the next login to undo.
   h.closedSubs.length = 0; h.tabs.length = 0;
-  h.action(N.BURNTOF, 'Lv8k9i');
+  h.action(N.BURNTOF, 'Lv8k9i'); h.tick(ROOM);
   h.hooks.logout[0]({ player: h.player });
   assert.equal(h.tabs.length, 0, 'no tab packets go to a player who is logging out');
-  h.action(N.BURNTOF, 'Lv8k9i');
+  h.action(N.BURNTOF, 'Lv8k9i'); h.tick(ROOM);
   assert.deepEqual(state(), [1, 2, 1], 'the next scene after a relog starts a cutscene again');
   h.hooks.logout[0]({ player: h.player });
 });

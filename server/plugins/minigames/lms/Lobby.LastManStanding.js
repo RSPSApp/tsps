@@ -16,7 +16,9 @@
  *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47); each mode's
  *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
  *   participants!"; for the last one "Come on, we need another competitive participant!");
- * - a game starts as the last player it needs arrives;
+ * - a Competitive or High Stakes game starts as the last player it needs arrives. Casual (Wiki) waits 60 seconds from
+ *   its fourth player for others to join, its wizard counting down overhead, and starts at once with 24 (data
+ *   `countdown` of the mode);
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest
  * points, or 1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three
@@ -53,6 +55,8 @@ const nearby = new Set();
 const dying = new WeakSet();
 /** Waiting High Stakes players told that their coffer no longer holds the fee. */
 const toldShort = new WeakSet();
+/** The ticks each mode with a countdown has had enough players. */
+const countdowns = new Map();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
@@ -316,18 +320,45 @@ function refreshOverlay(player, counts = null) {
   }
 }
 
-/** A mode's wizard calls for players (captured line), when someone waits for more. */
-function shout(mode, count, min) {
+/** A line over the head of a mode's wizard. */
+function wizardSays(mode, line) {
   const id = Common.npcId(mode.wizard);
   const wizard = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
-  const n = min - count;
-  wizard?.forceChat(Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
+  wizard?.forceChat(line);
 }
 
-/** Who of a mode's queue can play: all of it, or for High Stakes those who can pay. One who can't is told so once. */
+/** A mode's wizard calls for players (captured line), when someone waits for more. */
+function shout(mode, count, min) {
+  const n = min - count;
+  wizardSays(mode, Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
+}
+
+/**
+ * Whether a mode with enough players starts now: at once without a countdown or with all the players it takes, else when
+ * the countdown has run. Counts one tick of it otherwise, with the wizard's line for that tick.
+ */
+function countedDown(mode, count) {
+  const { countdown } = mode;
+  if (!countdown || count >= mode.maxPlayers) return true;
+  const ticks = countdowns.get(mode) ?? 0;
+  if (ticks >= countdown.start) return true;
+  countdowns.set(mode, ticks + 1);
+  const seconds = countdown.calls[ticks];
+  if (seconds) wizardSays(mode, Common.message("countdown", { seconds, mode: mode.shout }));
+  else if (ticks === countdown.starting) wizardSays(mode, Common.message("starting", { mode: mode.shout }));
+  return false;
+}
+
+const isDying = (player) => player.isDyingReturn?.() === true || dying.has(player);
+
+/**
+ * Who of a mode's queue can play: for High Stakes those who can pay; one who can't is told so once. Nobody whose death is
+ * under way: taken into the game, the respawn would leave them on its island without being in it.
+ */
 function readyToPlay(mode, queue) {
-  if (!mode.fee) return queue;
-  return queue.filter((player) => {
+  const living = queue.filter((player) => !isDying(player));
+  if (!mode.fee) return living;
+  return living.filter((player) => {
     if (Coffer.canPay(player, mode.fee)) {
       toldShort.delete(player);
       return true;
@@ -368,7 +399,13 @@ function tick() {
     const min = minPlayers(mode);
     const queue = queued(mode);
     const ready = readyToPlay(mode, queue);
-    if (ready.length >= min) {
+    const enough = ready.length >= min;
+    if (enough && !countedDown(mode, ready.length)) {
+      counts.set(mode, queue.length);
+      continue;
+    }
+    countdowns.delete(mode);
+    if (enough) {
       startGame(mode, ready.slice(0, mode.maxPlayers));
       counts.set(mode, queued(mode).length);
       continue;
@@ -391,7 +428,7 @@ function tick() {
  * come back, as they would through the barrier.
  */
 function returnBelongings(player) {
-  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true || dying.has(player)) return;
+  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || isDying(player)) return;
   Stash.giveBack(player);
 }
 

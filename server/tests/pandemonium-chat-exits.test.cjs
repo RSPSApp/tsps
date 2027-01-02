@@ -34,6 +34,9 @@ for (const [scene, [who, start, ticks]] of Object.entries(SCENES)) {
         // The trip out closes the menu, so Jim's own words on the dock have nothing in their way.
         if (!moved && movedFrom(f, other) && ["out of the shipyard by Jim", "out of the shipyard by the portal"].includes(scene)) {
           assert.deepEqual([f.boxes.at(-1), h.shown(f)?.who], [231, "Junior Jim"], what);
+          assert.deepEqual([f.player.getMovementQueue().isMovementBlocked(), f.player.isUntargetable()], [false, false], `${what}: held`);
+          assert.deepEqual([varbit(f, FOV), dark(f), f.dark(), f.view], [0, false, false, { hidden: false, moved: false }], what);
+          assert.deepEqual(f.opened.slice(opened), [], `${what}: an interface`);
           return assert.deepEqual(state(f), was, what);
         }
         stillUp(f, other, what);

@@ -246,6 +246,97 @@ for (const [name, { before: first, during, last, moves }] of Object.entries(GOES
   counts(f, 3);
 });
 
+/** The knife in slot 2 and twelve of each ingredient, or 24 loaves. */
+function stocked(t, bread = 12) {
+  const f = actor(t), I = h.core.ItemIdentifiers, inventory = f.player.getInventory();
+  inventory.resetItems();
+  for (const id of [I.BREAD, I.BREAD, I.KNIFE, ...Array(bread - 2).fill(I.BREAD), ...Array(24 - bread).fill(I.COOKED_MEAT)]) inventory.add(new h.core.Item(id, 1), false);
+  assert.equal(idAt(f, 2), I.KNIFE);
+  return f;
+}
+const lastSlot = (f, id) => Array.from({ length: 28 }, (_, slot) => slot).findLast((slot) => idAt(f, slot) === id);
+const useKnife = (f) => useFrame(f, 2, lastSlot(f, h.core.ItemIdentifiers.BREAD));
+
+/** The knife-on-bread menu, answered. */
+async function order(f, child, amount) {
+  await send(f, useKnife(f));
+  await send(f, replyFrame(child, amount));
+}
+
+const made = (f) => [h.core.ItemIdentifiers.BREADCRUMBS, h.core.ItemIdentifiers.STEAK_SANDWICH].map((id) => f.player.getInventory().getAmount(id));
+
+/** `first`: [breadcrumbs, sandwiches] now; `each`: how many of each every four ticks from here. */
+function paced(f, first, each, ticks = 9) {
+  assert.deepEqual(made(f), first, "+0");
+  for (let tick = 1; tick <= ticks; tick++) {
+    h.tick(f);
+    assert.deepEqual(made(f), first.map((n, i) => n + each[i] * Math.floor(tick / 4)), `+${tick}`);
+  }
+}
+
+for (const [name, child, one] of [["breadcrumbs", CRUMBS, [1, 0]], ["sandwiches", SANDWICH, [0, 1]]]) {
+  for (const answers of [2, 4]) test(`${answers} orders of ${name} leave one batch at its pace`, async (t) => {
+    const f = stocked(t);
+    for (let i = 0; i < answers; i++) await order(f, child, 12);
+    // Each order takes two ticks and makes its first at once.
+    paced(f, one.map((n) => n * answers), one);
+  });
+
+  test(`two orders of ${name} in one tick leave one batch`, async (t) => {
+    const f = stocked(t), open = useKnife(f), reply = replyFrame(child, 12);
+    for (const bytes of [open, reply, open]) await queue(f, bytes);
+    await send(f, reply);
+    paced(f, one, one);
+  });
+}
+
+test("the newer order takes over from a batch of the other kind", async (t) => {
+  for (const [first, second, start, each] of [[CRUMBS, SANDWICH, [1, 1], [0, 1]], [SANDWICH, CRUMBS, [1, 1], [1, 0]]]) {
+    const f = stocked(t);
+    await order(f, first, 12);
+    await order(f, second, 12);
+    paced(f, start, each);
+  }
+});
+
+test("a sandwich made by hand, bread or the knife on the meat, ends the batch that was running", async (t) => {
+  const I = h.core.ItemIdentifiers;
+  for (const id of [I.BREAD, I.KNIFE]) {
+    const f = stocked(t);
+    await order(f, CRUMBS, 12);
+    await send(f, useFrame(f, lastSlot(f, id), lastSlot(f, I.COOKED_MEAT)));
+    paced(f, [1, 1], [0, 0]);
+  }
+});
+
+test("a smaller second order is the one that counts", async (t) => {
+  const f = stocked(t);
+  await order(f, CRUMBS, 12);
+  await order(f, CRUMBS, 2);
+  h.ticks(f, 12);
+  assert.deepEqual(made(f), [3, 0]);
+});
+
+test("a death ends a batch for good, with the knife and bread kept", async (t) => {
+  const f = stocked(t, 24), I = h.core.ItemIdentifiers, inventory = f.player.getInventory();
+  t.after(() => h.core.World.getItems().splice(0));
+  await order(f, CRUMBS, 24);
+  h.ticks(f, 2);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let tick = 1; f.player.getHitpoints() <= 0; tick++) {
+    assert.ok(tick < 20, "no respawn");
+    assert.deepEqual(made(f), [1, 0], `dying +${tick}`);
+    h.tick(f);
+  }
+  const bread = inventory.getAmount(I.BREAD), crumbs = made(f);
+  assert.ok(bread > 0 && inventory.getAmount(I.KNIFE) === 1, "a loaf and the knife were kept");
+  for (let tick = 1; tick <= 12; tick++) {
+    h.tick(f);
+    assert.deepEqual([inventory.getAmount(I.BREAD), made(f)], [bread, crumbs], `respawned +${tick}`);
+  }
+});
+
 test("a batch ends with a logout", async (t) => {
   const f = actor(t);
   await begin(f);

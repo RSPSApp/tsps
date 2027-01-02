@@ -38,13 +38,19 @@ function createSandwiches({ core, knows, onMade }) {
     return true;
   }
 
-  /** The first at once, each other one BATCH_TICKS later, until the ingredients run out. */
-  function batch(player, makeOne, slots, amount) {
+  const running = new WeakMap(); // player -> the batch that is theirs now
+
+  /** The first at once, each other one BATCH_TICKS later, until the ingredients run out, a newer order or a death. */
+  function batch(player, makeOne, slots, amount, run = {}) {
+    running.set(player, run);
     if (!makeOne(player, slots) || amount <= 1) return;
     TaskManager.submit(new CountdownTask(player, BATCH_TICKS, () => {
-      if (player.isRegistered?.() !== false) batch(player, makeOne, slots, amount - 1);
+      if (running.get(player) !== run || player.isRegistered?.() === false || player.getHitpoints() <= 0) return;
+      batch(player, makeOne, slots, amount - 1, run);
     }));
   }
+
+  const stop = (player) => running.delete(player);
 
   const make = (player, slots, amount = 1) => batch(player, makeSandwich, slots, amount);
   const makeBreadcrumbs = (player, slots, amount) => batch(player, sliceLoaf, slots, amount);
@@ -60,7 +66,7 @@ function createSandwiches({ core, knows, onMade }) {
     return true;
   }
 
-  return { make, makeBreadcrumbs, combine };
+  return { make, makeBreadcrumbs, combine, stop };
 }
 
 module.exports = { createSandwiches };

@@ -2442,6 +2442,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onItemOnItem("Knife", "Bread", handleKnifeSandwich);
   api.onItemOnItem("Knife", "Cooked meat", handleKnifeSandwich);
   api.onItemOnItem("Bread", "Cooked meat", sandwiches.combine);
+  api.onCustomEvent("player:death-began", ({ player }) => sandwiches.stop(player));
   api.onItemOnNpc(handleItemOnCrew);
   api.onItemOnNpc(handleItemOnRamarno);
 };

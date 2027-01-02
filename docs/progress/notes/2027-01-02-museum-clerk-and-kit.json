@@ -1,10 +1,38 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2027-01-02, branch fix/museum-clerk-and-kit: the Varrock Museum's Information clerk pays her Kudos rewards at 51, 101 and 151 (Wiki: Kudos), each once, with the XP after the talk, and says how far along the player is with the Dig Site, Timeline and Natural History exhibits. The six archaeologists see whether the cleaning kit is held and worn. They and Mourning's End Part I's Mourners always greet and then ask: the transcripts had the player's own options among the random greetings, so half the talks opened with one of them. Verified by server/tests/museum-information-clerk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/museum-clerk-and-kit: the Varrock Museum's Information clerk pays her Kudos rewards at 51, 101 and 151 (Wiki: Kudos), each once, with the XP as her message box opens, and then offers her usual menu. She says how far along the player is with the Dig Site, Timeline and Natural History exhibits. The six archaeologists see whether the cleaning kit is held and worn. They and Mourning's End Part I's Mourners always greet and then ask: the transcripts had the player's own options among the random greetings, so half the talks opened with one of them. Lazim's talk in Enakhra's Lament had the same fault, and now plays from the transcript without a workaround. Verified by server/tests/museum-information-clerk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/world/museum/InformationClerk.Museum.js",
     "server/plugins/world/Museum.plugin.js",
     "server/plugins/npcs/DialogueHandouts.plugin.js",
+    "server/plugins/quests/quests/EnakhrasLament.Quest.js",
     "server/data/definitions/npc-dialogues.json"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "960",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-26",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Her offer \"Yes, teach me something in those skills.|No\" t1583, the message box and the XP of six skills on one tick t1586, and her usual menu after the thank-you t1594."
+            ],
+            "excerptRef": "https://rsprox.net/download/960"
+          }
+        ],
+        "notes": "The clerk's reward talk follows the recording. The Wiki lists \"No\" after the thank-you; osrsreboxed-db (RSPSApp/osrsreboxed-db#278) moves it into the offer, and ends a numbered random set where its labels stop.",
+        "uncovered": [
+          "No recording picks \"No\"; her reply is the Wiki's.",
+          "The varps vm_reward_50, 100 and 150 that live sets at the claim are not sent; no client script reads them."
+        ]
+      }
+    ]
+  }
 }

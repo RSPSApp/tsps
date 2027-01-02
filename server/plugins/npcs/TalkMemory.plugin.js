@@ -8,7 +8,7 @@
  */
 const MET_ATTRIBUTE = "talk-memory:met";
 
-const FIRST = true, AGAIN = false;
+const FIRST = true, AGAIN = false, EITHER = null;
 /** Page -> step id -> whether its branch is for a first meeting. Each page here is one meeting. */
 const MEETINGS = {
   "Konar quo Maten": { FKxesz: FIRST, "7zQf-Q": AGAIN },
@@ -17,8 +17,17 @@ const MEETINGS = {
   "Servant (ScapeRune)": { Nj1GAF: FIRST, uERkiL: AGAIN, "77MMJU": FIRST, "P-Sg4-": AGAIN },
   // Her question about Camorra, not the talk: it is only asked once that option is picked.
   "Imerominia": { Ag0ELH: FIRST, C0mffW: AGAIN },
-  "Worker (The Windbreaker)": { A2fUW4: FIRST, Ep03nQ: AGAIN },
+  // His first talk "continues" into the Hueycoatl part, which the export keeps inside the branch for later talks.
+  "Worker (The Windbreaker)": { A2fUW4: FIRST, Ep03nQ: EITHER },
   "Zahur": { QrZNu3: FIRST, eHgdEA: AGAIN },
+};
+
+/** Page -> the greeting of a branch for EITHER that only a later talk has. */
+const LATER_GREETINGS = {
+  "Worker (The Windbreaker)": [
+    "Hello again. Still on break?",
+    "I am. Dealing with the Hueycoatl is hard work, and it's not like you humans care enough to contribute much.",
+  ],
 };
 
 const another = (picked) => picked.size > 0;
@@ -55,8 +64,14 @@ const answersOf = (table, playing, stepId) => {
 function answer({ player, playing, stepId }) {
   if (!player || !playing) return null;
   const forFirst = answersOf(MEETINGS, playing, stepId);
-  if (forFirst !== undefined) return isFirstMeeting(player, playing) === forFirst;
+  if (forFirst !== undefined) return isFirstMeeting(player, playing) === forFirst || forFirst === EITHER;
   return answersOf(OFFERS, playing, stepId)?.(picks.get(playing) ?? new Set()) ?? null;
+}
+
+function onLine(event) {
+  const { player, playing, text } = event;
+  const greetings = player && playing && Object.hasOwn(LATER_GREETINGS, playing.page ?? "") ? LATER_GREETINGS[playing.page] : null;
+  if (greetings?.includes(text) && isFirstMeeting(player, playing)) event.skip = true;
 }
 
 function onChoice({ playing, option }) {
@@ -68,8 +83,9 @@ module.exports = {
   name: "TalkMemory",
   description: "NPCs who greet a stranger differently remember having met the player, and a talk's endings follow what was picked in it.",
   register(api) {
-    api.persistAttribute(MET_ATTRIBUTE);
+    api.persistAttribute(MET_ATTRIBUTE, {});
     api.onNpcDialogueCondition(answer);
+    api.onCustomEvent("npc-dialogue:line", onLine);
     api.onCustomEvent("npc-dialogue:choice", onChoice);
   },
 };

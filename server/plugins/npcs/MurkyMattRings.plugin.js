@@ -5,6 +5,11 @@
  */
 const PAGE = "Murky Matt (runes)";
 const PRICE = 250;
+/**
+ * As the rings change hands he casts on them, in the same tick as his line (rsprox 232/03238 ticks 1374-1375, two rings):
+ * human_cast_enchantring, enchant_ring at height 92 and the sound.
+ */
+const CAST_ANIMATION = 931, CAST_GRAPHIC = 238, CAST_HEIGHT = 92, CAST_SOUND = 146;
 const PROMPT = "e8DRky", TAKE = "RG-ymT", HAND_OVER = "D6wP3j";
 
 let core = null;
@@ -52,6 +57,12 @@ function onAction(event) {
     inventory.deleteNumber(COINS, count * PRICE);
     inventory.deleteNumber(RUBY_RING, count);
     inventory.adds(RING_OF_FORGING, count);
+    event.npc?.performAnimation(new core.Animation(CAST_ANIMATION));
+    event.npc?.performGraphic(new core.Graphic(CAST_GRAPHIC, 0, CAST_HEIGHT));
+    player.getPacketSender().sendSound(CAST_SOUND, 1, 0);
+    // The recorded message is for two rings; the words for one are ours.
+    const [from, to] = count === 1 ? ["a ruby ring", "a ring of forging"] : [`${count} ruby rings`, `${count} rings of forging`];
+    player.sendMessage(`You exchange ${from} and ${count * PRICE} coins for ${to}.`);
   } else if (step?.id === HAND_OVER) event.handled = true;
 }
 

@@ -39,6 +39,7 @@
 
 const { questNamed, loadTranscripts } = require("../quests/QuestRuntime");
 const { stillTalking } = require("./StillTalking");
+const { understandsGhosts } = require("../areas/PortPhasmatysBarrier.plugin");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -128,7 +129,7 @@ const HEALS = new Map([
   // Varlamore: 2 + a fifth of Hitpoints, no cooldown (Wiki: Nelta of Ralos, Cuali).
   ["Nelta of Ralos", { stepId: "MLxbKY", flat: 2, percent: 20 }],
   ["Cuali, Teoki of Ralos", { stepId: "tPkytL", flat: 2, percent: 20 }],
-  // "2 + 20%" on Litlihui's page; "Up to 21" on the other two, which is the same at 99.
+  // "2 + 20%" on Litlihui's page. The other two say "Up to 21", the same at 99; the rest of their scale is his.
   ["Litlihui, Teoki of Ralos", { stepId: "cYQ70D", flat: 2, percent: 20 }],
   ["Xopanatl, Teoki of Ralos", { stepId: "ghIck-", flat: 2, percent: 20 }],
   ["Yolotli, Teoki of Ralos", { stepId: "iRZ2oV", flat: 2, percent: 20 }],
@@ -203,11 +204,12 @@ const hasKamenRoom = (p) => p.getInventory().getFreeSlots() + (coins(p) === 75 ?
 
 /** Zaff's talk for someone carrying Bryophyta's essence; its "Talk about something else." is his ordinary menu. */
 const ZAFF_ESSENCE = "standard-dialogue-with-bryophyta-s-essence-in-inventory";
+const WHAT_LIES_BELOW_SEE_ZAFF = 80; // STAGE_SEE_ZAFF in WhatLiesBelow.Quest.js
 function zaffVariant({ player, npcId }) {
   if (npcId !== core().NpcIdentifiers.ZAFF || !player || !has("BRYOPHYTAS_ESSENCE")(player)) return null;
-  // What Lies Below has its own talks with him.
+  // What Lies Below has its own talks with him, from the one Rat Burgiss sends the player for.
   const quest = questNamed("What Lies Below");
-  return quest?.isStarted(player) && !quest.isComplete(player) ? null : ZAFF_ESSENCE;
+  return quest?.getStage(player) >= WHAT_LIES_BELOW_SEE_ZAFF && !quest.isComplete(player) ? null : ZAFF_ESSENCE;
 }
 /** "Talk about something else.": his ordinary talk, which the page's "same as above" stands for. */
 function zaffSomethingElse(choice) {
@@ -259,6 +261,7 @@ const tenCoinFood = (key, enough, poor) => ({
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
  * `box` draws a message step as an item box with these items ([one] or [left, right]). `offer` is the page's own
  * gate on a menu entry the dump lists without a condition: its text -> whether this player gets it.
+ * `drops` gives with a full pack too, at the player's feet.
  * `chat` is each line's recorded chathead animation.
  * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
@@ -272,6 +275,16 @@ const SCRIPTED = new Map([
   ["Silk trader", {
     conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
     steps: { eEkQ65: { pay: 2, give: [["SILK", 1]] }, GZnaVK: { pay: 3, give: [["SILK", 1]] } },
+  }],
+  // Keldagrim mines: another dwarven helmet for 60,000 coins, however many the player has (Wiki: Rupert the Beard). The
+  // page lacks what he says as he hands it over.
+  ["Rupert the Beard", { conditions: {}, steps: { FiabQj: { pay: 60000, give: [["DWARVEN_HELMET", 1]] } } }],
+  // Morytania legs 2 and up stand in for the amulet his page names (Wiki: Ghostspeak amulet).
+  ["Scout (Ghorrock Dungeon)", { conditions: { i6bAsw: understandsGhosts, "k-Sa4y": (p) => !understandsGhosts(p) }, steps: {} }],
+  // Ver Sinhaza: after Sins of the Father too, both of his "After completing" answers about Drakan hold, and the later one is meant.
+  ["Garth (Theatre of Blood)", {
+    conditions: { FVFx7q: (p) => hasQuest(p, "A Taste of Hope") && !hasQuest(p, "Sins of the Father") },
+    steps: {},
   }],
   // Hosidius: a spare tinderbox for anyone without one.
   ["Smoggy", {
@@ -467,12 +480,15 @@ const SCRIPTED = new Map([
     steps: { NOxZw7: { pay: 5, give: [["MOONLIGHT_MEAD", 1]] } },
   }],
   // Dorgesh-Kaan's other food sellers, 10 coins each: the pages write the sale only as "There you go."
+  // Coins and food change with that line (rsprox 232/03189 tick 178 Durgok, 03192 tick 1771 Gundik, 03193 ticks 1035 Zenkog,
+  // 1347 Turgok and 1596 Markog).
   ["Durgok", tenCoinFood("FROGBURGER", "IQDdv-", "lENjYd")],
   ["Gundik", tenCoinFood("BAT_SHISH", "AUhff2", "rB1UVK")],
   ["Markog", tenCoinFood("FROGSPAWN_GUMBO", "HjqUQE", "FFSTvN")],
   ["Turgok", tenCoinFood("GREEN_GLOOP_SOUP", "cYMWFo", "JZzZ-V")],
   ["Zenkog", tenCoinFood("FINGERS", "9hVFrY", "opDPNT")],
-  // The Lady of the Waves' ticket for 25 coins, which Captain Shanks takes (LadyOfTheWaves.plugin.js).
+  // The Lady of the Waves' ticket for 25 coins, which Captain Shanks takes (LadyOfTheWaves.plugin.js); both change
+  // with her line (rsprox 242/1002282 tick 5997).
   ["Seravel", {
     conditions: { fY6dec: coinsBelow(25), zrWjOA: coinsAtLeast(25), "5DV2Fy": coinsBelow(25), WGfa75: coinsAtLeast(25) },
     chosen: { zrWjOA: { pay: 25, give: [["SHIP_TICKET", 1]] }, WGfa75: { pay: 25, give: [["SHIP_TICKET", 1]] } },
@@ -583,22 +599,26 @@ const SCRIPTED = new Map([
     conditions: { g8laVG: coinsBelow(10000), "5VDa96": coinsAtLeast(10000) },
     steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]] } },
   }],
-  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace).
+  // Dorgesh-Kaan: a lost ancient mace for 1,000 coins (Wiki: Ancient mace). The coins, the mace and its item
+  // box come together (rsprox 232/03193 tick 3506); Kamen's and Golrie's boxes below are the Wiki transcripts'.
   ["Tegdak", {
     conditions: {
       LSjn_H: coinsBelow(1000), faMGMY: (p) => coins(p) >= 1000 && noRoomFor("ANCIENT_MACE", 1000)(p), Jww6Lf: canBuy("ANCIENT_MACE", 1000),
     },
-    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]] } },
+    steps: { jd6am5: { pay: 1000, give: [["ANCIENT_MACE", 1]], box: ["ANCIENT_MACE"] } },
   }],
   // Underground Pass: a meat pie, bread and stew for 75 coins (Wiki: Kamen). His quest pages are that quest's own.
   ["Kamen", {
     conditions: { R8vyq8: (p) => !hasKamenRoom(p), QQglA9: coinsBelow(75), sVUswe: (p) => hasKamenRoom(p) && coins(p) >= 75 },
-    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]] } },
+    steps: { dpKhqe: { pay: 75, give: [["MEAT_PIE", 1], ["BREAD", 1], ["STEW", 1]], box: ["STEW", "MEAT_PIE"] } },
   }],
   // After The Path of Glouphrie: the book and the pebble, each to anyone not carrying it.
   ["Golrie", {
     conditions: {},
-    steps: { "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]] }, "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]] } },
+    steps: {
+      "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
+      "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]], box: ["GLARIALS_PEBBLE"] },
+    },
   }],
   // Draynor: a second rope for free after The Fremennik Isles (Wiki: Ned). Prince Ali Rescue sells the first.
   ["Ned", {
@@ -609,7 +629,9 @@ const SCRIPTED = new Map([
   ["Zaff", {
     conditions: { RlSrwI: anyVarrockDiary, "6dobRs": (p) => hasQuest(p, "What Lies Below"), r5FRTX: coinsBelow(50000) },
     steps: {
+      D6QBzn: { box: ["BRYOPHYTAS_ESSENCE"] },
       erQonm: {
+        box: ["BRYOPHYTAS_ESSENCE", "COINS"],
         take: [["BRYOPHYTAS_ESSENCE", 1]], pay: 50000, give: [["BRYOPHYTAS_STAFF_UNCHARGED_", 1]],
         poor: "Oh, I don't have enough coins. I'll come back later.",
       },
@@ -626,10 +648,11 @@ const SCRIPTED = new Map([
     conditions: { JkH1aG: (p) => !owns(p, "WEISS_FIRE_NOTES") },
     steps: { "8DGaPQ": { give: [["WEISS_FIRE_NOTES", 1]], box: ["WEISS_FIRE_NOTES"] } },
   }],
-  // Miscellania: his book comes as he offers it; with no room for it he doesn't.
+  // Miscellania: his book comes as he offers it, on the ground with a full pack (Wiki transcript). Over NPC Contact (no npc)
+  // he hands out nothing, as Ghrim.ManagingMiscellania.js answers.
   ["Advisor Ghrim", {
-    conditions: { "2bJa5p": (p) => !owns(p, "GHRIMS_BOOK") && !fullBag(p) },
-    chosen: { "2bJa5p": { give: [["GHRIMS_BOOK", 1]] } },
+    conditions: { "2bJa5p": (p, { npc }) => (npc === null ? null : !owns(p, "GHRIMS_BOOK")) },
+    chosen: { "2bJa5p": { give: [["GHRIMS_BOOK", 1]], drops: true } },
     steps: {},
   }],
   // Soul Wars, after the demonstration (Wiki: Soul wars guide).
@@ -691,7 +714,7 @@ function answerCondition(event) {
     return query.kudos >= from && query.kudos < below;
   }
   const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
-  if (scripted) return scripted(player);
+  if (scripted) return scripted(player, event);
   const pub = PUBS.get(page);
   if (!pub || !(pub.anyVariant || isDefaultVariant(event))) return null;
   if (pub.afterSale?.includes(event.stepId) && event.playing && justSold.has(event.playing)) {
@@ -789,14 +812,14 @@ function heal(player, { flat, percent, closable }) {
 }
 
 /** Runs a scripted step; false when it is refused (no coins or no room) and nothing changed. */
-function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }) {
+function runScripted(player, { take = [], give: gives = [], pay = 0, set, once, drops }) {
   const inventory = player.getInventory();
   if (typeof take === "function") take = take(player);
   if (once && set && player.getAttribute(set) === true) return true;
   if (pay && coins(player) < pay) { player.sendMessage("You don't have enough coins."); return false; }
   // Taking an item (or every coin) frees its slot.
   const freed = take.some(([key, amount]) => inventory.getAmount(ids()[key]) <= amount);
-  if (!freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return false; }
+  if (!drops && !freed && gives.some(([key]) => !hasRoom(player, ids()[key], pay))) { noRoom(player); return false; }
   if (pay) inventory.deleteNumber(ids().COINS, pay);
   for (const [key, amount] of take) inventory.deleteNumber(ids()[key], Math.min(amount, inventory.getAmount(ids()[key])));
   for (const [key, amount] of gives) give(player, ids()[key], amount);

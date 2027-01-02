@@ -51,6 +51,110 @@ test("default plans are listed", () => {
   for (const id of ["castle-wars", "wilderness-pvp"]) assert.ok(ids.includes(id), id);
 });
 
+function exchangePlan() {
+  const plan = Plans.get("wilderness-pvp");
+  return { ...plan, rows: plan.rows.find(row => row.id === "grand-exchange").rows };
+}
+
+test("edited hotspots keep their outline and wait for a player near the drawn tiles", t => {
+  Host.host.scripts.set("pvp_fighter", {});
+  const spawnArea = { name: "Corner", polygon: [[3000,3500],[3100,3500],[3100,3503],[3003,3503],[3003,3600],[3000,3600]], z: 1 };
+  const row = { script: "pvp_fighter", count: 3, near: "wilderness-hotspot", spawnArea };
+  const plan = { id: "drawn", name: "Drawn", rows: [row] };
+  control("plan-save", { plan });
+  assert.deepEqual(Plans.get(plan.id).rows[0].spawnArea, spawnArea);
+  const rect = { minX: 3090, maxX: 3100, minY: 3530, maxY: 3540, z: 0 };
+  const normalize = area => Plans.normalize({ ...plan, rows: [{ ...row, spawnArea: area }] });
+  assert.deepEqual(Plans.expand(normalize(rect), {})[0].location, { x: 3095, y: 3535, z: 0 });
+  assert.throws(() => normalize({ ...rect, maxX: 12000 }), /65,536/);
+  assert.throws(() => normalize({ polygon: [], z: 0 }), /polygon/);
+  const spots = require("../plugins/player-sdk/plan/pvp/Hotspots.PlanPvp");
+  const draw = spots.polygonSpawns;
+  t.mock.method(spots, "polygonSpawns", (area, count) => draw(area, count, {
+    client: { queries: { wildernessTile: tile => tile.x === 3000, tileBlocked: () => false } },
+    data: { cache: { water: () => false } },
+  }));
+  control("plan-deploy", { id: plan.id });
+  const player = { x: 3099, y: 3599, z: 1 };
+  const world = { realPlayersInWilderness: () => [], realPlayers: () => [player], location: p => p,
+    log: (_, e) => assert.fail(e.error) };
+  const deps = { deployBots: ({ location, params }) => {
+    spawned.push({ location, params });
+    return { spawned: ["Bot" + spawned.length] };
+  } };
+  Plans.keepPlans(world, deps);
+  assert.equal(spawned.length, 0);
+  player.x = 3000;
+  Plans.keepPlans(world, deps);
+  assert.equal(spawned.length, 3);
+  for (const { location, params } of spawned) {
+    assert.equal(location.x, 3000);
+    assert.equal(location.z, 1);
+    assert.ok(spots.hotspotContainsLocation({ area: params.patrolArea }, location));
+  }
+});
+
+test("Grand Exchange fills only near players on PvP worlds and clears after a minute", async t => {
+  const { core } = require("./helpers/sdk-core.cjs");
+  const { RegionManager } = require("../dist/game/collision/RegionManager");
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(path.resolve(__dirname, ".."));
+  RegionManager.init();
+  const zones = core.WorldDefinition.WORLD_ZONE_BOUNDARIES;
+  const originalZones = { pvp: zones.pvp, safe: zones.safe };
+  t.after(() => Object.assign(zones, originalZones));
+  zones.pvp = [new core.Boundary(3140, 3190, 3465, 3515, 0)];
+  zones.safe = [core.WorldDefinition.polygonBoundary(core.WorldDefinition.parseWorldZone(require("../docs/agents/grand-exchange-safe-zone.json")))];
+  Host.host.scripts.set("pvp_fighter", {});
+  const deployed = control("plan-deploy", { id: "wilderness-pvp" });
+  assert.deepEqual(deployed.problems, []);
+  assert.equal(deployed.bots.length, 0);
+  const player = { x: 3164, y: 3490, z: 0 };
+  let pvp = false;
+  const world = { realPlayersInWilderness: () => [], realPlayers: () => [player], worldTag: tag => tag === "pvp" && pvp,
+    location: p => p, playerNamed: name => spawned.find(bot => bot.name === name), log: (_, e) => assert.fail(e.error) };
+  const deps = { deployBots: ({ count, script, location }) => {
+    const name = "GE" + spawned.length;
+    spawned.push({ name, script, at: location });
+    return { spawned: [name] };
+  }, removeBot: name => removed.push(name) };
+  Plans.keepPlans(world, deps, 0);
+  assert.equal(spawned.length, 0);
+  pvp = true;
+  player.x += 33;
+  Plans.keepPlans(world, deps, 1000);
+  assert.equal(spawned.length, 0);
+  player.x--;
+  Plans.keepPlans(world, deps, 2000);
+  assert.equal(spawned.length, 84);
+  assert.equal(new Set(spawned.map(bot => JSON.stringify(bot.at))).size, 84);
+  player.x++;
+  Plans.keepPlans(world, deps, 63000);
+  assert.equal(removed.length, 84);
+  const rows = Plans.expand(exchangePlan(), {});
+  assert.deepEqual(rows.map(r => [r.params.engagement, r.count]), [["wait for attack", 72], ["stand and seek", 12]]);
+  const hotspot = require("../plugins/player-sdk/plan/pvp/Hotspots.PlanPvp");
+  for (const { script, at } of spawned) {
+    assert.equal(script, "pvp_fighter");
+    assert.ok(hotspot.hotspotContainsLocation(hotspot.getWildernessHotspot("grand_exchange"), at));
+    const tile = new core.Location(at.x, at.y, at.z);
+    assert.ok(!zones.safe.some(b => b.inside(tile)) && !RegionManager.blocked(tile));
+  }
+});
+
+test("Exchange density supports Empty through Mayhem and caps free worlds at Busy", t => {
+  const plan = exchangePlan();
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  for (const multiplier of [0, 1, 2]) {
+    const saved = Plans.normalize({ ...plan, rows: plan.rows.map(row => ({ ...row, count: row.count * multiplier })) });
+    for (const premium of ["0", "1"]) {
+      process.env = { ...original, BROWSER_HOST: "1", BROWSER_HOST_PREMIUM: premium };
+      const rows = Plans.expand(saved, {});
+      assert.equal(rows.reduce((n, row) => n + row.count, 0), premium === "1" ? 84 * multiplier : multiplier ? 20 : 0);
+    }
+  }
+});
+
 test("save, deploy where the admin stands, stop: bots log out", () => {
   const plan = {
     id: "market", name: "Market day",
@@ -781,10 +885,10 @@ test("roaming density is shared, stable while occupied, and limited by player sl
     }
     assert.fail("roamers did not settle");
   }
-  const shipped = Plans.deploy("wilderness-pvp", { deploy: deps.deployBots });
-  assert.equal(positions.size, 25);
+  const shipped = Plans.deploy("pvp-roaming", { deploy: deps.deployBots });
+  assert.equal(positions.size, 0);
   fill(0);
-  assert.equal(positions.size, 25 + 13, "the unedited shipped row shares one Busy target across two players");
+  assert.equal(positions.size, 13, "the unedited shipped row shares one Busy target across two players");
   Plans.stop(shipped.instance, deps);
   for (const [density, min, max] of [["empty", 0, 0], ["quiet", 1, 5], ["moderate", 6, 12], ["busy", 13, 25], ["packed", 61, 120], ["mayhem", 121, 200]]) {
     random.mock.mockImplementation(() => 0);
@@ -836,4 +940,75 @@ test("roaming density is shared, stable while occupied, and limited by player sl
   run("busy");
   for (let tick = 0; tick < 20; tick++) Plans.keepPlans(S, lining, Date.now());
   assert.equal(queue.length - 1, 25, "the square's target, and no more");
+});
+
+test("PvP hotspots and roaming wait and activate independently", () => {
+  setup();
+  const id = "wilderness-pvp";
+  const plan = Plans.get(id);
+  assert.equal(plan.name, "PvP - Hotspots");
+  assert.equal(plan.rows.length, 5);
+  assert.equal(plan.rows[4].name, "Grand Exchange");
+  assert.equal(Plans.get("pvp-roaming").name, "PvP - Roaming");
+  assert.equal(Plans.preview("pvp-roaming").waitingFor, "A player enters the Wilderness");
+  const preview = Plans.preview(id);
+  assert.equal(preview.bots, 0);
+  assert.equal(preview.waitingFor, "A player is near a hotspot");
+  assert.deepEqual(preview.rows[0].where, plan.rows[0].location);
+  const here = new Map();
+  const players = [];
+  let serial = 0;
+  const deployBots = ({ count, location, params }) => ({
+    spawned: Array.from({ length: count }, () => {
+      const name = "PK" + ++serial;
+      here.set(name, { location, hotspot: params.hotspot });
+      return name;
+    }),
+  });
+  const deps = { deployBots, removeBot: name => here.delete(name) };
+  const world = {
+    core: { World: { getAddPlayerQueue: () => [], getPlayers: () => ({ spaceLeft: () => 500 }) } },
+    worldTag: () => false, realPlayersInWilderness: () => players, location: p => p.location, playerNamed: name => here.get(name),
+    tileBlocked: () => false, water: () => false, wildernessTile: () => true, log: (_, error) => assert.fail(error.error),
+  };
+  const run = Plans.deploy(id, { deploy: deployBots });
+  const roaming = Plans.deploy("pvp-roaming", { deploy: deployBots });
+  assert.equal(roaming.waiting, "A player enters the Wilderness");
+  const roam = () => Plans.get("pvp-roaming").instances[0];
+  const current = () => Plans.get(id).instances[0];
+  const count = hotspot => [...here.values()].filter(bot => bot.hotspot === hotspot).length;
+  assert.equal(run.waiting, preview.waitingFor);
+  assert.equal(current().waitingFor, run.waiting);
+  const rows = structuredClone(current().rows);
+  rows[3].count = 7;
+  Plans.applyRows(run.instance, rows, deps);
+  Plans.keepPlans(world, deps, 0);
+  assert.equal(here.size, 0);
+  const at = rows[3].location;
+  players.push({ location: { ...at, x: at.x + 33 } }, { location: { ...at, z: 1 } });
+  Plans.keepPlans(world, deps, 1000);
+  assert.equal(count("roaming"), 8, "the shared login budget applies");
+  assert.equal(roam().waitingFor, undefined);
+  assert.equal(current().waitingFor, run.waiting);
+  assert.equal(count("varrock_ditch"), 0);
+  players.splice(0, 2, { location: { ...at, x: at.x + 32 } });
+  Plans.keepPlans(world, deps, 2000);
+  assert.equal(count("varrock_ditch"), 7);
+  assert.equal(count("edge_low"), 0);
+  assert.equal(current().waitingFor, undefined);
+  players.length = 0;
+  const victim = [...here].find(([, bot]) => bot.hotspot === "varrock_ditch")[0];
+  Plans._keeper.died.add(victim.toLowerCase());
+  Plans.keepPlans(world, deps, 3000);
+  assert.equal(count("varrock_ditch"), 6, "no replacements during the grace period");
+  Plans.keepPlans(world, deps, 63000);
+  assert.equal(here.size, 0);
+  assert.equal(current().waitingFor, run.waiting);
+  assert.equal(roam().waitingFor, roaming.waiting);
+  players.push({ location: rows[0].location });
+  Plans.keepPlans(world, deps, 64000);
+  assert.equal(count("edge_low"), 5);
+  assert.equal(count("edge_mid"), 5);
+  assert.equal(count("edge_mains"), 0);
+  assert.equal(count("varrock_ditch"), 0);
 });

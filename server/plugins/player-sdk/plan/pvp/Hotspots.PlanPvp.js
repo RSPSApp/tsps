@@ -87,14 +87,16 @@ function* polygonTiles(area, sdk = server()) {
   }
 }
 
-function polygonSpawns(area, count, sdk) {
+function polygonSpawns(area, count, sdk, used, allowPartial = false) {
   if (count <= 0) return [];
   const chosen = [];
   for (const tile of polygonTiles(area, sdk)) {
+    if (used?.has(tile.z * 268435456 + tile.x * 16384 + tile.y)) continue;
     chosen.push(tile);
     if (chosen.length === count) break;
   }
-  if (chosen.length < count) throw new Error(`Hotspot has only ${chosen.length} valid PvP tiles for ${count} fighters`);
+  if (!allowPartial && chosen.length < count) throw new Error(`Hotspot has only ${chosen.length} valid PvP tiles for ${count} fighters`);
+  if (used) for (const tile of chosen) used.add(tile.z * 268435456 + tile.x * 16384 + tile.y);
   return chosen;
 }
 

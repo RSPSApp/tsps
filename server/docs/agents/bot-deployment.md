@@ -145,6 +145,12 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   row by row, the least filled for its count first.
 - **A plan** is data: rows of `{ script, count | players, params?, location?, keep?, prefix?, setup? }`,
   optional `variables` (a row's count or a param may be `"$name"`), optionally a `trigger` and a `category` (only plans have one).
+  A row with `spawnHotspot` draws distinct open, dry PvP tiles inside its polygon when it fills.
+  Safe zones are excluded. The hotspot anchor supplies a default location for the preview.
+  A nearby PvP fighter row can override its spawn and patrol area with `spawnArea` containing
+  `name`, `z` and either inclusive rectangle bounds or a `polygon` of tile corners. The bounding
+  box can cover up to 65,536 tiles. Players within 32 tiles on the same floor activate it.
+  The count is a target, limited by available PvP tiles. Named kit settings and teleports stay unchanged.
 - **A solo plan** is a plan of exactly one bot, `<script>_solo` (`woodcutting_solo`): the one-script case. It is the
   only plan that takes `players` (*Run on*: a new bot, you, or one player); a plan of several bots always logs new
   bots in. Every script has one, shipped in `plans/solo/` with its category, or made from the script when missing.
@@ -199,11 +205,19 @@ If it runs out of eligible tiles, it stops filling that row for the pass.
 The fighter's `hotspot` parameter limits wander destinations to the same area.
 On a free world, fighters draw only free-to-play kits.
 
+A fixed row with `near: "wilderness-hotspot"` needs a location. It fills to its count only while a real Wilderness player
+is within 32 tiles on the same plane. It stops refilling immediately and clears after a minute without players.
+A `near: "pvp-hotspot"` row checks connected players on global PvP worlds. Set `nearLocation` to set the activation centre independently of the spawn area, as at the Grand Exchange. The same radius and timeout apply.
+A `near: "wilderness-players"` row still follows populated regions independently. These rows start empty even with
+`trigger: "now"`. Each empty run reports its own condition in `waitingFor`.
+
 ## Plans at startup (`.env`)
 
 ```bash
-BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp:now
+BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp,pvp-roaming
 ```
+
+`wilderness-pvp` starts PvP - Hotspots. Include `pvp-roaming` to start PvP - Roaming too.
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
 The id is enough: the plan runs with its default variables (`Startup.Bots.startupPlans`). An id runs once
@@ -229,7 +243,7 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, each script's default) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, PvP - Hotspots, PvP - Roaming, the five minigames, each script's default) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
 | Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_plan op run` |
 | Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 

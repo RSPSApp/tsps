@@ -149,3 +149,29 @@ test("the plan's Bounty Hunter draw tells the fighter to use smite only, and the
   const planSource = fs.readFileSync(require("node:path").join(__dirname, "..", "plugins/player-sdk/plan/pvp/Minigames.PlanPvp.js"), "utf8");
   assert.match(planSource, /bounty_hunter[\s\S]*?fighter: \{ smiteOnly: true \}/);
 });
+
+test("waiting fighters hold their post beside an available opponent and retaliate when attacked", () => {
+  const read = { ...baseRead, getChat: [], nearbyPlayers: ["rival"] };
+  const { sdk, writes } = stubSdk({ read, queries: { canAttack: true, wildernessTile: true } });
+  const state = {};
+  const options = { profile: profileOf("standard"), combat: {}, nowMs: 1000, retreat: false, seek: false, wander: false,
+    bounds: { minX: 3095, maxX: 3105, minY: 3795, maxY: 3805, z: 0, wilderness: true } };
+  assert.equal(Fighter.turn(sdk, state, options), "idle");
+  assert.equal(state.nextWanderAt, undefined);
+  assert.equal(state.nextSeekAt, undefined);
+  assert.ok(!writes.some(([action]) => action === "walk" || action === "interactPlayer"));
+  read.attacker = "rival";
+  assert.equal(Fighter.turn(sdk, state, { ...options, nowMs: 1600 }), "fighting");
+});
+
+test("stationed fighters return after a fight and break off a long chase even without food", () => {
+  const home = { x: 3183, y: 3489, z: 0 };
+  for (const [offset, target, expected] of [[3, null, true], [10, "foe", true], [0, null, false]]) {
+    const { sdk, writes } = stubSdk({
+      read: { ...baseRead, location: { ...home, x: home.x + offset }, target },
+      queries: { inWilderness: false, canAttack: true },
+    });
+    Fighter.turn(sdk, { home }, { profile: profileOf("standard"), combat: {}, wander: false, nowMs: 1000 });
+    assert.deepEqual(writes.filter(([action]) => action === "walk"), expected ? [["walk", home.x, home.y]] : []);
+  }
+});

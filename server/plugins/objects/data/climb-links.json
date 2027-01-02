@@ -252,8 +252,14 @@
     "35388": "You climb down a level.",
     "35389": { "up": "You climb up a level.", "down": "You climb down a level." }
   },
-  "animations": {
-    "$comment": "The climb animation live plays where it is not the usual one for the way (828 up, 827 down), by loc id. The brewery's ladder going down plays 828 in all 16 recorded climbs (3031, 3034 and local 1002279).",
-    "10168": 828
+  "timings": {
+    "$comment": "How a climb goes where live differs from the usual (docs/climbing.md, Animation and timing), by loc id. animation: the one live plays instead of 828 up and 827 down, or false for none. arriveDelay: false for no wait after walking up. landAfter: ticks from the animation to the landing, 1 unless given. The trapdoor 1738: no animation and a landing 1 tick after arrival in all 124 climbs in 84 recordings (e.g. 2283 tick 1104). Melzar's 2605: the same in all 9 (beside it local 1003023 tick 3543, walked local 1003051 tick 12048). The brewery's 10168 plays 828 in all 16 (3031, 3034 and local 1002279). Ape Atoll's bamboo ladders land 2 ticks after the animation: 4772, 4778 and 4780 in local 1003132, 2003534 and 2010214, 4781 in local 1002449 tick 2150.",
+    "1738": { "animation": false, "arriveDelay": false },
+    "2605": { "animation": false, "arriveDelay": false },
+    "4772": { "landAfter": 2 },
+    "4778": { "landAfter": 2 },
+    "4780": { "landAfter": 2 },
+    "4781": { "landAfter": 2 },
+    "10168": { "animation": 828 }
   }
 }

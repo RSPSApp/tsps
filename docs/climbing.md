@@ -52,7 +52,10 @@ These come from a survey of every placed object in the cache with a climb option
 
 ## Animation and timing
 
-- **Ladders, trapdoors, ropes:** the climb animation (828 up, 827 down) starts a tick after the op, and the player moves on the next tick.
+- **Ladders, trapdoors, ropes:** the climb animation (828 up, 827 down) starts a tick after the op, and the player moves on the next tick. `timings` in `data/climb-links.json` has the locs live climbs differently, by loc id:
+  - Melzar's Maze's basement ladder (2605) and Port Sarim's trapdoor (1738): no animation, and no wait after walking up (`"animation": false, "arriveDelay": false`). The player lands a tick after arriving, or at once when already beside it. All 9 recorded climbs of the ladder (local 1003023 tick 3543 beside it, 1003051 tick 12048 walked) and all 124 of the trapdoor have no animation.
+  - Ape Atoll's bamboo ladders 4772, 4778 and 4780 and the dungeon's way out 4781: the player moves 2 ticks after the animation (`"landAfter": 2`), in every recorded climb that shows one: 16 of the first three (local 1003132, 2003534 and 2010214) and the one of 4781 (local 1002449, ticks 2150 and 2152).
+  - The brewery's ladder down (10168): animation 828 instead of 827, in all 16 recorded climbs.
 - **Staircases** (any name with "stair" in it: Staircase, Stairs, Spiral staircase, Cellar stairs ...) and Steps (rsprox 3013, 3250 and 331, and 75 from a Leagues V world): no animation. The player moves on the tick a ladder would start climbing. In the [rsprox captures](https://rsprox.net/database) no staircase without its own entry in the loc teleport data sends an animation: Varrock castle's (11798, local 1001607 and 960), Falador's spiral staircases (local 1002048, 1002089), Varrock's (local 1001527, 1001994), and the Civitas, Keldagrim, Paterdomus, Dark Wizards' Tower and Warriors' Guild staircases. Live moves the player 2 ticks after arrival, as here. The [Wiki's Staircase page](https://oldschool.runescape.wiki/w/Staircase) agrees: "All staircases are climbed at the same speed (as they have no animation for climbing them)".
 - **Recorded difference:** Serafina's house stairs in Meiyerditch (`myq4_serafina_stairs_*`, 32560/32561) play the climb animation with a sound and a fade in rec 395 (1 attempt each, teleport at +5). They use the generic climb outside the Taste of Hope step, so here they follow the Wiki and climb with no animation.
 - A caller can still choose with `animate: false` or `animate: true` on `ladders:climbUp` / `ladders:climbDown`. The staircases that do animate in live (`myq3_lab_stairs_down`, 827, and the Lunar galleon's) come with their captured animation in the loc teleport data.
@@ -62,12 +65,12 @@ These come from a survey of every placed object in the cache with a climb option
 
 ## What a climb says
 
-Most climbs say nothing. Where live sends a line as the player lands, `data/climb-links.json` has it by loc id: `messages` for the game channel and `spamMessages` for the spam channel, which the chatbox's filter hides. The middle of a flight can have a line for each way. `animations` in the same file is for a loc live climbs with another animation than the usual one.
+Most climbs say nothing. Where live sends a line as the player lands, `data/climb-links.json` has it by loc id: `messages` for the game channel and `spamMessages` for the spam channel, which the chatbox's filter hides. The middle of a flight can have a line for each way.
 
 | Loc | Line | Channel | Recorded (normal worlds unless said) |
 | --- | --- | --- | --- |
 | The Grand Library's stairs (35387, 35388, 35389; Song of the Elves) | You climb up a level. / You climb down a level. | spam | local 1001293 and 1001294 (revision 236): every climb |
-| The brewery's ladders on Braindeath Island (10167, 10168; Rum Deal) | You climb up the ladder. / You climb down the ladder. | game | rsprox 3031 and 3034, local 1002279: 14 up, 16 down. The way down plays 828, not 827 |
+| The brewery's ladders on Braindeath Island (10167, 10168; Rum Deal) | You climb up the ladder. / You climb down the ladder. | game | rsprox 3031 and 3034, local 1002279: 14 up, 16 down |
 | The Temple of Light's ladder (9978, 9979; Mourning's End Part II) | the same | game | 2009861 and local 1003244: 4 each way |
 | The Ape Atoll dungeon's way out (4781; Monkey Madness I) | You climb up the ladder. | game | local 1002449: 1 |
 | Melzar's Maze, down to the basement (2605; Dragon Slayer I) | You climb down the ladder (no full stop) | game | local 1003023, 1003051 and six more: 9 |

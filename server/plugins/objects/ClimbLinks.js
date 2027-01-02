@@ -65,7 +65,8 @@ function byLocId(section) {
 
 const CLIMB_MESSAGES = byLocId("messages");
 const CLIMB_SPAM_MESSAGES = byLocId("spamMessages");
-const CLIMB_ANIMATIONS = byLocId("animations");
+const CLIMB_TIMINGS = byLocId("timings");
+const USUAL_TIMING = Object.freeze({});
 
 /**
  * What climbing loc `id` in `direction` says as the player lands: { text, spam }, or null. `spam` is the channel live
@@ -78,9 +79,12 @@ function message(id, direction) {
   return { text: typeof line === "string" ? line : line[direction === UP ? "up" : "down"], spam };
 }
 
-/** The animation live climbs loc `id` with where it isn't the usual one for the way, else null. */
-function animation(id) {
-  return CLIMB_ANIMATIONS.get(id) ?? null;
+/**
+ * How live climbs loc `id` where that isn't the usual way: { animation, arriveDelay, landAfter }, each only when it
+ * differs. `animation` is an id, or false for none; `landAfter` is the ticks from the animation to the landing.
+ */
+function timing(id) {
+  return CLIMB_TIMINGS.get(id) ?? USUAL_TIMING;
 }
 
 function options(id) {
@@ -319,4 +323,4 @@ function crossDestination(object, privateArea = null, loadMaps = true) {
   return landingTile(end, hint, privateArea, loadMaps);
 }
 
-module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, climbsUnnamed, directions, message, animation, UP, DOWN };
+module.exports = { destination, crossDestination, otherEnd, landingTile, climbs, climbsUnnamed, directions, message, timing, UP, DOWN };

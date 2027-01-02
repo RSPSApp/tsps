@@ -1560,10 +1560,10 @@ module.exports = function registerDragonSlayerQuest(api) {
   }
 
   /**
-   * FUNLADDERTOP 2605 is a one-way basement entry with no ClimbLinks pair. Keep the
-   * climb animation by handing the real destination to Ladders' climbDown, and the loc
-   * so that it says its line. Live lands the player in the basement under their own tile
-   * (+6400): 2932,3241 on 2932,9641 and 2933,3240 on 2933,9640 (rsprox captures local
+   * FUNLADDERTOP 2605 is a one-way basement entry with no ClimbLinks pair, so its
+   * destination is handed to Ladders' climbDown, with the loc for its line and timing
+   * (climb-links.json: no animation, and no wait after walking up). Live lands the player
+   * in the basement under their own tile (+6400): 2932,3241 on 2932,9641 and 2933,3240 on 2933,9640 (rsprox captures local
    * 1003023, 1003051 and six more). That is inside QH's zombie-room zone (2931..2933, 9639..9644).
    */
   function claimMelzarBasementLadder(request) {

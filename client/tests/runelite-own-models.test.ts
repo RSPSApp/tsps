@@ -16,24 +16,26 @@ import { GfxCache } from "../render/gfx/GfxCache";
 import { GfxManager } from "../render/gfx/GfxManager";
 import { isClientSpotAnim, registerClientSpotAnim, withClientSpotAnims } from "../render/gfx/clientGraphics";
 import { WebGLMapSquare } from "../render/WebGLMapSquare";
-import { CacheSystem } from "../rs/cache/CacheSystem";
-import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
 import { Model as EngineModel } from "../rs/model/Model";
 import { ModelData as EngineModelData } from "../rs/model/ModelData";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { bindEffectEvents } from "../runelite/impl/EffectEventSource";
 import { SceneEventSource } from "../runelite/impl/SceneEventSource";
-import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-util";
 
 // Models a plugin makes and puts in the scene, and the colours it gives an object that is there.
 
-/** The beam of light over a pile of loot: every face in one colour. */
+/** A beam of light over a pile of loot: one colour, and half see-through. */
 const BEAM = 5809, BEAM_COLOR = 6371;
 const DOOR = 29879, NORMAL = 10;
-const info = loadCacheList(loadCacheInfos()).latest;
-const factory = getCacheLoaderFactory(info, CacheSystem.fromFiles(info, loadCache(info).files));
-const modelLoader = factory.getModelLoader(), textureLoader = factory.getTextureLoader();
-const spotAnimTypeLoader = withClientSpotAnims(factory.getSpotAnimTypeLoader());
+const beamModel = Object.assign(new EngineModelData(), {
+    verticesCount: 5, usedVertexCount: 5, faceCount: 4, priority: 0, textureFaceCount: 0,
+    verticesX: Int32Array.of(-20, 20, 20, -20, 0), verticesY: Int32Array.of(0, 0, -10, -10, -300), verticesZ: Int32Array.of(-20, -20, 20, 20, 0),
+    indices1: Int32Array.of(0, 1, 2, 3), indices2: Int32Array.of(1, 2, 3, 0), indices3: Int32Array.of(4, 4, 4, 4),
+    faceAlphas: new Int8Array(4).fill(100), faceColors: new Uint16Array(4).fill(BEAM_COLOR),
+});
+const modelLoader = { getModel: (id: number) => id === BEAM ? beamModel : undefined };
+const textureLoader: any = { isSd: () => false };
+const spotAnimTypeLoader = withClientSpotAnims<any>({ load: () => undefined, getCount: () => 0, clearCache() {} });
 
 let client: any, api: ClientImpl, bus: EventBus, source: SceneEventSource, maps: MapManager<any>, gfx: GfxManager;
 /** What the renderer was asked to build again. */
@@ -146,7 +148,7 @@ test("the renderer draws its model as it is, also off the middle of a tile", () 
         const transparent = cache.ensureFrameGeometry(spotId, 0, true) ?? assert.fail();
         const view = [geometry, transparent].find(({ indices }) => indices.length > 0) ?? assert.fail("faces");
         client.renderer.gfxRenderer = { getCache: () => cache };
-        if (x & 1) gfx.clear();
+        if (x % 128 === 64) gfx.clear();
         else object.setActive(false);
         client.renderer.gfxRenderer = undefined;
         assert.equal(isClientSpotAnim(spotId), false, "forgotten with it");

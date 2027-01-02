@@ -1,6 +1,6 @@
 {
   "item": "Quests/Watchtower",
-  "note": "2027-01-01: Chat heads. 189 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 172 of them. The skavids' greeting before the player knows their words has its own head (562), from the reviewer's private capture. A line no public recording shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01: Chat heads. 189 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 172 of them. The skavids' greeting before the player knows their words has its own head (562), and 91 more lines have theirs, both from the reviewer's private capture (local 1002306, revision 242, normal world 337). A line no recording named here shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/watchtower/ChatHeads.Watchtower.js",
     "server/tests/watchtower-chat-heads.test.cjs"
@@ -87,13 +87,14 @@
             "worldActivity": "normal world 337",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Local 1002306, the reviewer's private capture, as read in the review: skavid 4378 greets with 562 before the player knows any skavid word (t2912-2914) and with 567 after (t3047)."
+              "Local 1002306, the reviewer's private capture, as read in the review: skavid 4378 greets with 562 before the player knows any skavid word (t2912-2914) and with 567 after (t3047).",
+              "The same capture, as listed in the review: the heads of 91 lines no public recording shows (the refusals, the menus' other answers, the evidence bushes, Gorad, the talks after the quest)."
             ]
           }
         ],
         "notes": "Heads follow the recordings by speaker and exact words; the skavids' greeting before the words also by its talk, recorded for 4378 and inferred for 4376, 4377 and 4379.",
         "uncovered": [
-          "The heads of the lines no public recording shows: refusals, the menus' other answers, the other wizards, Gorad and the talks after the quest."
+          "The heads of the lines no recording named here shows, and the other wizards' \"You'll have to speak with the Watchtower Wizard about that.\" (local 1002306: 611 at t111, 589 at t235)."
         ],
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."

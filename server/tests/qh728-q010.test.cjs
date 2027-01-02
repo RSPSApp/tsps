@@ -151,6 +151,7 @@ function setup() {
     getFreeSlots: () => (full ? 0 : 28),
     isFull: () => full,
     get: () => slotItem,
+    getItems: () => [slotItem],
     deleteAtSlot(_slot, amount) {
       items.set(slotItem.getId(), Math.max(0, (items.get(slotItem.getId()) ?? 0) - amount));
       return true;

@@ -106,6 +106,7 @@ function makeInventory(initial = {}) {
       if (!itemObjects.has(key)) itemObjects.set(key, { getId: () => Number(key) });
       return itemObjects.get(key);
     },
+    getItems: () => slots.map((_, slot) => inv.get(slot)),
     deleteNumber(id, amount) { return inv.delete(id, amount); },
     deleteAtSlot(slot, amount) {
       const key = slots[slot];
@@ -1361,7 +1362,6 @@ test("native inventory item-use clearPendingAction stops the next Museum cleanin
   player.clearPendingAction = Player.prototype.clearPendingAction;
   player.interactionCleared = Player.prototype.interactionCleared;
   player.inventory.capacity = () => 28;
-  player.inventory.getItems = () => player.inventory.slots.map((_, slot) => player.inventory.get(slot));
   const emit = PluginManager.emitCustomEvent.bind(PluginManager);
   t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
     if (event.player === player) world.api.emitCustomEvent(name, event);

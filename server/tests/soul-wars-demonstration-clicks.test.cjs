@@ -7,6 +7,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const W = require("./helpers/boss-world.cjs");
+const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
 
 const BONES = 526, BURY = 827;
 let core, Tutorial, Common;
@@ -35,18 +36,25 @@ function recruit(t) {
 const dialogue = (p) => p.getDialogueManager();
 const asking = (p) => typeof dialogue(p).getCurrent()?.getOptions === "function";
 
-async function talkThrough(p, npc) {
+/** Talks to `npc` to the end with `clicks` Continues a tick, as client bytes. Returns the lines seen as [group, text]. */
+async function talkThrough(p, npc, clicks = 1) {
   const talk = npc.getCurrentDefinition(p).getActions().indexOf("Talk-to") + 1;
   await W.send(p, { type: "npc_option", index: npc.getIndex(), clickType: talk });
   assert.ok(W.until(() => dialogue(p).isActive(), 60), "the talk opens");
+  const seen = [];
   for (let page = 0; page < 60 && dialogue(p).isActive(); page++) {
     const group = p.getPacketSender().getChatboxGroupId();
-    await W.send(p, asking(p)
-      ? { type: "dialogue_continue", widgetId: (core.OptionDialogue.OPTIONS_WIDGET_ID), childIndex: 1 }
-      : { type: "dialogue_continue", widgetId: (group << 16) | (group === 229 ? 4 : 5), childIndex: -1 });
+    if (asking(p)) await W.send(p, { type: "dialogue_continue", widgetId: (core.OptionDialogue.OPTIONS_WIDGET_ID), childIndex: 1 });
+    else {
+      seen.push([group, dialogue(p).getCurrent().getText()]);
+      const bytes = `3eff7f${((group << 16) | (group === 229 ? 4 : 5)).toString(16).padStart(8, "0")}`;
+      p.client.inject(decodeClientPackets(Buffer.from(bytes.repeat(clicks), "hex")));
+      await p.client.idle();
+    }
     W.tick(1);
   }
   assert.equal(dialogue(p).isActive(), false, "to its end");
+  return seen;
 }
 
 async function enter(t) {
@@ -60,7 +68,7 @@ async function enter(t) {
 }
 
 /** In the demonstration at `step`, its opening over, having heard out the Nomad who stands there. */
-async function hearOut(t, step) {
+async function hearOut(t, step, clicks) {
   const p = await enter(t);
   assert.ok(W.until(() => Tutorial.inTutorial(p), 10));
   W.tick(32);
@@ -70,9 +78,20 @@ async function hearOut(t, step) {
   const nomad = [...Tutorial.states.get(p).area.npcs].find((npc) => npc.getId() >= 10548 && npc.getId() <= 10553 && shown(npc) === 10516);
   p.moveTo(nomad.getLocation().clone().add(0, -1));
   W.tick(2);
-  await talkThrough(p, nomad);
+  p.heard = await talkThrough(p, nomad, clicks);
   return p;
 }
+
+test("two Continues in one tick pass two of Nomad's lines in a row", async (t) => {
+  const one = await hearOut(t, 12);
+  Tutorial.leave(one);
+  const two = await hearOut(t, 12, 2);
+  Tutorial.leave(two);
+  const expected = [];
+  for (let at = 0; at < one.heard.length; at += one.heard[at + 1]?.[0] === one.heard[at][0] ? 2 : 1) expected.push(one.heard[at]);
+  assert.ok(expected.length < one.heard.length, JSON.stringify(one.heard));
+  assert.deepEqual(two.heard, expected);
+});
 
 for (const [scene, begin, pose] of [
   ["the teleport in", enter, 1816],

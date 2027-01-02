@@ -70,9 +70,7 @@ function areaClass() {
 
     postLeave(mobile, logout) {
       if (!mobile.isPlayer() || logout) return;
-      const player = mobile.getAsPlayer();
-      const Dungeon = require("../godwars/Dungeon.GodWars");
-      Common.later(1, () => player.isRegistered() && !Dungeon.inGodWars(player) && Dungeon.closeOverlay(player));
+      require("../godwars/Dungeon.GodWars").closeOverlayOutside(mobile.getAsPlayer());
     }
 
     /** The prison's followers ignore anyone wearing something of Zaros's (Wiki). */
@@ -242,12 +240,48 @@ function readPlaque({ player }) {
   return true;
 }
 
+/**
+ * The scoreboard's interface (cache nex_scoreboard 732, "Nex Statistics"), as the other boss
+ * boards open theirs (PhantomMuspah's Scoreboard): the main modal script, the interface, then
+ * each row as text — numbers with commas and times as m:ss.cc, "-" with no time (Wiki,
+ * Scoreboard (Ancient Prison): the global best time shows as 0:06.00).
+ */
+const SCOREBOARD_INTERFACE = "nex_scoreboard";
+const SCRIPT_MAINMODAL_OPEN = 2524;
+const SCOREBOARD_COMPONENT = {
+  title: "title_text", kills: "pkc_content", deaths: "pd_content", best: "pbt_content",
+  worldKills: "gkc_content", worldDeaths: "gd_content", worldBest: "gbt_content",
+};
+const SCOREBOARD_TITLE = "Nex Statistics";
+
+const scoreboardNumber = (value) => Math.max(0, Math.trunc(Number(value) || 0)).toLocaleString("en-US");
+
+/** m:ss.cc, as the board shows times; "-" with none. */
+function scoreboardTime(ticks) {
+  const centis = Math.max(0, Math.trunc(Number(ticks) || 0)) * 60;
+  if (!centis) return "-";
+  const minutes = Math.floor(centis / 6000);
+  const seconds = Math.floor((centis % 6000) / 100);
+  return `${minutes}:${String(seconds).padStart(2, "0")}.${String(centis % 100).padStart(2, "0")}`;
+}
+
 function readScoreboard({ player }) {
   const state = require("./Chamber.Nex").state;
-  const kills = Common.count(player, Common.KILLS_ATTRIBUTE);
-  const deaths = Common.count(player, Common.DEATHS_ATTRIBUTE);
-  const best = state.bestTicks > 0 ? Common.formatTicks(state.bestTicks) : "-";
-  Common.statement(player, `Your Nex kills: ${kills}. Your deaths: ${deaths}.<br>This world: ${state.kills} kills, ${state.deaths} deaths, best time ${best}.`);
+  const { CacheDefinitions } = Common.core;
+  const uid = (component) => CacheDefinitions.getComponentId(`${SCOREBOARD_INTERFACE}:${component}`);
+  const sender = player.getPacketSender();
+  sender.sendInterfaceScript(SCRIPT_MAINMODAL_OPEN, [-1, -1]);
+  sender.sendInterface(CacheDefinitions.getInterfaceId(SCOREBOARD_INTERFACE));
+  const rows = [
+    [SCOREBOARD_COMPONENT.title, SCOREBOARD_TITLE],
+    [SCOREBOARD_COMPONENT.kills, scoreboardNumber(Common.count(player, Common.KILLS_ATTRIBUTE))],
+    [SCOREBOARD_COMPONENT.deaths, scoreboardNumber(Common.count(player, Common.DEATHS_ATTRIBUTE))],
+    [SCOREBOARD_COMPONENT.best, scoreboardTime(Common.count(player, Common.BEST_ATTRIBUTE))],
+    [SCOREBOARD_COMPONENT.worldKills, scoreboardNumber(state.kills)],
+    [SCOREBOARD_COMPONENT.worldDeaths, scoreboardNumber(state.deaths)],
+    [SCOREBOARD_COMPONENT.worldBest, scoreboardTime(state.bestTicks)],
+  ];
+  for (const [component, text] of rows) sender.sendString(text, uid(component));
   return true;
 }
 
@@ -299,4 +333,4 @@ function attachPrison(api) {
   api.onObjectSecondClick(objects.altar, teleport);
 }
 
-module.exports = { attachPrison, isFollower, assembleKey, openFrozenDoor, outerDoor, innerDoor, pray, teleport, creditKill, swing };
+module.exports = { attachPrison, isFollower, assembleKey, openFrozenDoor, outerDoor, innerDoor, pray, teleport, creditKill, swing, readScoreboard, scoreboardTime };

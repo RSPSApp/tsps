@@ -48,3 +48,11 @@ test("item and object targets keep distinct protocol shapes and unsupported step
   ]);
   assert.equal(present(graph, 7, request), undefined);
 });
+
+test("floating panel includes the current step and colours the inherited requirement", () => {
+  const panel = inventory => present(graph, 0, { ...request, snapshot: { inventory } }, { path: [7, 0] }).overlayPanel;
+  const lines = panel([]);
+  assert.deepEqual(lines.map(line => line.left), ["Example", "", "Talk.", "Requirements:", "2 x Coins"]);
+  assert.equal(lines.at(-1).state, "fail");
+  assert.equal(panel(request.snapshot.inventory).at(-1).state, "pass");
+});

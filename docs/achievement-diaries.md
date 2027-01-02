@@ -210,6 +210,8 @@ Every lamp (the genie's lamp and the diary lamps) uses OSRS's "Choose the stat y
 | Choose and confirm | Client-side (cache scripts 3804/3806/3809). Only the confirmed slot reaches the server, as a resume on 240:0. A resume made on an earlier chooser and a widget op choose nothing; slot + 1 is a key of enum 681, which gives the stat. Enum 680 names it ("Runecraft") |
 | The reward | A message box ("Your wish has been granted!<br>You have been awarded 980 Runecraft XP!" for the genie's 10 × level), sound 2655, the interface closed; `busy` = 0 when the box is dismissed |
 
+The lamp or tome that was clicked pays, from whatever slot it has been dragged to while the interface was open (`rewardSlot` in `server/plugins/interface/RewardItem.js`). Once it is gone, another copy does not pay for it. No recording shows either case.
+
 ## Unverified
 
 - **The NPC locations in the tier-complete box and the reminder.** Only Ardougne ("Two-pints at the Flying Horse Inn in Ardougne") and the Karamja, Morytania and Western reminders are captured; the rest follow the Wiki's description of where the NPC stands.

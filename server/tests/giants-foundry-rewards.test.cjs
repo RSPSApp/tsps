@@ -13,10 +13,13 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const Shared = require("../plugins/minigames/giantsfoundry/Shared.GiantsFoundry");
 const Kovac = require("../plugins/minigames/giantsfoundry/Kovac.GiantsFoundry");
 const RewardShop = require("../plugins/minigames/giantsfoundry/RewardShop.GiantsFoundry");
+const Rewards = require("../plugins/minigames/giantsfoundry/Rewards.GiantsFoundry");
 
 const core = PluginManager.getCoreApi();
 const COINS = 995;
 const LOGS = 1511;
+const GROG = 27014;
+const BEER_GLASS = 1919;
 const DOUBLE_AMMO_MOULD = 27012; // a shop item that also needs Dwarf Cannon
 const QUALITY = 120;
 /** Kovac's NPC options, as the plugin registers them. */
@@ -98,6 +101,21 @@ test("an unfinished sword is refused, pays nothing and stays in hand", (t) => {
   assert.equal(smithingXp(p), startXp);
   assert.equal(Kovac.hasCommission(p), true, "the commission stays");
   assert.equal(Shared.wornPreform(p), true, "and so does the sword");
+});
+
+test("Kovac's grog: two spam lines and the drinking sound, as recorded (rsprox.net 1659, tick 139)", (t) => {
+  const p = player(t, "foundry-grog");
+  const sent = [], drink = {};
+  const sender = p.getPacketSender();
+  t.mock.method(sender, "sendTypedMessage", (type, text) => { sent.push([type, text]); return sender; });
+  t.mock.method(sender, "sendSound", (id) => { sent.push(id); return sender; });
+  Rewards({ onItemOnItem() {}, onItemOnNpc() {}, onItemAction: (_name, options) => Object.assign(drink, options) });
+  p.getInventory().adds(GROG, 1);
+  drink.Drink({ player: p, itemId: GROG });
+  const { SPAM } = core.ChatType;
+  assert.deepEqual(sent, [[SPAM, "You drink Kovac's grog."], [SPAM, "It tastes like giants' feet."], 2401]);
+  assert.deepEqual(p.messages, []);
+  assert.deepEqual([p.getInventory().getAmount(GROG), p.getInventory().getAmount(BEER_GLASS)], [0, 1]);
 });
 
 test("a reward-shop purchase debits Foundry Reputation once, and a refused one debits nothing", (t) => {

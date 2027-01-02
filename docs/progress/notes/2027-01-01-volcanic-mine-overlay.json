@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Volcanic Mine",
+  "note": "2027-01-01: the mine's panel closes only itself as a player leaves. It had closed whatever lay over the screen by then, such as the fade of what took them out. No recording leaves with another overlay up; the rule is the client's one slot for both. Checked by server/tests/area-overlay-leaving.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/area-overlay-leaving.test.cjs"]
+}

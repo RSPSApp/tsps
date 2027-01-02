@@ -1,0 +1,17 @@
+{
+  "item": "Raids/Theatre of Blood",
+  "note": "2026-12-30, branch fix/gaps20-tob: a boss book drops only to a player who has not read it and does not own it, carried or banked. Reading stops the drop since 26 March 2025 (Jagex, Poll 83 QoL Changes: 'Lore books in Chambers and TOB will no longer drop once a player has read them'); local 1000287, 1000304 and 1000362 (before the update) hold all six books in bank and get no drop, and keeping that check beside the update's rule is inferred. Spectators can now read the performance at the vault's war table (33011 at (3232, 4325); Wiki: War table/Strategy table), which opens the same tob_infoboard as the participants' strategy table; each table answers only its own readers. Vault spectators are placed on a spectate tile (3234, 4324) inside the blocked ring around the war table, so the table is reachable. Verified by server/tests/theatre-of-blood.test.cjs and server/tests/tob-war-table-spectator.test.cjs (a spectator placed by tob:room-built whose real object click opens the board). Task statuses unchanged. Open PR #11842 (party boards in Lobby.TheatreOfBlood.js) was left alone.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "unbuilt-arena-and-spectator-features",
+        "removeUncovered": [
+          "Not built per docs/theatre-of-blood.md: Arena View ledges, varbit 6400 throne, books' text, Stranger advice in raid, Xarpus/Verzik follow-up death forms, spectator camera chatbox buttons, and war table"
+        ],
+        "uncovered": [
+          "Not built per docs/theatre-of-blood.md: Arena View ledges, varbit 6400 throne, books' text, Stranger advice in raid, Xarpus/Verzik follow-up death forms, spectator camera chatbox buttons"
+        ]
+      }
+    ]
+  }
+}

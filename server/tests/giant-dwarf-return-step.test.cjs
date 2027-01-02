@@ -39,6 +39,8 @@ test("the return step in the current dialogue moves the player to Blasidar's hou
   const event = { player: p, step, text: step.text, stepId: step.id, startedOn: p.getLocation().clone(), handled: false };
   PM.emitCustomEvent('npc-dialogue:action', event);
   assert.equal(event.handled, true);
+  // Under the fade, two ticks on.
+  for (let i = 0; i < 3; i++) core.TaskManager.process();
   const at = p.getLocation();
   assert.deepEqual([at.getX(), at.getY(), at.getZ()], [2906, 10202, 0]);
 });

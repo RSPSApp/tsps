@@ -39,9 +39,8 @@
  *   shuts behind them (Doors.plugin), so every player unlocks it for themselves.
  * - the chests hand out the Quest Helper shape sets. Yewnock's machine and exchanger are in
  *   pathofglouphrie/Machine.PathOfGlouphrie.js.
- * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with each chapter's
- *   camera/variant; the machine only becomes ready after all three chapters are read.
- *   The wiki's "chapter seen" markers (unavailable steps) are skipped.
+ * - Bolrie's diary uses the real 854 chapter widgets 5/9/13 in order, with a private scene for each.
+ *   The machine needs all three chapters and the chime.
  * - the Poison Waste sewer uses the real entrance, five pipe ladders and metal gates. Live moves
  *   the fight to a copy of the last chamber; here it is in the chamber itself, behind the gate
  *   everyone uses (Doors.plugin). The player's own three terrorbirds spawn there, with ids of
@@ -90,6 +89,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const { createQuestScenes } = require("../QuestScenes");
   const CHATHEADS = require("../data/path-of-glouphrie-chatheads.json");
   const { createTalks } = require("../pathofglouphrie/Talk.PathOfGlouphrie");
+  const { createPathStage } = require("../pathofglouphrie/Stage.PathOfGlouphrie");
+  const { createReveal } = require("../pathofglouphrie/Reveal.PathOfGlouphrie");
+  const { createDiary } = require("../pathofglouphrie/Diary.PathOfGlouphrie");
   const { createBowl } = require("../pathofglouphrie/Bowl.PathOfGlouphrie");
 
   const PAGE = "The Path of Glouphrie";
@@ -150,7 +152,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const LONGRAMBLE_NPC_ID = NpcIdentifiers.LONGRAMBLE; // 12466
   const HAZELMERE_NPC_ID = NpcIdentifiers.HAZELMERE; // 1422
   const HAZELMERE_NPC_IDS = new Set([NpcIdentifiers.HAZELMERE, NpcIdentifiers.HAZELMERE_2]); // 1422, 4647
-  const KING_BOLRIE_NPC_ID = NpcIdentifiers.KING_BOLRIE; // 12471
   const CUTE_CREATURE_NPC_ID = NpcIdentifiers.CUTE_CREATURE_7; // 12476
   const EVIL_CREATURE_NPC_ID = NpcIdentifiers.EVIL_CREATURE_7; // 12477
   const BIG_MONOLITH_NPC_ID = NpcIdentifiers.COL_00FFFF_BIG_MONOLITH_COL; // 12486
@@ -230,17 +231,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     "post-quest-talking-to-hazelmere-to-receive-unused-lamps-if-the-player-has-sufficient-inventory-space";
   const HAZELMERE_POST_VARIANT = "post-quest-talking-to-hazelmere-after-the-quest";
   const FINAL_VARIANT = "the-warped-depths";
-  const DIARY_VARIANTS = [
-    "yewnock-s-legacy-bolrie-s-diary-chapter-1-bad-advice",
-    "yewnock-s-legacy-bolrie-s-diary-chapter-2-the-king-is-dead",
-    "yewnock-s-legacy-bolrie-s-diary-chapter-3-eyes-opened",
-  ];
-
   const CONTINUE_STEP_IDS = new Set([
-    "5lkTkp", // diary chapter 1 seen marker
-    "0wqCOz", // diary chapter 2 seen marker
-    "UoUSjz", // diary chapter 3 seen markers
-    "GcmILY",
     "QyHx26", // tree talk: never carried a chime
     "AocdR6", // post-quest lamp hand-out preamble
   ]);
@@ -324,25 +315,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   const LECTERN_INTERFACE = 854;
   const LECTERN_CHAPTER_BUTTONS = [5, 9, 13];
-  const DIARY_CAMERA_TRACKS = [
-    [[[2528, 3166, 480], [2538, 3166, 300]]],
-    [[[2459, 3474, 670], [2462, 3477, 170]]],
-    [[[2340, 5412, 600], [2337, 5416, 20]]],
-  ];
-  // RSProx 1694 t3308-3328: live teleports the player out of the storeroom copy to
-  // (2533,3169) for the reveal and back; TSPS has no such teleport (the player stays at
-  // the machine), so the establishing shot plays at activation instead: camera
-  // (2534,3172,200) -> (2534,3168,100) at the default 232/100, held with no
-  // intervening move or look until the reset 20 ticks on (t3309-3328).
-  // The older schedule's other two shots do not belong here: (2390,9819,370)
-  // is t3189 in diary chapter 3 (Yewnock's workshop, after Argenthorg orders
-  // the guards to fetch him) and (2340,5418,260) is t3208 (back in the throne
-  // room for the Glouphrie reveal). TSPS stages neither teleport sub-scene --
-  // chapter 3 is the variant dialogue at the lectern -- so neither plays at
-  // the machine.
-  const DUMPLING_CAMERA_TRACKS = [
-    [[2534, 3172, 200], [2534, 3168, 100]],
-  ];
   const TREE_CAMERA_TRACK = [[2339, 3101, 620], [2339, 3114, 260]];
 
   const STOREROOM_LANDING = new Location(2789, 4242, 0);
@@ -392,7 +364,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
   const monolithSafeTiles = new WeakMap();
   const birdsByPlayer = new Map();
   const fightDoorByPlayer = new Map();
-  const Scenes = createQuestScenes(api);
+  const Scenes = createQuestScenes(api, { ownHold: true });
   const finalScene = require("../pathofglouphrie/FinalScene.PathOfGlouphrie").createFinalScene(api, {
     house: HAZELMERE_HOUSE_TILE,
     escaped: (player) => { if (quest.getStage(player) < STAGE_FINAL_CUTSCENE) quest.setStage(player, STAGE_FINAL_CUTSCENE); },
@@ -402,9 +374,13 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     },
   });
   const talks = createTalks(api);
+  const stage = createPathStage(api);
+  const revealing = new WeakSet();
+  const reveal = createReveal(stage, { reveals: showCreatureRevealed });
+  const diary = createDiary(stage, { read: chapterRead, closed: openDiary });
   const bowl = createBowl(api, talks, { seed: CRYSTAL_CHIME_SEED_ITEM_ID, chime: CRYSTAL_CHIME_ITEM_ID, examined: bowlExamined, made: chimeMade });
   const discs = require("../glouphrie/Discs.EyesOfGlouphrie")(api);
-  const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine });
+  const machine = require("../pathofglouphrie/Machine.PathOfGlouphrie")(api, { discs, mayOperate: mayOperateMachine, onSolved: activateMachine, stage });
   const MACHINE_MIGRATION_ATTRIBUTE = "the-path-of-glouphrie:migration";
   const MACHINE_MIGRATION_VERSION = 2;
 
@@ -766,21 +742,26 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     return null;
   }
 
+  // Only the healing still uses the camera on the real map. Logout elsewhere has nothing to release.
+  const healing = new WeakMap();
   function finishCutscene(player) {
+    const shot = healing.get(player);
+    if (!shot) return;
+    healing.delete(player);
     Scenes.cancel(player);
-    Scenes.closeFade(player);
-    Scenes.controls(player, false);
-    player.getPacketSender().sendCameraReset();
+    const keepMinimap = shot.minimap !== player.getPacketSender().getMinimapStateWrites?.();
+    Scenes.controls(player, false, false, { keepMinimap, keepCinematic: !shot.ownsCinematic() });
+    if (shot.ownsCamera()) player.getPacketSender().sendCameraReset();
   }
 
-  function playCamera(player, tracks, ticks) {
-    Scenes.cancel(player);
+  function healingCamera(player) {
+    const sender = player.getPacketSender();
     Scenes.controls(player, true, true);
-    Scenes.camera(player, tracks[0][0], tracks[0][1]);
-    tracks.slice(1).forEach((track, index) => {
-      Scenes.later(player, (index + 1) * 3, () => Scenes.camera(player, track[0], track[1]));
-    });
-    Scenes.later(player, ticks, () => finishCutscene(player));
+    const shot = { minimap: sender.getMinimapStateWrites?.(), ownsCinematic: Scenes.watchCinematic(player) };
+    Scenes.camera(player, ...TREE_CAMERA_TRACK);
+    shot.ownsCamera = sender.watchCamera();
+    healing.set(player, shot);
+    Scenes.later(player, TREE_HEAL_TICKS, () => finishCutscene(player));
   }
 
   /** Hazelmere's last words, at his house after the final scene: the rest of its transcript. */
@@ -979,7 +960,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     event.wait = (goOn) => { resume = goOn; };
     const tree = (id, tile = TREE_TILE) => new GameObject(id, tile.clone(), 10, 0, null);
     const sender = player.getPacketSender();
-    playCamera(player, [TREE_CAMERA_TRACK], TREE_HEAL_TICKS);
+    healingCamera(player);
     sender.sendObject(tree(TREE_DEAD_LOC));
     Scenes.later(player, 3, () => {
       player.performAnimation(new Animation(CHIME_STRIKE_SEQ));
@@ -1244,9 +1225,22 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("You have already read Bolrie's diary.");
       return true;
     }
-    // Quest Helper clicks Chapter 1, 2 then 3 on interface 854 (widgets 5/9/13).
-    player.getPacketSender().sendInterface(LECTERN_INTERFACE);
+    openDiary(player);
     return true;
+  }
+
+  /** The three chapters to choose from; it opens again after each (rsprox 1694 ticks 3110, 3143, 3245). */
+  function openDiary(player) {
+    player.getPacketSender().sendInterface(LECTERN_INTERFACE);
+    stage.claimBusy(player, LECTERN_INTERFACE);
+  }
+
+  /** A chapter counts once it has been seen through: one that was cut short can be read again. */
+  function chapterRead(player, chapter) {
+    setBit(player, DIARY_BITS[chapter]);
+    sendVarbit(player, VARBIT_DIARY_1 + chapter, 1);
+    if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
+    advanceToMachineReady(player);
   }
 
   function handleLecternChapter(event) {
@@ -1267,14 +1261,9 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
       player.sendMessage("You have already read that chapter.");
       return;
     }
-    setBit(player, DIARY_BITS[chapter]);
-    sendVarbit(player, VARBIT_DIARY_1 + chapter, 1);
-    if (quest.getStage(player) < STAGE_DIARY_READ) quest.setStage(player, STAGE_DIARY_READ);
-    advanceToMachineReady(player);
-    // The diary would count as a window opened over the chapter's talk.
-    player.getPacketSender().closeInterface(LECTERN_INTERFACE);
-    playCamera(player, DIARY_CAMERA_TRACKS[chapter], 8);
-    playVariant(player, KING_BOLRIE_NPC_ID, DIARY_VARIANTS[chapter]);
+    if (player.getInterfaceId() !== LECTERN_INTERFACE) return;
+    stage.closeForScene(player, () => player.getPacketSender().closeInterface(LECTERN_INTERFACE)); // busy until the diary is closed for good
+    diary.play(player, chapter);
   }
 
   function handleTunnelEnter(event) {
@@ -1411,12 +1400,17 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
 
   function activateMachine(player) {
     if (quest.getStage(player) < STAGE_CHIME_MADE || hasBit(player, BIT_MACHINE)) return;
-    playCamera(player, DUMPLING_CAMERA_TRACKS, 20);
+    revealing.add(player);
     quest.setStage(player, STAGE_MACHINE_ACTIVATED);
     setBit(player, BIT_MACHINE);
-    sendWatcher(player);
     revealCreature(player);
-    player.sendMessage("The machine shudders into life and Dumpling is revealed for what it is!");
+    reveal.play(player);
+  }
+
+  function showCreatureRevealed(player) {
+    if (!revealing.delete(player)) return;
+    sendVarbit(player, VARBIT_POG_STAGE, LIVE_STAGES.get(STAGE_MACHINE_ACTIVATED));
+    sendWatcher(player);
   }
 
   function savedMonolithPositions(player) {
@@ -1980,7 +1974,7 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     name: "The Path of Glouphrie",
     varpId: VARP_POG,
     varbitId: VARBIT_POG_STAGE,
-    varbitValue: (stage) => LIVE_STAGES.get(stage) ?? stage,
+    varbitValue: (stage, player) => stage === STAGE_MACHINE_ACTIVATED && revealing.has(player) ? stage : LIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     completionJingleId: 152,

@@ -60,6 +60,8 @@ const RESET_TICKS = 50;
 const CAVE_SETTLE_TICKS = 2;
 const BARRIER_SETTLE_TICKS = 9;
 const GETUP_TICKS = 1;
+/** After a reset she sets off about 4 ticks later, not on the tick she gets up (3399, 3274, 3400 at +4; 4052 at +3). */
+const SEER_RESET_DELAY_TICKS = 4;
 const CAMERA_SHAKE = Object.freeze([[0, 4], [1, 5], [2, 3]]);
 
 /** The victory workers' run, as captured: in from the cave, out to either side. */
@@ -85,6 +87,9 @@ const ATTACK_INTERVALS = Object.freeze({
   tail: [15],
   final: [11, 11, 11, 11, 16],
 });
+/** Ticks from the seer setting off after a reset to the first symbols and the first Rain Fire, as captured. */
+const FIRST_SYMBOLS_AFTER_RESET = 17;
+const FIRST_ATTACK_AFTER_RESET = 18;
 /** Glowing symbols every 26 ticks (body, head), 36 (tail) and 24 (final), as captured. */
 const SYMBOL_INTERVALS = Object.freeze({ body: 26, head: 26, tail: 36, final: 24 });
 
@@ -145,7 +150,7 @@ function spawnSet(session, keepSeer = false) {
 function newFight(session) {
   session.fight = {
     generation: 0, events: [], phase: "body", head: null, tail: null, segments: [], seer: null,
-    tailSide: "west", tailUp: false, tailShows: 0, spawnedAt: 0, started: false, attackStep: 0, nextAttack: 0,
+    tailSide: "west", tailUp: false, tailShows: 0, spawnedAt: 0, beginAt: 0, started: false, attackStep: 0, nextAttack: 0,
     nextSymbols: 0, damage: new Map(), joinedAt: new Map(), killedAt: 0, bodyDoneAt: 0,
     pendingCameraResets: new Set(),
   };
@@ -156,9 +161,15 @@ function newFight(session) {
 /** First player into the arena of a fresh set: the seer runs to the body and the timers start. */
 function begin(session) {
   const fight = session.fight;
-  if (fight.started || fight.phase !== "body") return;
+  if (fight.started || fight.phase !== "body" || now() < fight.beginAt) return;
   fight.started = true;
   setPhase(session, "body");
+  // Captured (8 resets: rsprox 3274, 3399, 3400, 4052): after a reset the first symbols come 17 ticks and the
+  // first Rain Fire 18 ticks after the seer sets off, +21 and +22 after the reset.
+  if (fight.beginAt > 0) {
+    fight.nextSymbols = now() + FIRST_SYMBOLS_AFTER_RESET;
+    fight.nextAttack = now() + FIRST_ATTACK_AFTER_RESET;
+  }
   Seer.runToBody(session);
 }
 
@@ -398,9 +409,11 @@ function reset(session) {
   const fight = session.fight;
   sendAllCameraResets(session);
   for (const npc of [fight.head, fight.tail, ...fight.segments.map((segment) => segment.npc)]) session.removeNpc(npc);
-  for (const player of session.arenaPlayers()) {
+  const landed = session.arenaPlayers();
+  for (let index = 0; index < landed.length; index += 1) {
+    const player = landed[index];
     if (!session.inBounds(player, Shared.SUMMIT_BOUNDS) && !session.inBounds(player, Shared.MOUNTAINSIDE_BOUNDS)) continue;
-    knockBack(player, session);
+    knockBack(player, session, index);
   }
   for (const segment of Shared.SEGMENTS) {
     session.setLoc(segment.cave, Shared.SCENERY_SHAPE, segment.rotation, caveLoc(segment, "respawn"));
@@ -416,19 +429,20 @@ function reset(session) {
   // (captured: telejump to (1530, 3284), knockdown, "Oof!", getup a tick later; 4052 t242).
   const seerKept = Seer.knockBack(session);
   spawnSet(session, seerKept);
+  fight.beginAt = now() + SEER_RESET_DELAY_TICKS;
   schedule(session, CAVE_SETTLE_TICKS, () => {
     for (const segment of Shared.SEGMENTS) {
       session.setLoc(segment.cave, Shared.SCENERY_SHAPE, segment.rotation, caveLoc(segment, "body"));
     }
   });
   schedule(session, BARRIER_SETTLE_TICKS, () => session.setLoc(Shared.BARRIER_TILE, Shared.SCENERY_SHAPE, 0, Shared.LOC.BARRIER));
-  // Her run to the body starts a tick on (once a fresh seer is registered).
-  schedule(session, 1, () => session.arenaPlayers().length > 0 && begin(session));
+  // Her run to the body starts after she has got up (once a fresh seer is registered).
+  schedule(session, SEER_RESET_DELAY_TICKS, () => session.arenaPlayers().length > 0 && begin(session));
 }
 
-function knockBack(player, session) {
+function knockBack(player, session, landingIndex = 0) {
   player.getMovementQueue().reset();
-  player.moveTo(session.tile(Shared.KNOCKBACK_TILE));
+  player.moveTo(session.tile(Shared.KNOCKBACK_TILES[landingIndex % Shared.KNOCKBACK_TILES.length]));
   player.performAnimation(new core.Animation(Shared.SEQ.KNOCKDOWN));
   Shared.later(GETUP_TICKS, () => player.isRegistered() && player.performAnimation(new core.Animation(Shared.SEQ.GETUP)));
 }

@@ -2,6 +2,7 @@
 const Common = require("./Common.Ferries");
 const { gone } = require("../ScopedTalks");
 const { stillThere, tileOf } = require("../LastClick");
+const { onNextLine } = require("../NextLine");
 
 const CHATBOX = (162 << 16) | 568;
 const OPTION_GROUP = 219;
@@ -98,8 +99,8 @@ function beforeInput(input) {
     : packet.type === "widget_action" ? packet.groupId : -1;
   const own = talk && group >= 0 && out.getChatboxOwner() === talk.owner && group === out.getChatboxGroupId();
   if (group >= 0 && clickedMount !== undefined) {
-    const current = out.getSubInterfaceAt(CHATBOX);
-    if (clickedMount !== current && (own || ferryMounts.has(clickedMount))) {
+    const current = out.getSubInterfaceAt(CHATBOX), next = onNextLine(input);
+    if (!next && clickedMount !== current && (own || ferryMounts.has(clickedMount))) {
       if (group === OPTION_GROUP) return;
       input.handled = true;
       return;

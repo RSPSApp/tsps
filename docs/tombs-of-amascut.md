@@ -1097,7 +1097,7 @@ The first version was written without access to the Wiki or the cache, so it fol
     26 August 2022).
   - Dehydration blocks nectar, ambrosia, Saradomin brews and Guthix rests.
   - The help invocations cut supplies to 66%, 33% and 10%.
-- **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune). Ambrosia acts as a dose of antidote++ (Wiki): besides curing poison and venom it grants 12 minutes of poison immunity, the first 36 seconds of it venom immunity too.
+- **Supplies:** the helpful spirit's chaos pack is rolled (1–8 nectar, 0–6 tears, 0–2 salts, with rare ambrosia and adrenaline), and the power pack has 1 liquid adrenaline. A supply used on the bag goes back in (from OpenRune). Ambrosia acts as a dose of antidote++ (Wiki): besides curing poison and venom it grants 12 minutes of poison immunity, the first 18-36 seconds of it venom immunity too. The 36 seconds is the maximum — the dose joins the running poison pulse, so the first step can be short (rsprox 3280: venom resistance ended 33 ticks, about 20 seconds, after the drink; 1003237 on a fresh pulse).
 - **The Wardens' void art:** the map keeps the collapsed floor's "Void" pieces (45726–45738) on plane 2, above the final arena. OSRS builds the room without them. The final room hides them, so they no longer show before the floor starts falling.
 - **Tumeken's shadow:** see [tumekens-shadow.md](tumekens-shadow.md).
 - **Ghosts:** a ghost's inventory and worn equipment tabs close until it's revived (from OpenRune).

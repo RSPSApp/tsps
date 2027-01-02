@@ -1,0 +1,9 @@
+{
+  "item": "Minigames/Bounty Hunter",
+  "note": "2027-01-01, branch fix/bounty-hunter-weapon-areas: Vesta's spear (bh) and Statius's warhammer (bh) attack only in Daimon's Crater, Castle Wars, Clan Wars, Soul Wars, the TzHaar Fight Pit and the house combat rings, as their Wiki pages say and as eleven other (bh) weapons did. Tested with every plugin loaded and real Attack clicks in server/tests/bounty-hunter-weapon-areas.test.cjs. All four tasks stay done.",
+  "implementedIn": [
+    "server/plugins/items/BountyHunterWeapons.plugin.js",
+    "server/tests/bounty-hunter-weapon-areas.test.cjs",
+    "server/tests/bounty-hunter-weapons.test.cjs"
+  ]
+}

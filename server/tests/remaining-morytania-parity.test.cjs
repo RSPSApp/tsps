@@ -709,6 +709,7 @@ test('Sins tome mirrors the captured chapter varbits', () => {
   const tome = p.getInventory().get(0);
   const inventoryGet = p.getInventory().get.bind(p.getInventory());
   p.getInventory().get = slot => (slot === 0 ? tome : inventoryGet(slot));
+  p.getInventory().getItems = () => [p.getInventory().get(0)];
   const boxes = [];
   h.events['xpreward:open'] = [event => boxes.push(event.onConfirm(core.Skill.THIEVING, 'Thieving'))];
   // Game lines and typed lines in one ordered list.

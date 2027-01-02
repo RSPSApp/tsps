@@ -197,7 +197,11 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   the result to the screen's pixels, which left the bitmap fonts soft.
 - **Long-press:** a still finger opens the minimenu after 600 ms (was 450), unless the All Settings
   long-press row holds another time. Ours: the 600 comes from reading the mobile client, not from
-  a capture.
+  a capture. The menu is the one for what was under the finger when it landed, so an NPC that walks
+  off or a camera that moves during the hold doesn't change it (`game/input/TouchPressMenu.ts`). If
+  the pressed interface element was hidden, rebuilt or given another item by then, the menu is made
+  at the end of the hold instead, as the world map's always is. Ours: the press-time menu follows a player's report of the live
+  mobile client, with no recording of it.
 - **Haptics** (`game/input/Haptics.ts`): the cache's settings script 4618 writes game options 2-5
   from varbits 13831-13834 (on op, on drag, on minimenu open: on unless disabled; on minimenu
   entry hover: off unless enabled). A finger that interacts with the world (an op, a targeted

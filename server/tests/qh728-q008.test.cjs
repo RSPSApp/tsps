@@ -166,7 +166,9 @@ function drive(player, choices) {
     }
     const current = player.getDialogueManager().getCurrent();
     if (!current) break;
-    player.getDialogueManager().advance();
+    // The crew's boxes wait for the barge and for the fade in.
+    if (current instanceof core.ActionDialogue) tick(1);
+    else player.getDialogueManager().advance();
   }
   assert.deepEqual(queue, [], 'all expected dialogue choices were offered');
 }
@@ -180,6 +182,7 @@ function player(woodcutting = 99) {
     sendChatboxInterface(id) { chatbox = id; return sender; },
     sendInterfaceRemoval() { chatbox = null; return sender; },
     isChatboxInterface(id) { return chatbox === id; },
+    getChatboxGroupId() { return chatbox ?? -1; },
     sendSubInterface(uid, group, type) { subInterfaces.push([uid, group, type]); mounted.set(uid, group); return sender; },
     closeSubInterface(uid) { closedSubInterfaces.push(uid); mounted.delete(uid); return sender; },
     isSubInterfaceOpen(group) { return [...mounted.values()].includes(group); },
@@ -693,7 +696,7 @@ test('a voyage too long off course goes back to the canal deck at wire 35', () =
   }
 }));
 
-test('the sailing model: +10 on course, -5 off it, every 4 ticks with the sails of the update before', () => steadyWind(() => {
+test('the sailing model: +10 on course, -5 off it, the wait set by the sails at the step before', () => steadyWind(() => {
   const h = setup();
   try {
     const p = sailingPlayer(h, { progress: 30, bearing: 6, steer: 2, lastThrottle: 2 });
@@ -707,15 +710,15 @@ test('the sailing model: +10 on course, -5 off it, every 4 ticks with the sails 
     area.state.bearing = 7;
     for (let i = 0; i < 4; i++) area.process(p);
     assert.equal(area.state.progress, 35, '7 steps off loses 5');
-    assert.deepEqual(said, ["We're on course, keep it up!", 'You need to get back on course!'], 'the Junior Navigator calls each step (capture ticks 396-698)');
+    assert.deepEqual(said, ['The island is straight ahead!', 'Check your bearings!'], 'the Junior Navigator calls each step (capture ticks 396-698)');
     h.press(p, (604 << 16) | 12);
     h.press(p, (604 << 16) | 12);
-    h.press(p, (604 << 16) | 39); // rudder back to straight: the lowered sails' drift is +1 an update
+    h.press(p, (604 << 16) | 39); // rudder back to straight: the lowered sails' drift is +3 a step
     assert.equal(area.state.throttle, 0);
     assert.equal(area.state.steer, 0);
     area.state.bearing = 0;
     for (let i = 0; i < 4; i++) area.process(p);
-    assert.equal(area.state.progress, 45, 'the update after lowering still sails at full');
+    assert.equal(area.state.progress, 45, 'the step after lowering still comes at full');
     for (let i = 0; i < 8; i++) area.process(p);
     assert.equal(area.state.progress, 45, 'lowered sails: one step per three updates');
     for (let i = 0; i < 4; i++) area.process(p);
@@ -761,7 +764,9 @@ test('Operate during a briefing cut short takes over from it', () => steadyWind(
     h.npcAction(p, N.LEAD_NAVIGATOR, 3363, 3454, 1, 'Talk-to');
     for (let i = 0; i < 20 && !MultiChatboxPrompt.getPending(p); i++) p.getDialogueManager().advance();
     assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({ player: p, groupId: 219, slot: 1 }), true);
-    for (let i = 0; i < 3; i++) p.getDialogueManager().advance(); // both boxes and the Junior's first line
+    tick(3); // the barge, and the first box
+    for (let i = 0; i < 2; i++) p.getDialogueManager().advance(); // both boxes
+    tick(2); // the Junior Navigator's first line
     const area = p.getPrivateArea();
     assert.equal(area.state.phase, 'briefing');
     h.operate(p);

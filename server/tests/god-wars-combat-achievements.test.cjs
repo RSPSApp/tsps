@@ -16,6 +16,7 @@ const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/Npc
 const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
@@ -69,7 +70,11 @@ before(async () => {
 after(() => PluginManager.emitServerShutdown({}));
 
 beforeEach(() => {
-  dice = { player: 5, npcs: new Map(), attack: { 1: 1, 2: 1, 8: 1 } };
+  // 4: Kree'arra's wind knockback roll (0-4) never lands here (4 is not < 2): a knock
+  // interrupts the pinned loops below (a range-1 salamander user slid out of reach
+  // mid-kill). The real slide keeping the player's attack is pinned by its own case
+  // below, which sets this die to 0. No other roll in these fights uses (0, 4).
+  dice = { player: 5, npcs: new Map(), attack: { 1: 1, 2: 1, 4: 4, 8: 1 } };
   deaths = [];
   attacks = [];
   errors = [];
@@ -118,7 +123,42 @@ function adventurer(t, key) {
   AreaManager.process(player);
   player.setNeedsPlacement(false);
   const tasks = () => messages.map((text) => COMPLETED.exec(text)?.[1]).filter(Boolean);
-  return { player, faction, messages, tasks };
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  return { player, faction, messages, tasks, connection };
+}
+
+/** A click through the real packet route: queued packets are taken at once, as a turn would. */
+async function sendClick(f, packet) {
+  await f.connection.dispatch([packet]);
+  f.connection.processTurnPackets();
+}
+
+/**
+ * Steps the world one tick at a time until a knock moves the player, returning the
+ * 1-based tick it moved on, the tick of the general's attack that tick and the
+ * general's attack ticks from then until `after` more of them land.
+ */
+function knockWatch(f, after = 0) {
+  const { player, general } = f;
+  let prev = player.getLocation();
+  const generalAttacks = [];
+  let knockTick = null;
+  for (let tick = 1; tick <= 400; tick++) {
+    const from = attacks.length;
+    core.World.process();
+    if (attacks.slice(from).some(([attacker]) => attacker === general)) generalAttacks.push(tick);
+    const at = player.getLocation();
+    if (knockTick === null && (at.getX() !== prev.getX() || at.getY() !== prev.getY())) {
+      knockTick = tick;
+      var fromTile = [prev.getX(), prev.getY()];
+    }
+    prev = at;
+    if (knockTick !== null && generalAttacks.filter((t) => t >= knockTick).length > after) {
+      return { knockTick, generalAttacks, fromTile };
+    }
+  }
+  assert.fail("no knockback moved the player");
 }
 
 /** In a private chamber, rented at the door, with its general and three bodyguards. */
@@ -455,6 +495,92 @@ function killBySplash(f) {
   }, 600);
 }
 
+test("a wind knockback slides the player and keeps their attack on Kree'arra (the real slide, auto-retaliate off)", (t) => {
+  const f = rent(t, "armadyl");
+  wear(f.player, ...BOW());
+  f.player.setAutoRetaliate(false);
+  dice.attack[4] = 0;
+  const { player, general } = f;
+  player.getCombat().attack(general);
+  const start = player.getLocation();
+  // The real ObstacleRunner slide runs through World.process: the player is walked
+  // a tile on the attack tick with no placement, so their combat is never cancelled
+  // and no restore is needed to keep Kree'arra as their target.
+  until("the knockback slides the player", () => {
+    const at = player.getLocation();
+    return at.getX() !== start.getX() || at.getY() !== start.getY();
+  }, 120);
+  until("the player is attacking Kree'arra again", () => player.getCombat().getTarget() === general, 20);
+  const attacksFrom = attacks.length;
+  until("the player shoots at him again", () =>
+    attacks.slice(attacksFrom).some(([attacker, target]) => attacker === player && target === general), 40);
+});
+
+test("a knock leaves a player who is held in place, as by a teleport, where they are and still held", (t) => {
+  const f = rent(t, "armadyl");
+  const { player, general } = f;
+  wear(player, ...BOW());
+  player.setAutoRetaliate(false);
+  dice.attack[4] = 0; // every wind attack knocks
+  attacks.length = 0;
+  player.getCombat().attack(general);
+  player.getMovementQueue().setBlockMovement(true);
+  const start = [player.getLocation().getX(), player.getLocation().getY()];
+  until("two of his attacks", () => attacks.filter(([attacker]) => attacker === general).length >= 2, 40);
+  core.World.process();
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], start, "not knocked off their tile");
+  assert.ok(player.getMovementQueue().isMovementBlocked(), "the hold they already had is still on");
+});
+
+test("a knock that moves the player keeps Kree'arra on his 3-tick interval (bodyguards dead)", (t) => {
+  const f = rent(t, "armadyl");
+  wear(f.player, ...BOW());
+  f.player.setAutoRetaliate(false);
+  for (const guard of [...f.guards]) kill(f, guard);
+  f.player.setHitpoints(99);
+  dice.attack[4] = 0; // every wind attack knocks
+  attacks.length = 0;
+  f.player.getCombat().attack(f.general);
+  const { knockTick, generalAttacks } = knockWatch(f, 2);
+  const after = generalAttacks.filter((tick) => tick >= knockTick);
+  assert.ok(after.length >= 3, `expected the knock attack plus two more, got ${after}`);
+  assert.deepEqual(after.slice(1).map((tick, i) => tick - after[i]), [3, 3],
+    "his interval after a knock that moved the player stays 3 ticks, as recorded");
+});
+
+test("a click sent on the tick after a knock takes effect instead of being overridden back onto Kree'arra", async (t) => {
+  for (const kind of ["move", "npc"]) {
+    const f = rent(t, "armadyl");
+    wear(f.player, ...BOW());
+    f.player.setAutoRetaliate(false);
+    dice.attack[4] = 0; // every wind attack knocks
+    f.player.getCombat().attack(f.general);
+    const { knockTick, fromTile } = knockWatch(f);
+    assert.ok(knockTick >= 1);
+    if (kind === "move") {
+      const dest = fromTile; // the tile the knock just moved them off: known walkable, one tile back
+      await sendClick(f, { type: "move", worldX: dest[0], worldY: dest[1], modifierFlags: 0, run: false });
+      until("the clicked move is carried out", () => {
+        const now = f.player.getLocation();
+        return now.getX() === dest[0] && now.getY() === dest[1];
+      }, 12);
+    } else {
+      const here = f.player.getLocation();
+      const guard = f.guards.reduce((best, g) => {
+        const d = (g.getLocation().getX() - here.getX()) ** 2 + (g.getLocation().getY() - here.getY()) ** 2;
+        return best === null || d < best.d ? { g, d } : best;
+      }, null).g;
+      const clickType = guard.getDefinition().getActions().findIndex((option) => option === "Attack") + 1;
+      assert.ok(clickType > 0, "the bodyguard has an Attack option");
+      await sendClick(f, { type: "npc_option", index: guard.getIndex(), clickType });
+      for (let tick = 0; tick < 3; tick++) core.World.process();
+      // assert.ok, never assert.equal, on game objects: a failed equal makes Node diff the
+      // whole object graph, which takes many gigabytes.
+      assert.ok(f.player.getCombat().getTarget() === guard, "the npc_option click retargets the player and stays");
+    }
+  }
+});
+
 test("Collateral Damage: Kree'arra dies of a barrage aimed at his bodyguard, recoil and Vengeance helping", (t) => {
   const f = rent(t, "armadyl");
   wear(f.player, I().RING_OF_RECOIL);
@@ -490,6 +616,9 @@ test("Swoop No More: ranged and magic damage are fine, Flight Kilisa's melee is 
   for (const [guard, expected] of [[0, true], [1, true], [2, false]]) {
     const f = rent(t, "armadyl");
     wear(f.player, ...BOW());
+    // Targeting him throughout: untargeted he flies in and claws (Wiki), and that melee
+    // damage would fail Swoop No More whatever the guards do.
+    f.player.getCombat().attack(f.general);
     hurt(f, f.general);
     hurt(f, f.guards.find((npc) => npc.getId() === f.faction.bodyguards[guard]));
     kill(f, f.general);

@@ -84,3 +84,41 @@ test("an edit saved on this server stays over a changed file", (t) => {
   assert.deepEqual(reload(), { ...nothing, changed: ["a"], edited: ["a"] });
   assert.equal(Plans.get("a").name, "Edited");
 });
+
+test("Hub ZIP templates belong to loaded entries only and preserve owner edits and deletions", t => {
+  const { folder } = setup(t);
+  const { readPluginZip, savePluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
+  const AdmZip = require("adm-zip");
+  const root = path.dirname(folder);
+  const archive = (id, botPlans) => {
+    const zip = new AdmZip();
+    zip.addFile("plugin.json", Buffer.from(JSON.stringify({ format: 1, name: id, id, version: "1.0.0", description: id, botPlans })));
+    zip.addFile(id + ".plugin.js", Buffer.from("throw new Error('do not execute a plan manifest');"));
+    return readPluginZip(zip.toBuffer());
+  };
+  const install = (id, plans) => {
+    const bundle = archive(id, plans);
+    savePluginZip(root, bundle, []);
+    return path.join(root, "imported", id, bundle.file);
+  };
+  t.after(() => Plans.pluginsLoaded({ files: [] }));
+  assert.throws(() => archive("bad", [plan("valid"), plan("invalid", { rows: [] })]), /Invalid plugin ZIP/);
+  assert.throws(() => archive("bad", [plan("duplicate"), plan("duplicate")]), /Invalid plugin ZIP/);
+  const first = install("first", [plan("town")]);
+  const second = install("second", [plan("other"), plan("town", { name: "Other" })]);
+  const shadow = install("shadow", [plan("a", { name: "Override" })]);
+  Plans.pluginsLoaded({ files: new Set([second, shadow, first]) });
+  assert.equal(Plans.get("a").name, "a");
+  assert.equal(Plans.get("town").name, "town");
+  assert.equal(Plans.get("town").deployed, null);
+  assert.throws(() => Plans.get("other"), /No plan/);
+  Plans.pluginsLoaded({ files: [second] });
+  assert.equal(Plans.get("town").name, "Other");
+  Plans.save(plan("town", { name: "Edited" }));
+  Plans.remove("other");
+  Plans.pluginsLoaded({ files: [] });
+  assert.equal(Plans.get("town").source, "saved");
+  Plans.pluginsLoaded({ files: [second] });
+  assert.equal(Plans.get("town").name, "Edited");
+  assert.throws(() => Plans.get("other"), /No plan/);
+});

@@ -64,6 +64,8 @@
  * - an owner already asked keeps the city question until all five have been asked; no
  *   public recording talks to one in between.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerClientOfKourendQuest(api) {
   const { Animation, CountdownTask, Graphic, ItemIdentifiers, Location, NpcIdentifiers, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
@@ -579,11 +581,12 @@ module.exports = function registerClientOfKourendQuest(api) {
     }
   }
 
-  function confirmLamp(player, item, slot, skill, name) {
-    if (lampPending.get(player)?.item !== item) return null;
+  function confirmLamp(player, item, skill, name) {
+    if (lampPending.get(player) !== item) return null;
     lampPending.delete(player);
     const inventory = player.getInventory();
-    if (inventory.get(slot) !== item) return null;
+    const slot = rewardSlot(player, item, ANTIQUE_LAMP_ITEM_ID);
+    if (slot < 0) return null;
     const manager = player.getSkillManager();
     const before = manager.getExperience(skill);
     manager.addExperience(skill, LAMP_XP, true);
@@ -598,12 +601,12 @@ module.exports = function registerClientOfKourendQuest(api) {
   /** The two quest lamps rub through the shared xpreward interface (XpReward.plugin.js). */
   function rubLamp(event) {
     if (event.itemId !== ANTIQUE_LAMP_ITEM_ID) return false;
-    const { player, item, slot } = event;
-    lampPending.set(player, { item, slot });
+    const { player, item } = event;
+    lampPending.set(player, item);
     api.emitCustomEvent("xpreward:open", {
       player,
       title: "Choose the stat you wish to be advanced!",
-      onConfirm: (skill, name) => confirmLamp(player, item, slot, skill, name),
+      onConfirm: (skill, name) => confirmLamp(player, item, skill, name),
     });
     return true;
   }

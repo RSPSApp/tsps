@@ -298,7 +298,10 @@ function areaClass() {
       const player = mobile.getAsPlayer();
       state.fight?.playerLeft(player);
       if (logout) player.setLocation(Common.toLocation(Common.data.prison.entryRoom));
-      else sendBarrier(player);
+      else {
+        sendBarrier(player);
+        require("../godwars/Dungeon.GodWars").closeOverlayOutside(player);
+      }
       if (chamberPlayers().filter((other) => other !== player).length === 0 && !state.fight) state.spawnAt = null;
     }
 

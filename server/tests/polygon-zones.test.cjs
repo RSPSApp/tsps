@@ -43,12 +43,19 @@ test("world load preserves a concave outline in free-land, safe and multi-combat
     fs.mkdirSync(path.join(dir, "data/definitions"), { recursive: true });
     fs.writeFileSync(path.join(dir, "data/definitions/world.json"), JSON.stringify({
       spawn: { x: 3200, y: 3200, z: 0 }, plugins: { FreeToPlay: true },
-      zones: [{ polygon: concave, z: 2, tags: ["multi-combat", "safe", "f2p"] }],
+      zones: [{ polygon: concave, z: 2, tags: ["multi-combat", "safe", "f2p"], _description: "Concave zone" }],
     }));
     process.chdir(dir);
     delete require.cache[file];
     const world = require(file);
     assert.equal(world.hasGlobalWorldTag("safe"), false);
+    const copy = world.getWorldDefinition();
+    assert.deepEqual(copy.zones, [{ polygon: concave, z: 2, tags: ["multi-combat", "safe", "f2p"], _description: "Concave zone" }]);
+    assert.deepEqual(world.parseWorldDefinition(JSON.parse(JSON.stringify(copy))).zones, copy.zones);
+    copy.zones[0].polygon[0][0] = 0;
+    assert.deepEqual(world.getWorldDefinition().zones[0].polygon, concave);
+    assert.equal(world.WORLD_ZONE_BOUNDARIES.safe.length, 1);
+    assert.equal(world.WORLD_ZONE_BOUNDARIES.safe[0].inside(new core.Location(3224, 3221, 1)), false);
     for (const [x, inside] of [[3199, false], [3200, false], [3220, false], [3223, false], [3224, true], [3264, false]]) {
       const tile = new core.Location(x, 3221, 2);
       assert.equal(world.isMembersArea(x, 3221), !inside);
@@ -61,6 +68,45 @@ test("world load preserves a concave outline in free-land, safe and multi-combat
     require.cache[file] = previous;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("PvP area intersection excludes a polygon's notch and other planes", t => {
+  const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
+  const { WORLD_ZONE_BOUNDARIES: zones, polygonBoundary } = core.WorldDefinition;
+  const previous = zones.pvp;
+  t.after(() => { zones.pvp = previous; });
+  zones.pvp = [polygonBoundary(parseWorldZone({ polygon: concave, z: 2, tags: ["pvp"] }))];
+  assert.equal(Wilderness.intersectsArea(3200, 3223, 3220, 3223, 2), false);
+  assert.equal(Wilderness.intersectsArea(3200, 3224, 3220, 3223, 2), true);
+  assert.equal(Wilderness.intersectsArea(3200, 3224, 3220, 3223, 1), false);
+  assert.equal(Wilderness.isGeographicPvp(new core.Location(3224, 3221, 2)), true);
+});
+
+test("the map editor receives native polygons and saves them without the runtime index", t => {
+  const { Server } = require("../dist/Server");
+  const { commitMapEdit } = require("../plugins/world/MapEditFiles");
+  const { ContentApi } = require("../dist/net/http/ContentApi");
+  const production = Server.PRODUCTION, cwd = process.cwd();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "polygon-editor-"));
+  t.after(() => {
+    Server.PRODUCTION = production;
+    ContentApi.clear();
+    process.chdir(cwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  Server.PRODUCTION = false;
+  require("../plugins/world/EditModeApi.plugin").register({
+    core, registerContentEndpoint: (name, handler) => ContentApi.register(name, handler),
+  });
+  const { zones } = JSON.parse(ContentApi.resolve("GET", "/api/world").body);
+  const polygon = zones.find(zone => zone.polygon);
+  assert.ok(polygon && polygon._description);
+  assert.deepEqual(zones, core.WorldDefinition.getWorldDefinition().zones);
+  fs.mkdirSync(path.join(dir, "data/definitions"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "data/definitions/world.json"), JSON.stringify({ spawn: { x: 3200, y: 3200, z: 0 }, zones: [] }));
+  process.chdir(dir);
+  commitMapEdit(new Map([["definitions/map-zones.json", JSON.stringify(zones)]]));
+  assert.deepEqual(core.WorldDefinition.parseWorldDefinition(core.WorldDefinition.readWorldConfig()).zones, zones);
 });
 
 test("Grand Exchange safe zone matches every platform tile and keeps the steps outside", () => {
@@ -100,11 +146,11 @@ test("a plan deploys fighters on open PvP ground around the Exchange using real 
   zones.pvp.push(new core.Boundary(3140, 3190, 3465, 3515, 0));
   const { queries } = require("../plugins/player-sdk/plan/pvp/World.PlanPvp").server().client;
   const platform = { x: 3181, y: 3490, z: 0 };
-  const oneTile = { z: 0, parts: [[3181, 3181, 3490, 3490]] };
+  const oneTile = { z: 0, minY: 3490, rows: [[[3181, 3181]]] };
   const sdk = { client: { queries: { wildernessTile: tile => queries.wildernessTile(tile), tileBlocked: () => false } },
     data: { cache: { water: () => false } } };
   assert.deepEqual(polygonSpawns(oneTile, 1, sdk), [platform]);
-  for (const p of safe.parts) zones.safe.push(new core.Boundary(p.minX, p.maxX, p.minY, p.maxY, p.z));
+  zones.safe.push(core.WorldDefinition.polygonBoundary(safe));
   assert.throws(() => polygonSpawns(oneTile, 1, sdk), /valid PvP tiles/);
   assert.ok(queries.wildernessTile({ ...platform, x: 3182 }));
 

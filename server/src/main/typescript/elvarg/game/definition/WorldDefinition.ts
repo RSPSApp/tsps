@@ -21,7 +21,8 @@ export interface WorldZone {
     maxY?: number;
     z?: number;
     tags: WorldZoneTag[];
-    parts?: WorldZone[];
+    polygon?: [number, number][];
+    _description?: string;
 }
 
 /** Layouts world.json can force on every login (Settings > Display > Game client layout). */
@@ -160,10 +161,19 @@ export function parseWorldPosition(value: unknown, label = "world spawn"): World
 
 const ZONE_BOUND_KEYS = ["minX", "maxX", "minY", "maxY", "z"] as const;
 
-/** Polygon vertices are tile corners. Compile once so every zone consumer, including
- * the client multi-combat overlay and free-land index, gets the same inclusive tiles. */
-function polygonBounds(value: unknown, label = "polygon"): WorldZone[] {
-    const area = object(value, label);
+// Keep the index outside the editable document, including JSON sent to the map editor.
+const polygons = new WeakMap<WorldZone, PolygonalBoundary>();
+
+export function polygonBoundary(zone: WorldZone): PolygonalBoundary {
+    let boundary = polygons.get(zone);
+    if (!boundary) {
+        boundary = new PolygonalBoundary(zone.polygon!, zone.z);
+        polygons.set(zone, boundary);
+    }
+    return boundary;
+}
+
+function polygonZone(area: JsonObject, label: string): WorldZone {
     const z = plane(area, label);
     if (ZONE_BOUND_KEYS.slice(0, 4).some(key => area[key] !== undefined)) {
         throw new WorldDefinitionValidationError(`${label} cannot mix polygon and rectangle bounds`);
@@ -177,40 +187,24 @@ function polygonBounds(value: unknown, label = "polygon"): WorldZone[] {
             !point.every(n => Number.isInteger(n) && n >= 0 && n <= 16384)) {
             throw new WorldDefinitionValidationError(`${label}.polygon needs [x, y] corner pairs in 0..16384`);
         }
-        return point as number[];
+        return [point[0], point[1]] as [number, number];
     });
-    const boundary = new PolygonalBoundary(points);
-    const ys = points.map(p => p[1]);
-    const top = Math.max(...ys);
-    const boxes: WorldZone[] = [];
-    const last = new Map<string, WorldZone>();
-    for (let y = Math.min(...ys); y < top; y++) {
-        for (const [minX, maxX] of boundary.runs(y)) {
-            const key = minX + ":" + maxX;
-            const previous = last.get(key);
-            if (previous && previous.maxY === y - 1) previous.maxY = y;
-            else {
-                const box = { minX, maxX, minY: y, maxY: y, z, tags: [] };
-                if (boxes.length >= 32768) throw new WorldDefinitionValidationError(`${label} is too complex`);
-                boxes.push(box);
-                last.set(key, box);
-            }
-        }
+    const zone = { polygon: points, z, tags: [] };
+    const boundary = polygonBoundary(zone);
+    let runs = 0;
+    for (let y = boundary.getY(); y <= boundary.getY2(); y++) {
+        runs += boundary.runs(y).length;
+        if (runs > 32768) throw new WorldDefinitionValidationError(`${label} is too complex`);
     }
-    if (!boxes.length) throw new WorldDefinitionValidationError(`${label} covers no tiles`);
-    return boxes;
+    if (!runs) throw new WorldDefinitionValidationError(`${label} covers no tiles`);
+    return zone;
 }
 
 export function parseWorldZone(value: unknown, label = "world zone"): WorldZone {
     const zone = object(value, label);
     if (zone.holes !== undefined) throw new WorldDefinitionValidationError(`${label}.holes is unsupported`);
-    const parts = zone.polygon !== undefined ? polygonBounds(zone, label) : undefined;
-    const bounded = !!parts || ZONE_BOUND_KEYS.some((key) => zone[key] !== undefined);
-    const parsed: WorldZone = parts ? {
-        minX: Math.min(...parts.map(p => p.minX)), maxX: Math.max(...parts.map(p => p.maxX)),
-        minY: Math.min(...parts.map(p => p.minY)), maxY: Math.max(...parts.map(p => p.maxY)),
-        z: parts[0].z, parts, tags: [],
-    } : bounded
+    const bounded = zone.polygon !== undefined || ZONE_BOUND_KEYS.some((key) => zone[key] !== undefined);
+    const parsed: WorldZone = zone.polygon !== undefined ? polygonZone(zone, label) : bounded
         ? {
               minX: coordinate(zone, "minX", label),
               maxX: coordinate(zone, "maxX", label),
@@ -220,7 +214,8 @@ export function parseWorldZone(value: unknown, label = "world zone"): WorldZone 
               tags: [],
           }
         : { tags: [] };
-    if (bounded && (parsed.minX! > parsed.maxX! || parsed.minY! > parsed.maxY!)) {
+    if (typeof zone._description === "string") parsed._description = zone._description;
+    if (parsed.minX !== undefined && (parsed.minX > parsed.maxX! || parsed.minY! > parsed.maxY!)) {
         throw new WorldDefinitionValidationError(`${label} has reversed bounds`);
     }
     if (!Array.isArray(zone.tags)) {
@@ -242,7 +237,7 @@ export function parseWorldZone(value: unknown, label = "world zone"): WorldZone 
 
 /** True when the zone covers (x, y) on any plane; a zone without bounds covers everything. */
 export function zoneContains(zone: WorldZone, x: number, y: number): boolean {
-    if (zone.parts) return zone.parts.some(part => zoneContains(part, x, y));
+    if (zone.polygon) return polygonBoundary(zone).containsTile(x, y);
     return zone.minX === undefined ||
         (x >= zone.minX && x <= zone.maxX! && y >= zone.minY! && y <= zone.maxY!);
 }
@@ -278,10 +273,7 @@ export function parseWorldDefinition(value: unknown): WorldDefinitionData {
     if (typeof description !== "string" || description.length > 120) {
         throw new WorldDefinitionValidationError("world.json description must be a string of at most 120 characters");
     }
-    const zones = world.zones.flatMap((zone, index) => {
-        const parsed = parseWorldZone(zone, `world.json zones[${index}]`);
-        return parsed.parts?.map(part => ({ ...part, tags: parsed.tags })) ?? [parsed];
-    });
+    const zones = world.zones.map((zone, index) => parseWorldZone(zone, `world.json zones[${index}]`));
     const spawn = parseWorldPosition(world.spawn, "world.json spawn");
     // Players outside free land are sent to the spawn, so it must be inside.
     if (!membersWorld && !zones.some((zone) => zone.tags.includes("f2p") && zoneContains(zone, spawn.x, spawn.y))) {
@@ -324,6 +316,7 @@ export const WORLD_ZONE_BOUNDARIES: Record<WorldZoneTag, Boundary[]> = Object.as
 });
 
 function zoneBoundaries(zone: WorldZone): Boundary[] {
+    if (zone.polygon) return [polygonBoundary(zone)];
     if (zone.minX === undefined) {
         return [0, 1, 2, 3].map((z) => new Boundary(0, 0x3fff, 0, 0x3fff, z));
     }
@@ -341,16 +334,17 @@ function indexFreeLand(): void {
     freeEverywhere = false;
     for (const zone of definition.zones) {
         if (!zone.tags.includes("f2p")) continue;
-        if (zone.minX === undefined) {
+        if (zone.z === undefined) {
             freeEverywhere = true;
             continue;
         }
-        for (let squareX = zone.minX >> 6; squareX <= zone.maxX! >> 6; squareX++) {
-            for (let squareY = zone.minY! >> 6; squareY <= zone.maxY! >> 6; squareY++) {
+        const [boundary] = zoneBoundaries(zone);
+        for (let squareX = boundary.getX() >> 6; squareX <= boundary.getX2() >> 6; squareX++) {
+            for (let squareY = boundary.getY() >> 6; squareY <= boundary.getY2() >> 6; squareY++) {
                 const key = (squareX << 8) | squareY;
                 const entry = freeLandBySquare.get(key);
                 if (entry === true) continue;
-                const coversSquare = zone.minX <= squareX << 6 && zone.maxX! >= (squareX << 6) + 63 &&
+                const coversSquare = !zone.polygon && zone.minX! <= squareX << 6 && zone.maxX! >= (squareX << 6) + 63 &&
                     zone.minY! <= squareY << 6 && zone.maxY! >= (squareY << 6) + 63;
                 if (coversSquare) freeLandBySquare.set(key, true);
                 else if (entry) entry.push(zone);
@@ -361,7 +355,7 @@ function indexFreeLand(): void {
 }
 
 // Multi-combat boundaries per 64x64 map square. isMulti runs for every player each tick and in most
-// combat checks, and world.json lists over a thousand of these zones. Rebuilt when the list changes length.
+// combat checks. Rebuilt when the list changes length.
 const multiCombatBySquare = new Map<number, Boundary[]>();
 let multiCombatIndexed = -1;
 
@@ -408,7 +402,7 @@ function copyWorldDefinition(): WorldDefinitionData {
         spawn: { ...definition.spawn },
         name: definition.name,
         description: definition.description,
-        zones: definition.zones.map((zone) => ({ ...zone, tags: [...zone.tags] })),
+        zones: structuredClone(definition.zones),
         experienceMultiplier: definition.experienceMultiplier,
         npcViewDistance: definition.npcViewDistance,
         membersWorld: definition.membersWorld,
@@ -449,7 +443,7 @@ export function isMembersArea(x: number, y: number): boolean {
 }
 
 export function hasGlobalWorldTag(tag: WorldZoneTag): boolean {
-    return definition.zones.some((zone) => zone.minX === undefined && zone.tags.includes(tag));
+    return definition.zones.some((zone) => zone.z === undefined && zone.tags.includes(tag));
 }
 
 syncRuntime();

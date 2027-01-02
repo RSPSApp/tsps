@@ -66,15 +66,15 @@ function hotspotContainsLocation(hotspot, location) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return false;
   return z === hotspot.area.z && x >= hotspot.area.minX && x <= hotspot.area.maxX &&
     y >= hotspot.area.minY && y <= hotspot.area.maxY &&
-    (!hotspot.area.parts || hotspot.area.parts.some(([x0, x1, y0, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1));
+    (!hotspot.area.polygon || hotspot.area.rows[y - hotspot.area.minY].some(([left, right]) => left <= x && x <= right));
 }
 
 /** Draw without replacement. Never fall back to a safe, blocked or out-of-area tile. */
 function* polygonTiles(area, sdk = server()) {
   const tiles = [];
-  for (const [x0, x1, y0, y1] of area.parts) {
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      tiles.push({ x, y, z: area.z });
+  for (const [offset, runs] of area.rows.entries()) {
+    for (const [left, right] of runs) for (let x = left; x <= right; x++) {
+      tiles.push({ x, y: area.minY + offset, z: area.z });
     }
   }
   const queries = sdk.client.queries;

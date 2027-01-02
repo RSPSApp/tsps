@@ -592,7 +592,7 @@ const timeLimit = (row) => (row.minutes ? { timeoutMs: Math.round(row.minutes * 
 
 function polygonHotspot(id) {
   const spot = require("../data/DataServer.PlayerSdk").DataServer.wildernessHotspots().find(s => s.id === id);
-  if (!spot?.area.parts) fail(`Unknown polygon hotspot '${id}'`);
+  if (!spot?.area.polygon) fail(`Unknown polygon hotspot '${id}'`);
   return spot;
 }
 

@@ -1,4 +1,5 @@
-import type { EditModeTile, EditModeWorldZone, EditModeBoundedWorldZone } from "./types";
+import type { EditModeTile, EditModeWorldZone, EditModeBoundedWorldZone, ZoneResize } from "./types";
+import { zoneContains } from "./WorldZoneGeometry";
 import { regionBounds, regionIdOf, WORLD_COORD_MAX } from "./EditorCoordinates";
 
 type WorldMapArea = {
@@ -103,7 +104,8 @@ const ZONE_COLORS: Record<string, string> = {
 };
 
 /** The colour a zone is drawn in, or undefined while none of its tags are toggled on. */
-function zoneColor(visible: ZoneVisibility, zone: EditModeWorldZone): string | undefined {
+function zoneColor(visible: ZoneVisibility, zone: EditModeWorldZone, floor: number): string | undefined {
+    if (zone.z !== floor) return visible.showF2p && zone.tags.includes("f2p") ? ZONE_COLORS.f2p : undefined;
     const shown: Record<string, boolean> = {
         duel: visible.showDuel, safe: visible.showSafe, f2p: visible.showF2p, pvp: visible.showPvp, "multi-combat": visible.showMulti,
     };
@@ -170,7 +172,7 @@ export class EditorWorldMap {
         private readonly client: EditorWorldMapClient,
         private readonly onNavigate: (tile: EditModeTile) => void,
         private readonly getZones: () => (ZoneVisibility & { zones: readonly EditModeWorldZone[] }) | undefined,
-        private readonly onZoneResize: (index: number, bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">) => void,
+        private readonly onZoneResize: (index: number, bounds: ZoneResize) => void,
         private readonly onNewZone: (bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">, tag: EditModeWorldZone["tags"][number]) => void,
         private readonly onZoneTypeChange: (index: number, tag: EditModeWorldZone["tags"][number]) => void,
         private readonly onZoneDelete: (index: number) => void,
@@ -614,7 +616,7 @@ export class EditorWorldMap {
         let startY = 0;
         let originX = 0;
         let originY = 0;
-        let zoneDrag: { index: number; corner: "nw" | "ne" | "sw" | "se" | "n" | "e" | "s" | "w" } | undefined;
+        let zoneDrag: ReturnType<EditorWorldMap["zoneHandleAt"]>;
         canvas.addEventListener("pointerleave", () => { this.regionPreview = undefined; }, { signal });
         canvas.addEventListener("pointerdown", (event) => {
             if (event.button !== 0 && !(choosingFootprint && event.button === 1)) return;
@@ -673,11 +675,22 @@ export class EditorWorldMap {
                 moved = true;
                 return;
             }
-            if (!zoneDrag && !this.mode) canvas.style.cursor = this.zoneCursorAt(event.offsetX, event.offsetY);
+            if (!zoneDrag && (!this.mode || this.mode === "zones")) canvas.style.cursor = this.zoneCursorAt(event.offsetX, event.offsetY);
             if (zoneDrag) {
                 const zone = this.getZones()?.zones[zoneDrag.index];
                 const next = this.worldTileAt(event.offsetX, event.offsetY);
-                if (zone && zone.minX !== undefined && next) {
+                if (zone?.polygon && typeof zoneDrag.corner === "number" && next) {
+                    const polygon = zone.polygon.slice();
+                    const corner = (n: number) => Math.max(0, Math.min(WORLD_COORD_MAX + 1, Math.round(n)));
+                    polygon[zoneDrag.corner] = [
+                        corner(this.centerX + (event.offsetX - canvas.width / 2) / this.pixelsPerTile),
+                        corner(this.centerY - (event.offsetY - canvas.height / 2) / this.pixelsPerTile),
+                    ];
+                    const [x, y] = zone.polygon[zoneDrag.corner];
+                    if (polygon[zoneDrag.corner][0] === x && polygon[zoneDrag.corner][1] === y) return;
+                    this.onZoneResize(zoneDrag.index, { polygon });
+                    moved = true;
+                } else if (zone && zone.minX !== undefined && typeof zoneDrag.corner === "string" && next) {
                     const bounds = {
                         minX: zoneDrag.corner.includes("w") ? Math.min(next.x, zone.maxX - 1) : zone.minX,
                         maxX: zoneDrag.corner.includes("e") ? Math.max(next.x, zone.minX + 1) : zone.maxX,
@@ -938,11 +951,24 @@ export class EditorWorldMap {
         };
     }
 
-    private zoneHandleAt(screenX: number, screenY: number): { index: number; corner: "nw" | "ne" | "sw" | "se" } | undefined {
+    private zoneHandleAt(screenX: number, screenY: number): { index: number; corner: "nw" | "ne" | "sw" | "se" | number } | undefined {
         if (!this.canEditZones) return undefined;
         const canvas = this.canvas;
         const visible = this.visibleZones();
         if (!canvas || !visible) return undefined;
+        const selected = this.selectedZoneIndex;
+        const current = selected === undefined ? undefined : visible.zones[selected];
+        if (selected !== undefined && current?.polygon && zoneColor(visible, current, this.floor)) {
+            let nearest = 9;
+            let vertex: number | undefined;
+            current.polygon.forEach(([x, y], index) => {
+                const dx = canvas.width / 2 + (x - this.centerX) * this.pixelsPerTile - screenX;
+                const dy = canvas.height / 2 - (y - this.centerY) * this.pixelsPerTile - screenY;
+                const distance = Math.hypot(dx, dy);
+                if (distance <= nearest) { nearest = distance; vertex = index; }
+            });
+            if (vertex !== undefined) return { index: selected, corner: vertex };
+        }
         const corners = (zone: EditModeBoundedWorldZone) => [
             ["nw", zone.minX, zone.maxY + 1], ["ne", zone.maxX + 1, zone.maxY + 1],
             ["sw", zone.minX, zone.minY], ["se", zone.maxX + 1, zone.minY],
@@ -950,7 +976,7 @@ export class EditorWorldMap {
         for (let index = 0; index < visible.zones.length; index++) {
             const zone = visible.zones[index];
             if (zone.minX === undefined) continue;
-            if (!zoneColor(visible, zone)) continue;
+            if (!zoneColor(visible, zone, this.floor)) continue;
             for (const [corner, x, y] of corners(zone)) {
                 const px = canvas.width / 2 + (x - this.centerX) * this.pixelsPerTile;
                 const py = canvas.height / 2 - (y - this.centerY) * this.pixelsPerTile;
@@ -967,8 +993,7 @@ export class EditorWorldMap {
         if (!tile || !visible) return undefined;
         for (let index = visible.zones.length - 1; index >= 0; index--) {
             const zone = visible.zones[index];
-            if (zone.minX === undefined) continue;
-            if (zoneColor(visible, zone) && tile.x >= zone.minX && tile.x <= zone.maxX && tile.y >= zone.minY && tile.y <= zone.maxY) return index;
+            if (zone.z !== undefined && zoneColor(visible, zone, this.floor) && zoneContains(zone, tile.x, tile.y)) return index;
         }
         return undefined;
     }
@@ -987,6 +1012,7 @@ export class EditorWorldMap {
         if (this.mode) {
             const handle = this.zoneHandleAt(screenX, screenY);
             if (!handle) return "grab";
+            if (typeof handle.corner === "number") return "move";
             return handle.corner === "nw" || handle.corner === "se" ? "nwse-resize" : "nesw-resize";
         }
         const canvas = this.canvas;
@@ -994,7 +1020,7 @@ export class EditorWorldMap {
         if (!canvas || !visible) return "grab";
         for (const zone of visible.zones) {
             if (zone.minX === undefined) continue;
-            if (!zoneColor(visible, zone)) continue;
+            if (!zoneColor(visible, zone, this.floor)) continue;
             const left = canvas.width / 2 + (zone.minX - this.centerX) * this.pixelsPerTile;
             const right = canvas.width / 2 + (zone.maxX + 1 - this.centerX) * this.pixelsPerTile;
             const top = canvas.height / 2 - (zone.maxY + 1 - this.centerY) * this.pixelsPerTile;
@@ -1100,17 +1126,31 @@ export class EditorWorldMap {
         if (visible) {
             for (let index = 0; index < visible.zones.length; index++) {
                 const zone = visible.zones[index];
-                if (zone.minX === undefined) continue;
-                const color = zoneColor(visible, zone);
+                if (zone.z === undefined) continue;
+                const color = zoneColor(visible, zone, this.floor);
                 if (!color) continue;
+                context.fillStyle = `${color}33`;
+                context.strokeStyle = color;
+                context.lineWidth = index === this.selectedZoneIndex ? 4 : 2;
+                if (zone.polygon) {
+                    context.beginPath();
+                    zone.polygon.forEach(([x, y], i) => {
+                        const px = width / 2 + (x - this.centerX) * this.pixelsPerTile;
+                        const py = height / 2 - (y - this.centerY) * this.pixelsPerTile;
+                        if (i === 0) context.moveTo(px, py);
+                        else context.lineTo(px, py);
+                        if (canEditZones && index === this.selectedZoneIndex) context.fillRect(px - 3, py - 3, 6, 6);
+                    });
+                    context.closePath();
+                    context.fill("evenodd");
+                    context.stroke();
+                    continue;
+                }
                 const x = width / 2 + (zone.minX - this.centerX) * this.pixelsPerTile;
                 const y = height / 2 - (zone.maxY + 1 - this.centerY) * this.pixelsPerTile;
                 const w = (zone.maxX - zone.minX + 1) * this.pixelsPerTile;
                 const h = (zone.maxY - zone.minY + 1) * this.pixelsPerTile;
-                context.fillStyle = `${color}33`;
                 context.fillRect(x, y, w, h);
-                context.strokeStyle = color;
-                context.lineWidth = index === this.selectedZoneIndex ? 4 : 2;
                 context.strokeRect(x, y, w, h);
                 if (canEditZones) {
                     for (const [cornerX, cornerY] of [[zone.minX, zone.maxY + 1], [zone.maxX + 1, zone.maxY + 1], [zone.minX, zone.minY], [zone.maxX + 1, zone.minY]]) {

@@ -164,10 +164,11 @@ Supply the plane and tags as usual. For example, this protects an L shape:
 
 The polygon closes automatically. A tile at (x, y) is tested at (x + 0.5, y + 0.5).
 Scan lines include the left edge and exclude the right. Winding does not matter.
-Use 3 to 1,024 vertices. Existing rectangular
-zones keep their inclusive maxima. At load time the server splits polygons into inclusive
-rectangles so clients and zone indexes get the same tiles. Saving a zone edit in the map
-editor writes those rectangles to `map-zones.json`, losing the original outline as an editable polygon.
+Use 3 to 1,024 vertices and at most 32,768 nonempty horizontal runs per polygon.
+The server indexes covered tiles by row and keeps each polygon as one zone. Drag
+vertices in the map editor to reshape it. Saving preserves the outline in `map-zones.json`.
+Rectangles keep their inclusive maxima. Request `/api/multi-combat?polygons=1` for
+native outlines. The default response retains rectangle output for older clients.
 
 In `plugins/areas/wilderness/hotspots.json`, give a hotspot a polygon
 in place of its radius. Its anchor must be inside. Hotspots can cover up to 65,536 tiles.

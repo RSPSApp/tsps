@@ -60,6 +60,45 @@ assert.deepEqual(zoneEditor.getWorldDefinitionForSave().zones[0].tags, ["safe"])
 visibleZones = { zones: zoneEditor.getWorldDefinitionForSave().zones, showPvp: false, showMulti: false, showSafe: true };
 assert.equal(map.zoneAt(50, 50), 2, "safe zones remain selectable with only Safe enabled");
 
+const polygon = [[0, 0], [5, 0], [5, 2], [2, 2], [2, 5], [0, 5]];
+const zone = { polygon, z: 0, tags: ["multi-combat", "pvp"], _description: "L-shaped platform" };
+const native = { ...parsedWorld, zones: [zone, ...parsedWorld.zones] };
+const loaded = parseBrowserHostWorldDefinition(JSON.stringify(native));
+assert.deepEqual(loaded, native);
+for (const invalid of [
+    { ...zone, z: undefined }, { ...zone, minX: 0 }, { ...zone, polygon: [] }, { ...zone, holes: [] },
+    { ...zone, polygon: [[0, 0], [0, 1], [0, 2]] }, { ...zone, polygon: [[0, 0], [1, 1], [2, 1.5]] },
+    { ...zone, polygon: [[0, 0], [5, 0], [5, 16384], [4, 16384], [4, 1], [3, 1],
+        [3, 16384], [2, 16384], [2, 1], [1, 1], [1, 16384], [0, 16384]] },
+]) assert.throws(() => parseEditModeWorldDefinition({ ...native, zones: [invalid] }));
+visibleZones = { zones: [zone], showMulti: true };
+assert.equal(map.zoneAt(50, 50), 0);
+assert.equal(map.zoneAt(52, 50), undefined, "empty corner of the bounding box stays unselected");
+map.floor = 1;
+assert.equal(map.zoneAt(50, 50), undefined);
+map.floor = 0;
+map.setSelectedZone(0);
+assert.deepEqual(map.zoneHandleAt(51, 51), { index: 0, corner: 3 });
+const editor = new EditModePlugin();
+editor.world = { loading: false, definition: loaded };
+editor.markWorldDefinitionSaved();
+editor.setWorldZoneType(1, "safe");
+assert.deepEqual(editor.worldOverridesForSave().zones[0], zone, "unrelated edits retain the native outline and description");
+const edited = polygon.map(p => [...p]);
+edited[3] = [3, 2];
+editor.resizeWorldZone(0, { polygon: edited });
+const saved = editor.getWorldDefinitionForSave();
+assert.deepEqual(loaded.zones[0].polygon, polygon, "editing a vertex leaves the original definition untouched");
+assert.deepEqual(parseBrowserHostWorldDefinition(JSON.stringify(saved)).zones[0], { ...zone, polygon: edited });
+editor.world = { loading: false, definition: { ...native, membersWorld: false, spawn: { x: 3, y: 3, z: 0 } } };
+editor.setWorldZoneType(0, "f2p");
+assert.match(editor.worldDefinitionSaveError(), /Free-to-play/);
+editor.world.definition.spawn.x = 1;
+assert.equal(editor.worldDefinitionSaveError(), undefined);
+const { buildZoneGroundGeometry } = require("../game/plugins/editmode/ZoneGroundOverlay");
+const mask = buildZoneGroundGeometry([{ polygon, minX: 0, maxX: 4, minY: 0, maxY: 4, plane: 0, colorRgb: 0, alpha: 1 }], () => 0);
+assert.equal(mask.positions.length, 16 * 6 * 3, "the ground overlay leaves the concave cutout empty");
+
 const originalWindow = globalThis.window;
 const listeners = new Set<(event: MessageEvent) => void>();
 const sent: Array<{ message: unknown; origin: string }> = [];

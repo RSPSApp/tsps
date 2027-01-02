@@ -20,13 +20,21 @@ function toHotspot(spot, world) {
   let area = { minX: spot.x - radius, maxX: spot.x + radius, minY: spot.y - radius, maxY: spot.y + radius, z };
   if (spot.polygon !== undefined || spot.holes !== undefined) {
     if (spot.radius !== undefined) throw new Error(`[hotspots] ${spot.id} cannot combine polygon and radius`);
-    const { parts, minX, maxX, minY, maxY } = world.parseWorldZone({ ...spot, z, tags: ["pvp"] }, spot.id);
-    const size = parts.reduce((n, p) => n + (p.maxX - p.minX + 1) * (p.maxY - p.minY + 1), 0);
-    if (size > 65536) throw new Error(`[hotspots] ${spot.id} exceeds 65536 tiles`);
-    if (!parts.some(part => world.zoneContains(part, spot.x, spot.y))) throw new Error(`[hotspots] ${spot.id} anchor outside area`);
+    const zone = world.parseWorldZone({ ...spot, z, tags: ["pvp"] }, spot.id);
+    const boundary = world.polygonBoundary(zone);
+    if (!boundary.containsTile(spot.x, spot.y)) throw new Error(`[hotspots] ${spot.id} anchor outside area`);
+    // The SDK reads static JSON without loading the world. Include the same per-row index used by combat.
+    const rows = [];
+    let size = 0;
+    for (let y = boundary.getY(); y <= boundary.getY2(); y++) {
+      const runs = boundary.runs(y);
+      for (const [left, right] of runs) size += right - left + 1;
+      if (size > 65536) throw new Error(`[hotspots] ${spot.id} exceeds 65536 tiles`);
+      rows.push(runs);
+    }
     area = {
-      minX, maxX, minY, maxY, z,
-      parts: parts.map(({ minX, maxX, minY, maxY }) => [minX, maxX, minY, maxY]),
+      minX: boundary.getX(), maxX: boundary.getX2(), minY: boundary.getY(), maxY: boundary.getY2(), z,
+      polygon: zone.polygon, rows,
     };
   }
   return Object.freeze({

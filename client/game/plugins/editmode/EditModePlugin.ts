@@ -1,3 +1,4 @@
+import { hasValidCoverage, zoneContains } from "./WorldZoneGeometry";
 import { areaPasteEdits, oversizedRegionPacks } from "./RegionPack";
 import type { Camera } from "../../Camera";
 import { planAreaStamp, previewAreaStamp, stampSize, type AreaStamp, type AreaStampOptions } from "./AreaStamp";
@@ -35,6 +36,7 @@ import {
     type EditModeTool,
     type EditModeWorldDefinition,
     type EditModeBoundedWorldZone,
+    type ZoneResize,
 } from "./types";
 
 type EditModePluginListener = () => void;
@@ -315,8 +317,7 @@ export class EditModePlugin {
         const world = this.getWorldDefinitionForSave();
         if (world?.membersWorld !== false) return;
         const { x, y } = world.spawn;
-        if (!world.zones.some((zone) => zone.tags.includes("f2p") &&
-            (zone.minX === undefined || (x >= zone.minX && x <= zone.maxX && y >= zone.minY && y <= zone.maxY)))) {
+        if (!world.zones.some((zone) => zone.tags.includes("f2p") && zoneContains(zone, x, y))) {
             return "The spawn must be inside a Free-to-play zone.";
         }
     }
@@ -336,13 +337,18 @@ export class EditModePlugin {
             ? { zones: definition.zones } : {};
     }
 
-    resizeWorldZone(index: number, bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">): void {
+    resizeWorldZone(index: number, bounds: ZoneResize): void {
         const definition = this.world.definition;
         if (!definition || index < 0 || index >= definition.zones.length) return;
         const zones = [...definition.zones];
         const zone = zones[index];
-        if (zone.minX === undefined) return;
-        zones[index] = { ...zone, ...bounds };
+        if ("polygon" in bounds) {
+            if (!zone.polygon || !hasValidCoverage(bounds.polygon)) return;
+            zones[index] = { ...zone, polygon: bounds.polygon };
+        } else {
+            if (zone.minX === undefined) return;
+            zones[index] = { ...zone, ...bounds };
+        }
         this.world = { ...this.world, definition: { ...definition, zones } };
         this.worldDefinitionDirty = true;
         this.commit();

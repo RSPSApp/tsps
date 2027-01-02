@@ -589,14 +589,15 @@ test("a sub-op's row says which op it is, and a changed one runs", () => {
     assert.deepEqual(widgetActions.map((event) => [event.opIndex, event.opSubIndex]), [[4, 1]]);
 });
 
-/** As Menu Entry Swapper: a copy of a submenu's entry on top of the menu. */
+/** As Menu Entry Swapper: a copy of a submenu's entry on top of the menu. A low-priority op would open the menu. */
 function cloneToTop(from: MenuEntry): MenuEntry {
-    return source.getMenu().createMenuEntry(-1).setOption(from.getOption()).setTarget(from.getTarget()).setType(from.getType())
+    const type = from.getType() === MenuAction.CC_OP_LOW_PRIORITY ? MenuAction.CC_OP : from.getType();
+    return source.getMenu().createMenuEntry(-1).setOption(from.getOption()).setTarget(from.getTarget()).setType(type)
         .setIdentifier(from.getIdentifier()).setParam0(from.getParam0()).setParam1(from.getParam1()).setItemId(from.getItemId());
 }
 
 test("an item op's submenu is there before the menu is opened, and a copy of its row is the left click", () => {
-    const glory = { ...item, actions: [null, null, null, "Rub"], submenuActions: [null, null, null, ["Edgeville", "", "Karamja"]] };
+    const glory = { ...item, actions: [null, null, null, null, null, "Rub"], submenuActions: [null, null, null, null, null, ["Edgeville", "", "Karamja"]] };
     widgets.set(SLOT, glory);
     widgetActions.length = 0;
     try {
@@ -605,7 +606,7 @@ test("an item op's submenu is there before the menu is opened, and a copy of its
                 const rub = source.getMenu().getMenuEntries().find((entry) => entry.getOption() === "Rub")!;
                 const sub = rub.getSubMenu()!.getMenuEntries();
                 assert.deepEqual(sub.map((entry) => [entry.getOption(), entry.getIdentifier(), entry.getType(), entry.getParam0(), entry.getParam1(), entry.getItemId()]),
-                    [["Karamja", (3 << 16) | 4, MenuAction.CC_OP, 3, BACKPACK, 1205], ["Edgeville", (1 << 16) | 4, MenuAction.CC_OP, 3, BACKPACK, 1205]]);
+                    [["Karamja", (3 << 16) | 6, MenuAction.CC_OP_LOW_PRIORITY, 3, BACKPACK, 1205], ["Edgeville", (1 << 16) | 6, MenuAction.CC_OP_LOW_PRIORITY, 3, BACKPACK, 1205]]);
                 assert.equal(source.getMenu().getMenuEntries()[0].getSubMenu(), null, "Cancel has none");
                 cloneToTop(sub[0]);
                 rub.deleteSubMenu();
@@ -615,7 +616,21 @@ test("an item op's submenu is there before the menu is opened, and a copy of its
     } finally {
         widgets.set(SLOT, item);
     }
-    assert.deepEqual(widgetActions.map((event) => [event.option, event.opIndex, event.opSubIndex]), [["Karamja", 4, 3]]);
+    assert.deepEqual(widgetActions.map((event) => [event.option, event.opIndex, event.opSubIndex]), [["Karamja", 6, 3]]);
+});
+
+test("a sub-op's row that an older plugin hook put on top has no submenu of its own", () => {
+    setMenuTransform((list) => list.flatMap((row) => (row.subOptions ? [{ ...row, option: "Karamja", opSubIndex: 3 }, row] : [row])));
+    let submenus: unknown[] = [];
+    try {
+        withPlugin({
+            onPostMenuSort: () => void (submenus = source.getMenu().getMenuEntries().filter((entry) => ["Rub", "Karamja"].includes(entry.getOption()))
+                .map((entry) => [entry.getOption(), entry.getSubMenu()?.getMenuEntries().map((sub) => sub.getIdentifier() >> 16)])),
+        }, () => primary({ ...item, actions: ["Rub"], submenuActions: [["Edgeville", "", "Karamja"]] }));
+    } finally {
+        setMenuTransform(undefined);
+    }
+    assert.deepEqual(submenus, [["Rub", [3, 1]], ["Karamja", undefined]]);
 });
 
 test("an object op's submenu rows are that op with their number, and a copy of one sends it", (t) => {

@@ -230,7 +230,9 @@ export class MenuEntryImpl implements MenuEntry {
 
     /** An interface op lists its sub-ops as plain text until its menu is opened. Each keeps its number when one before it is empty. */
     private subOptionRows(): SimpleMenuEntry[] | undefined {
-        const { opcode, param0, param1, itemId, subOptions } = this.row;
+        const { opcode, param0, param1, itemId, subOptions, opSubIndex } = this.row;
+        // A sub-op's own row, which an older plugin hook copied out with its op's list, has no submenu.
+        if (opSubIndex) return undefined;
         return subOptions
             ?.map((option, i) => ({ option, target: "", opcode, param0, param1, itemId, identifier: withSubOp(this.getIdentifier(), i + 1), onClick: () => {} }))
             .filter((row) => row.option.length > 0);

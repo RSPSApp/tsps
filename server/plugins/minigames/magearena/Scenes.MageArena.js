@@ -250,7 +250,8 @@ function beforeReply(input) {
   const shown = scene.menu ? 270 : sender.getChatboxGroupId();
   if (group !== shown && declared !== shown) return;
   if (!current(scene)) {
-    const ours = sender.getChatboxOwner() === scene || (scene.menu && player.getCreationMenu() === scene.menu);
+    // Another make menu may have taken this one's place: its answer is its own.
+    const ours = scene.menu ? player.getCreationMenu() === scene.menu : sender.getChatboxOwner() === scene;
     end(scene);
     if (ours) input.handled = true;
     return;

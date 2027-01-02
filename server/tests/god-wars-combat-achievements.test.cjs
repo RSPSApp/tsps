@@ -69,9 +69,10 @@ before(async () => {
 after(() => PluginManager.emitServerShutdown({}));
 
 beforeEach(() => {
-  // 4: Kree'arra's wind knockback roll (0-4) never lands here: a knock interrupts the pinned
-  // loops below (a range-1 salamander user slid out of reach mid-kill), and knockback itself
-  // is covered in god-wars-dungeon.test.cjs. No other roll in these fights uses (0, 4).
+  // 4: Kree'arra's wind knockback roll (0-4) never lands here (4 is not < 2): a knock
+  // interrupts the pinned loops below (a range-1 salamander user slid out of reach
+  // mid-kill). The real slide keeping the player's attack is pinned by its own case
+  // below, which sets this die to 0. No other roll in these fights uses (0, 4).
   dice = { player: 5, npcs: new Map(), attack: { 1: 1, 2: 1, 4: 4, 8: 1 } };
   deaths = [];
   attacks = [];
@@ -457,6 +458,27 @@ function killBySplash(f) {
     return false;
   }, 600);
 }
+
+test("a wind knockback slides the player and keeps their attack on Kree'arra (the real slide, auto-retaliate off)", (t) => {
+  const f = rent(t, "armadyl");
+  wear(f.player, ...BOW());
+  f.player.setAutoRetaliate(false);
+  dice.attack[4] = 0;
+  const { player, general } = f;
+  player.getCombat().attack(general);
+  const start = player.getLocation();
+  // The real ObstacleRunner slide runs through World.process: the player leaves their
+  // tile, the landing's placement cancels their combat for a tick, and the knockback
+  // then puts Kree'arra back as their target without any click from them.
+  until("the knockback slides the player", () => {
+    const at = player.getLocation();
+    return at.getX() !== start.getX() || at.getY() !== start.getY();
+  }, 120);
+  until("the player is attacking Kree'arra again", () => player.getCombat().getTarget() === general, 20);
+  const attacksFrom = attacks.length;
+  until("the player shoots at him again", () =>
+    attacks.slice(attacksFrom).some(([attacker, target]) => attacker === player && target === general), 40);
+});
 
 test("Collateral Damage: Kree'arra dies of a barrage aimed at his bodyguard, recoil and Vengeance helping", (t) => {
   const f = rent(t, "armadyl");

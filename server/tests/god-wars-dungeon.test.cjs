@@ -127,8 +127,9 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
       Sound: class {},
       Sounds: { sendSound: () => {} },
       Misc: { randomInclusive: () => 0 },
-      // Kree'arra's knockback roll succeeds on 0 here: block every tile away so it never moves.
-      RegionManager: { canMoveIsBlocked: () => true },
+      // Kree'arra's knockback roll succeeds on 0 here; canMoveIsBlocked answers TRUE when a
+      // step can be taken, so answer false everywhere: every tile away is blocked.
+      RegionManager: { canMoveIsBlocked: () => false },
       Projectile: {
         centreOf: Projectile.centreOf,
         ticksToLand: Projectile.ticksToLand,
@@ -156,7 +157,7 @@ test("every general's and bodyguard's projectile hit splats on the tick it lands
         };
         const target = {
           getLocation: () => new Location(2900 + tiles, 5200, 0), getSize: () => 1, getHitpoints: () => 99,
-          performGraphic: () => {}, isPlayer: () => true,
+          performGraphic: () => {}, performAnimation: () => {}, isPlayer: () => true,
           // Targeting the general: an untargeted Kree'arra claws instead of throwing wind.
           getCombat: () => ({ getTarget: () => npc }),
         };
@@ -261,8 +262,9 @@ test("an untargeted Kree'arra flies in and claws; targeted, she throws wind (Wik
       Sound: class {},
       Sounds: { sendSound: () => {} },
       Misc: { randomInclusive: () => 0 },
-      // The wind knockback roll succeeds on 0: block every tile away so it never moves anyone here.
-      RegionManager: { canMoveIsBlocked: () => true },
+      // The wind knockback roll succeeds on 0; canMoveIsBlocked answers TRUE when a step can
+      // be taken, so answer false everywhere: every tile away is blocked.
+      RegionManager: { canMoveIsBlocked: () => false },
       Projectile: {
         centreOf: Projectile.centreOf, ticksToLand: Projectile.ticksToLand,
         createProjectile: () => chain,
@@ -397,12 +399,14 @@ test("K'ril's magic only reaches players in melee range (Wiki strategies): both 
   }
 });
 
-test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the door wall, not in a corner (rsprox-801)", () => {
+test("Kree'arra's wind knockback rolls 2 in 5 on the attack tick, north/south first, visuals even in a corner (four captures)", () => {
   const { Location } = require("../dist/game/model/Location");
   const previous = Common.core;
   const chain = { withAngle: () => chain, withProgress: () => chain, sendProjectile: () => {} };
   let rolls = [];
   let allBlocked = false;
+  let blockedDirs = new Set([6]);
+  const areaSounds = [];
   Common.init({
     core: {
       ...previous,
@@ -411,18 +415,21 @@ test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the 
       CombatType: { MELEE: "MELEE", RANGED: "RANGED", MAGIC: "MAGIC" },
       CombatFactory: { applyStyleDamage: () => {}, inCombat: () => false },
       PendingHit: class { constructor(attacker, target, method, delay) { this.delay = delay; } },
+      Task: class {},
+      TaskManager: { submit: () => {} },
       Animation: class { constructor(id) { this.id = id; } },
-      Graphic: class {},
+      Graphic: class { constructor(id) { this.id = id; } },
       Sound: class {},
-      Sounds: { sendSound: () => {} },
+      Sounds: { sendSound: () => {}, playAreaSound: (o) => areaSounds.push(o) },
       Misc: { randomInclusive: () => rolls.shift() ?? 0 },
-      // South is the door wall from the Armadyl room's southern row, unless allBlocked (a corner).
-      RegionManager: { canMoveIsBlocked: (tile, direction) => allBlocked || direction === 6 },
+      // canMoveIsBlocked answers TRUE when the step can be taken (its name lies), as the
+      // real RegionManager does. South (6) is the door wall unless blockedDirs says else.
+      RegionManager: { canMoveIsBlocked: (tile, direction) => !allBlocked && !blockedDirs.has(direction) },
       Projectile: { centreOf: () => ({ getDistance: () => 1 }), ticksToLand: () => 1, createProjectile: () => chain },
     },
   });
-  // The slide is an exact move under ObstacleRunner (a teleport would cancel the player's
-  // attack on him). Capture the run instead of playing it.
+  // Capture the slide instead of playing it; the real slide through World.process is
+  // covered in god-wars-combat-achievements.test.cjs.
   const Runner = require("../plugins/skills/agility/ObstacleRunner.Agility");
   const realRun = Runner.run;
   const runs = [];
@@ -432,46 +439,69 @@ test("Kree'arra's wind knockback rolls ~1 in 5 on the attack tick, east off the 
   try {
     require("../plugins/bosses/godwars/Armadyl.GodWars").attachArmadyl(api);
     const Method = providers.get(Common.factionByKey("armadyl").general);
-    // Rolls: the wind pick (0 = tornado), then the knockback roll (0 of 0-4 knocks).
-    const rig = (knockRoll) => {
+    // Rolls: the wind pick (0 = tornado), then the knockback roll (0-1 of 0-4 knock: 2 in 5,
+    // the ~38% spotanim-80 share across 1054/2741 wind attacks in four captures).
+    const rig = (knockRoll, { tile = [2839, 5296], targeted = true } = {}) => {
+      const graphics = [], anims = [];
       const npc = {
         isNpc: () => true,
         getLocation: () => new Location(2832, 5302, 2), getSize: () => 5,
         performAnimation: () => {}, performGraphic: () => {}, forceChat: () => {},
         getDefinition: () => ({ getMaxHit: () => 69 }),
+        isRegistered: () => true, getHitpoints: () => 255,
         __godwarsChamber: { area: { getPlayers: () => [target] } },
       };
-      const varbits = [];
       runs.length = 0;
+      areaSounds.length = 0;
       const target = {
         isPlayer: () => true, isRegistered: () => true,
-        getLocation: () => new Location(2839, 5296, 2), getSize: () => 1, getHitpoints: () => 99,
-        performGraphic: () => {}, performAnimation: () => {},
-        getPacketSender: () => ({ sendVarbit: (id, value) => varbits.push([id, value]) }),
+        getLocation: () => new Location(tile[0], tile[1], 2), getSize: () => 1, getHitpoints: () => 99,
+        performGraphic: (g) => graphics.push(g), performAnimation: (a) => anims.push(a),
+        getPacketSender: () => ({ sendVarbit: () => { throw new Error("busy varbit is not sent"); } }),
         getAttribute: () => null,
         getPrivateArea: () => null,
-        getCombat: () => ({ getTarget: () => npc }),
+        getCombat: () => ({ getTarget: () => (targeted ? npc : null), attack: () => {} }),
       };
-      npc.getCombat = () => ({ getTarget: () => target });
+      npc.getCombat = () => ({ getTarget: () => (targeted ? target : null) });
       rolls = [0, knockRoll];
       const method = new Method();
       method.start(npc, target);
-      return { method, npc, target, varbits };
+      return { method, npc, target, graphics, anims };
     };
-    // The captured geometry, on the attack tick itself (no hit has landed yet): slid east
-    // off the door wall under busy, with the stunned animation, his attack on Kree'arra kept.
+    // Captured geometry: south is the door wall, so the knock falls back east on the attack
+    // tick, with spotanim 80, area sound 2727 and the stunned animation in the slide.
     let r = rig(0);
     assert.equal(runs.length, 1);
     assert.deepEqual(runs[0][0].move, [2840, 5296]);
     assert.equal(runs[0][0].anim, 848);
-    assert.deepEqual(r.varbits, [[12393, 1], [12393, 0]]);
-    // The other four rolls do not knock, whatever damage the attack goes on to deal.
+    assert.deepEqual(r.graphics.map((g) => g.id), [80]);
+    assert.deepEqual(areaSounds.map((s) => [s.soundId, s.x, s.y, s.radius]), [[2727, 2839, 5296, 10]]);
+    // North/south is tried before east/west even when the player is further west than north
+    // of Kree'arra's centre (2834,5304): from (2830,5306) the knock goes north, not west.
+    blockedDirs = new Set();
+    r = rig(1, { tile: [2830, 5306] });
+    assert.equal(runs.length, 1);
+    assert.deepEqual(runs[0][0].move, [2830, 5307]);
+    // Rolls 2-4 do not knock, whatever damage the attack goes on to deal.
     r = rig(4);
     assert.equal(runs.length, 0);
-    // Both tiles away blocked (a corner): no knock.
+    assert.equal(r.graphics.length, 0);
+    // A corner (both tiles away blocked): no move, but the stun visuals and sound still play.
+    blockedDirs = new Set([6]);
     allBlocked = true;
     r = rig(0);
     assert.equal(runs.length, 0);
+    assert.deepEqual(r.graphics.map((g) => g.id), [80]);
+    assert.deepEqual(r.anims.map((a) => a.id), [848]);
+    assert.deepEqual(areaSounds.map((s) => s.soundId), [2727]);
+    // Untargeted, he claws instead: magical melee (rolls against Magic defence), sound 3892
+    // as at local 1000337 t4544 and local 1000492 t1263.
+    allBlocked = false;
+    r = rig(0, { targeted: false });
+    assert.equal(r.method.attack.style, "MELEE");
+    assert.equal(r.method.attack.anim, 6981);
+    assert.equal(r.method.attack.sound, 3892);
+    assert.equal(r.method.accuracyDefenceType("MELEE"), "MAGIC");
   } finally {
     Runner.run = realRun;
     Common.init({ core: previous });

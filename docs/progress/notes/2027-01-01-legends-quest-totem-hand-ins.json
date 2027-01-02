@@ -37,7 +37,7 @@
         "notes": "Watering and the replaced pole now take the item that was used, at the recorded ticks.",
         "uncovered": [
           "Live cycles recent quest 16741 from 51 through 0 to 51 at the pole (e3c9417b t2186, t2762), here 51 without the reset.",
-          "Part 3 still needs slot checks for crystals, holy water and the wrap.",
+          "Slot checks are still needed for crystals, holy water, the wrap and two other uses of a bowl: a gold bowl used on Gujuo and a full bowl's Empty take the first one in the pack.",
           "The pole's faces 2937 and 2938 are seen by everybody near it (rsprox.com fee5a648763d4daea789d7ce11f51742 t17610-17676), here by the player alone."
         ],
         "removeUncovered": [

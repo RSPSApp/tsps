@@ -31,7 +31,7 @@ in `server/plugins/minigames/lms/`, and its data in
 | Supply chest (`br_loadout_customiser`, 646) | See below |
 | Scoreboard (`br_scoreboard`, 395 in the chatbox) | "Wins: 1", "Kills: 5", "Games played: 8" |
 | Reward chest | "You have nothing to claim." |
-| Coffer | Before the introduction a box (Wiki): "You must talk to Lisa before using the coffer." After it: "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
+| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
 
 ## Modes
 
@@ -177,6 +177,9 @@ In the competitive one all 23 deaths were kills by another player, and 13 player
 
 ## Not done yet
 
+- The coffer before Lisa's introduction. The [Wiki](https://oldschool.runescape.wiki/w/Transcript:Coffer_(Last_Man_Standing)) has
+  "You must talk to Lisa before using the coffer." for any use of it; here it works. Coins put in before would need a
+  way out on worlds where Lisa is closed (permanent Deadman).
 - The Trinity Outpost safe zone: it was broadcast in one game, but its markers were never in view,
   so its centre is unknown. Desert Island uses the Mountain only.
 - Captured responses not reproduced exactly: the arrival's full sidebar refresh, and the moment the

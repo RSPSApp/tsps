@@ -5,8 +5,7 @@
  *   "Coffer (Empty)": Deposit money. / Cancel.; with coins in it "You have 500,000 coins stored in
  *   the coffer." and "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to
  *   deposit? (500,000)", "How much do you wish to withdraw? (500,000 coins)"; varbit br_coffer in
- *   thousands. Wiki: in steps of 1,000 up to 262,143,000, and "You must talk to Lisa before using
- *   the coffer." before her introduction;
+ *   thousands. Wiki: in steps of 1,000 up to 262,143,000;
  * - the reward chest (Claim): "You have nothing to claim." Wiki: High Stakes winnings wait in it.
  * - High Stakes (Wiki): 500,000 from the coffer to play, a free next game for 3rd to 5th.
  * Inferred: the claim and prize lines; with coins to deposit and some stored, the menu offers both.
@@ -131,10 +130,6 @@ function box(player, line, done) {
 }
 
 function use({ player }) {
-  if (!Profile.tutorialDone(player)) {
-    require("./Lobby.LastManStanding").talk(player, [["box", Common.message("cofferIntroNeeded")]]);
-    return true;
-  }
   const stored = Profile.coffer(player);
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   const amount = stored.toLocaleString("en-GB");

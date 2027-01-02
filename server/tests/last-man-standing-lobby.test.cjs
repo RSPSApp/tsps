@@ -384,17 +384,14 @@ test("a bot nobody watches: no overlay before the introduction, the overlay with
   assert.equal(hud(), OVERLAY);
 });
 
-test("before Lisa's introduction the coffer only names her (Wiki), and keeps what it holds", async (t) => {
+test("before Lisa's introduction the coffer takes and gives coins all the same", async (t) => {
   const f = await lobby(t, { introduced: false, coins: 5000, coffer: 2000 });
-  f.loc("br_coffer");
-  await f.until(() => f.box(), "the coffer answers");
-  assert.equal(f.box(), "You must talk to Lisa before using the coffer.");
-  f.write.continueDialog();
-  await f.ticks(2);
-  assert.deepEqual([f.box(), f.options(), f.coins(), f.coffer()], [null, null, 5000, 2000]);
-  f.player.setAttribute(Lms.ATTRIBUTES.tutorial, true);
-  await f.chooseAtCoffer("Withdraw money.");
-  f.write.countDialog(2000);
+  await f.chooseAtCoffer("Deposit money.");
+  f.write.countDialog(5000);
   await f.until(() => f.options(), "the menu comes back");
-  assert.deepEqual([f.coins(), f.coffer()], [7000, 0]);
+  assert.deepEqual([f.coins(), f.coffer()], [0, 7000]);
+  await f.chooseAtCoffer("Withdraw money.");
+  f.write.countDialog(7000);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer(), briefed(f)], [7000, 0, 0]);
 });

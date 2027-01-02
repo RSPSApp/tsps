@@ -12,10 +12,10 @@
             "visibility": "local",
             "revision": 241,
             "captureDate": "2026-10-05",
-            "worldActivity": "normal world 370, the official Trawler world",
+            "worldActivity": "normal world 370",
             "qualifiesForTargetMode": true,
             "covered": [
-              "Read by the maintainer in review of #11943. With the player ashore, Murphy 5607 calls the minute at t254, then 50, 40 and 30 seconds at t270, t286 and t302.",
+              "Read by the maintainer in review of #11943, who calls world 370 the official Trawler world. With the player ashore, Murphy 5607 calls the minute at t254, then 50, 40 and 30 seconds at t270, t286 and t302.",
               "Read by the maintainer in review of #11943. Boarding while a trip is out, t12, the tick after boarding: the game message and a two-line 229 box. Continue at t15 closes it.",
               "Read by the maintainer in review of #11943. A late joiner gets the remaining calls, t313 to t334."
             ]

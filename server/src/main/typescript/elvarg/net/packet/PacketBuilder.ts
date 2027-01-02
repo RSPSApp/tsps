@@ -1,6 +1,7 @@
 import { PacketType } from './PacketType';
 import { ByteOrder } from './ByteOrder';
 import { Packet } from './Packet';
+import { cp1252 } from '../../util/ClientText';
 
 
 export enum ValueType {
@@ -392,9 +393,7 @@ export class PacketBuilder {
         if (string == null) {
             string = "unknown";
         }
-        const encoder = new TextEncoder();
-        const byteArray = encoder.encode(string);
-        for (let value of byteArray) {
+        for (const value of cp1252(string)) {
             this.put(value);
         }
         this.put(10);

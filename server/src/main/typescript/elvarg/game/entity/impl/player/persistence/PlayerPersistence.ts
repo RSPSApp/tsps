@@ -50,6 +50,8 @@ export abstract class PlayerPersistence {
     private heldSaves: Map<Player, Set<string>> | null = null;
     /** Offline writes, counted (offlineWriteMark), and the count at each account name's last one. One server, one count. */
     private static offlineWrites = 0;
+    /** The count (offlineWrites) at the last password change of each character's account. */
+    private static readonly lastPasswordChange = new Map<string, number>();
     private static readonly lastOfflineWrite = new Map<string, number>();
 
     /** The plugins are loaded and this backend is the world's: another may have replaced one set before it. */
@@ -138,6 +140,11 @@ export abstract class PlayerPersistence {
         return (PlayerPersistence.lastOfflineWrite.get(this.offlineKey(username)) ?? -1) > mark;
     }
 
+    /** Whether the password of this character's account was changed after the mark (offlineWriteMark), so a login from before it is void. */
+    public passwordChangedSince(username: string, mark: number): boolean {
+        return (PlayerPersistence.lastPasswordChange.get(this.offlineKey(username)) ?? -1) > mark;
+    }
+
     /** A backend writing a save other than through updateOffline (a rollback) records it here too. */
     protected noteOfflineWrite(username: string): void {
         PlayerPersistence.lastOfflineWrite.set(this.offlineKey(username), ++PlayerPersistence.offlineWrites);
@@ -203,26 +210,7 @@ export abstract class PlayerPersistence {
         const offline = player.hasLeftWorld?.() === true;
         player.setPasswordHashWithSalt(passwordHashWithSalt);
         if (!offline) this.requestSave(player, "password-change");
-        const { Accounts } = require("../Accounts") as typeof import("../Accounts");
-        const liveKey = Accounts.key(player.getUsername());
-        const account = Accounts.accountOf(player.getUsername());
-        const names = account ? Accounts.charactersOf(account).map((character) => character.name) : [];
-        if (!names.some((name) => Accounts.key(name) === liveKey)) names.push(player.getUsername());
-        let failure: unknown = null;
-        for (const name of names) {
-            const live = Accounts.key(name) === liveKey;
-            for (const profile of PLAYER_PROFILES) {
-                // The live character's own save is the one requestSave writes.
-                if (live && !offline && profile === player.getProfile()) continue;
-                try {
-                    if (!this.exists(name, profile)) continue;
-                    await this.updateOffline(name, (save) => this.replaceCredentials(save, passwordHashWithSalt), "password-change", profile, { evenIfOnline: live });
-                } catch (error) {
-                    console.error(`[persistence] could not write the new password to ${name} (${profile})`, error);
-                    failure ??= error;
-                }
-            }
-        }
+        let failure = await this.writePassword(player.getUsername(), passwordHashWithSalt, offline ? null : player);
         // The live character's save counts too: the change is only done once it is stored.
         if (!offline) {
             try {
@@ -232,6 +220,53 @@ export abstract class PlayerPersistence {
             }
         }
         if (failure) throw failure;
+    }
+
+    /** changePassword for the account of a character that may be offline (a reset by the world's owner). */
+    public async changeAccountPassword(username: string, passwordHashWithSalt: string): Promise<void> {
+        if (this.heldSaves) throw new Error("Cannot change a password while the server is shutting down");
+        const { World } = require("../../../../World") as typeof import("../../../../World");
+        const { Accounts } = require("../Accounts") as typeof import("../Accounts");
+        // A saved bot in line to enter has read its save already, so it would write the old password back.
+        const playing = (name: string) => World.getPlayerByName(name)
+            ?? World.getAddPlayerQueue().find((player) => Accounts.key(player.getUsername()) === Accounts.key(name));
+        // One whose save isn't written (a throwaway bot with the name) can't take it for the account: updateOffline refuses instead.
+        const live = this.accountNames(username).map(playing).find((player) => player && this.isStored(player));
+        if (live) return this.changePassword(live, passwordHashWithSalt);
+        const failure = await this.writePassword(username, passwordHashWithSalt, null);
+        if (failure) throw failure;
+    }
+
+    /** Every character of the account this one belongs to, itself included. */
+    private accountNames(username: string): string[] {
+        const { Accounts } = require("../Accounts") as typeof import("../Accounts");
+        const account = Accounts.accountOf(username);
+        const names = account ? Accounts.charactersOf(account).map((character) => character.name) : [];
+        if (!names.some((name) => Accounts.key(name) === Accounts.key(username))) names.push(username);
+        return names;
+    }
+
+    /** Writes the hash to every save of the account but the one `live` is playing, which requestSave writes. Returns the first failure. */
+    private async writePassword(username: string, passwordHashWithSalt: string, live: Player | null): Promise<unknown> {
+        const { Accounts } = require("../Accounts") as typeof import("../Accounts");
+        let failure: unknown = null;
+        const names = this.accountNames(username);
+        const change = ++PlayerPersistence.offlineWrites;
+        for (const name of names) PlayerPersistence.lastPasswordChange.set(this.offlineKey(name), change);
+        for (const name of names) {
+            const same = Accounts.key(name) === Accounts.key(username);
+            for (const profile of PLAYER_PROFILES) {
+                if (same && live && profile === live.getProfile()) continue;
+                try {
+                    if (!this.exists(name, profile)) continue;
+                    await this.updateOffline(name, (save) => this.replaceCredentials(save, passwordHashWithSalt), "password-change", profile, { evenIfOnline: same });
+                } catch (error) {
+                    console.error(`[persistence] could not write the new password to ${name} (${profile})`, error);
+                    failure ??= error;
+                }
+            }
+        }
+        return failure;
     }
 
     private replaceCredentials(save: PlayerSave, passwordHashWithSalt: string): void {

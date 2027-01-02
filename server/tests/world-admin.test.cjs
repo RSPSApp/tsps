@@ -704,6 +704,68 @@ test("player tools can be switched off without removing moderation", async t => 
   assert.equal((await request(port, { path: "/api/players", headers: auth })).status, 200);
 });
 
+test("a password reset works for an offline player, without player tools, and shows the new password once", async t => {
+  const { PasswordUtil } = require("../dist/util/PasswordUtil");
+  const { core } = playerToolsFixture(t);
+  core.PasswordUtil = PasswordUtil;
+  const store = core.GameConstants.PLAYER_PERSISTENCE, changes = [];
+  store.changeAccountPassword = async (name, hash) => { changes.push({ name, hash }); };
+  store.load = () => ({ getPasswordHashWithSalt: () => "salt:hash" });
+  const { port, logs } = await start(t, {}, { core, playerTools: false });
+  const reset = (headers, name = "Offline") => request(port, { path: `/api/players/action?name=${name}`, method: "POST", headers, body: { action: "reset-password" } });
+  assert.equal((await reset({})).status, 401);
+  assert.equal((await reset({ ...auth, Origin: "https://untrusted.invalid" })).status, 403);
+  store.exists = () => false;
+  assert.equal((await reset(auth, "Nobody")).status, 404);
+  store.exists = () => true;
+  assert.equal(changes.length, 0);
+
+  const first = await reset(auth), second = await reset(auth);
+  for (const [i, result] of [first, second].entries()) {
+    assert.equal(result.status, 200);
+    assert.match(result.json.password, /^[a-z0-9]{10}$/);
+    assert.equal(changes[i].name, "Offline");
+    assert.ok(await PasswordUtil.passwordsMatch(result.json.password, changes[i].hash));
+  }
+  assert.notEqual(first.json.password, second.json.password);
+  assert.ok(!logs.join("\n").includes(first.json.password), "the log never has it");
+
+  store.changeAccountPassword = async () => { throw new Error("fixture disk full"); };
+  const failed = await reset(auth);
+  assert.equal(failed.status, 500);
+  assert.equal(failed.json.password, undefined);
+  assert.match(failed.json.error, /Reset it again/);
+});
+
+test("a password reset is refused for a bot's own account, and not for a player's account a bot plays", async t => {
+  const { core, player } = playerToolsFixture(t);
+  core.PasswordUtil = require("../dist/util/PasswordUtil").PasswordUtil;
+  const store = core.GameConstants.PLAYER_PERSISTENCE, changes = [];
+  store.changeAccountPassword = async name => { changes.push(name); };
+  const { port } = await start(t, {}, { core });
+  const reset = name => request(port, { path: `/api/players/action?name=${name}`, method: "POST", headers: auth, body: { action: "reset-password" } });
+  const hash = value => () => value;
+  player.isPlayerBot = () => true;
+
+  store.load = () => ({ getPasswordHashWithSalt: hash("bot:0123") });
+  const offline = await reset("Offline");
+  assert.equal(offline.status, 409);
+  assert.match(offline.json.error, /bot's own account/);
+  store.load = (_name, profile = "main") => profile === "main" ? null : { getPasswordHashWithSalt: hash("bot:0123") };
+  core.GameConstants.WORLD_PROFILE = "league";
+  assert.equal((await reset("Offline")).status, 409, "a save of this world's profile only");
+  core.GameConstants.WORLD_PROFILE = "main";
+  store.load = () => null;
+  player.getPasswordHashWithSalt = hash("bot:0123");
+  assert.equal((await reset("Alice")).status, 409, "in the world");
+  assert.deepEqual(changes, []);
+
+  store.load = () => ({ getPasswordHashWithSalt: hash("salt:hash") });
+  player.getPasswordHashWithSalt = hash("salt:hash");
+  assert.equal((await reset("Alice")).status, 200);
+  assert.deepEqual(changes, ["Alice"]);
+});
+
 test("a bot with a saved player's name leaves offline moderation available", async t => {
   const { core, player, state } = playerToolsFixture(t);
   player.isPlayerBot = () => true;

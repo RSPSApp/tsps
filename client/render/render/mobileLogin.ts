@@ -16,6 +16,7 @@ import {
     VertexBuffer,
 } from "picogl";
 
+import { MAX_PASSWORD_LENGTH } from "../../common/authentication";
 import {
     getClientCycle,
     getCurrentTick,
@@ -424,7 +425,7 @@ export function setActiveLoginFieldValue(host: WebGLOsrsRendererHost, raw: strin
         if (state.currentLoginField === 0) {
             state.username = raw.slice(0, 320);
         } else {
-            state.password = raw.slice(0, 20);
+            state.password = raw.slice(0, MAX_PASSWORD_LENGTH);
         }
         state.savePersistedLoginState();
     

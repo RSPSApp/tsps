@@ -8,6 +8,10 @@ const GROUND_ITEMS = 54;
 const GROUND_ITEMS_DELTA = 55;
 const GROUND_ITEM_BYTES = 34;
 
+/** The characters of bytes 0x80 to 0x9f in CP1252, in which the server writes its strings (util/ClientText.ts). */
+const CP1252_HIGH = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
+const fromCp1252 = (bytes) => Buffer.from(bytes).toString("latin1").replace(/[\x80-\x9f]/g, (char) => CP1252_HIGH[char.charCodeAt(0) - 0x80]);
+
 /** The payload of a frame with a two-byte length (opcode, length hi, length lo, payload). */
 function shortPayload(frame) {
   return frame.subarray(3, 3 + ((frame[1] << 8) | frame[2]));
@@ -82,7 +86,7 @@ function decodeChat(frame) {
   let at = 0;
   const text = () => {
     const end = body.indexOf(0, at);
-    const value = body.subarray(at, end < 0 ? body.length : end).toString("latin1");
+    const value = fromCp1252(body.subarray(at, end < 0 ? body.length : end));
     at = end < 0 ? body.length : end + 1;
     return value;
   };
@@ -100,7 +104,7 @@ const CLAN_CHANNEL_FULL = 125;
 const CLAN_CHANNEL_DELTA = 126;
 const CLAN_SETTINGS_DELTA = 127;
 
-/** A reader over one payload, as the client reads it: big-endian, strings ended by a zero byte (latin1). */
+/** A reader over one payload, as the client reads it: big-endian, strings ended by a zero byte (CP1252). */
 function reader(body) {
   let at = 0;
   return {
@@ -109,7 +113,7 @@ function reader(body) {
     i16: () => { const value = body.readInt16BE(at); at += 2; return value; },
     u16: () => { const value = body.readUInt16BE(at); at += 2; return value; },
     i32: () => { const value = body.readInt32BE(at); at += 4; return value; },
-    str: () => { const end = body.indexOf(0, at); const value = body.subarray(at, end < 0 ? body.length : end).toString("latin1"); at = end < 0 ? body.length : end + 1; return value; },
+    str: () => { const end = body.indexOf(0, at); const value = fromCp1252(body.subarray(at, end < 0 ? body.length : end)); at = end < 0 ? body.length : end + 1; return value; },
   };
 }
 
@@ -184,4 +188,4 @@ function applyChatChannel(state, frame) {
   return true;
 }
 
-module.exports = { applyGround, applyClan, applyChatChannel, decodeChat, CHAT_KINDS, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };
+module.exports = { fromCp1252, applyGround, applyClan, applyChatChannel, decodeChat, CHAT_KINDS, GROUND_ITEMS, GROUND_ITEMS_DELTA, CHAT_MESSAGE, CLAN_SETTINGS_FULL, CLAN_CHANNEL_FULL };

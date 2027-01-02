@@ -128,6 +128,33 @@ test("Edit quests can unlock or reset every quest once acknowledged", async t =>
   assert.equal(JSON.stringify(sent), JSON.stringify([{ action: "quest-bulk", mode: "reset-all" }]));
 });
 
+test("Reset password asks first, then shows an offline player's new password, with or without player tools", async t => {
+  for (const tools of [{ enabled: false }, { enabled: true, destinations: [], quests: [],
+    skills: [{ name: "Attack", minimum: 1, maximum: 99, current: 1, level: 1, experience: 0 }] }]) {
+    const { window, container } = fixture(t, false);
+    window.eval(fs.readFileSync(path.join(panel, "PlayerTools.WorldAdmin.js"), "utf8"));
+    const sent = [];
+    const api = async (url, body) => {
+      if (url.startsWith("/api/players/action")) { sent.push({ url, body }); return { ok: true, body: { ok: true, password: "abc123def4" } }; }
+      return { ok: true, body: url === "/panel/skill-icons.json" ? { skills: [] }
+        : url.startsWith("/api/players/save") ? { player: bob, save: { skills: { maxLevel: [] } }, tools } : { players: [bob], ranks } };
+    };
+    const mounted = window.LocalPlayers.mount(container, window.LocalPluginPanel.el, api, () => {});
+    mounted.setOnline(true);
+    await mounted.refresh();
+    (await waitFor(() => container.querySelector(".host-player-name"), "the player row")).click();
+    const button = await waitFor(() => [...container.querySelectorAll("button")].find(el => el.textContent === "Reset password"), "the reset button");
+    assert.equal(button.matches(":disabled"), false, "offline is fine");
+    window.confirm = () => false;
+    button.click();
+    assert.equal(sent.length, 0, "not without the confirmation");
+    window.confirm = () => true;
+    button.click();
+    await waitFor(() => container.textContent.includes("abc123def4"), "the new password");
+    assert.equal(JSON.stringify(sent), JSON.stringify([{ url: "/api/players/action?name=bob", body: { action: "reset-password" } }]));
+  }
+});
+
 test("the Players preview shows the bundled cache icon on every skill tile, Sailing included", async t => {
   const { window, container } = fixture(t, false);
   const icons = JSON.parse(fs.readFileSync(path.join(panel, "skill-icons.json"), "utf8"));

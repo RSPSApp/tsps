@@ -331,7 +331,7 @@ test('changing the password reaches both characters, and signs out every remembe
     } finally {
       World.getPlayerByName = byName;
     }
-    assert.deepEqual(messages, ["Your password has been changed."], "recorded chat must never include the new password");
+    assert.deepEqual(messages, ["Your password has been changed. Spaces at the start or end are not part of it."], "recorded chat must never include the new password");
     assert.equal(saved, 1, 'the live character is saved');
     assert.deepEqual(online.getAttribute(tokens.LOGIN_TOKENS_ATTRIBUTE), [], 'its remembered logins are gone');
     assert.deepEqual(saves.league.attributes[tokens.LOGIN_TOKENS_ATTRIBUTE], [], 'and the league character\'s too');
@@ -569,6 +569,102 @@ for (const liveName of ['tokenuser', 'tokenalt']) {
     }
   });
 }
+
+test('a reset by the name of an offline character rewrites every save of the account, and finds the one online', async () => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { World } = require('../dist/game/World');
+  const hashA = await PasswordUtil.generatePasswordHashWithSalt('passwordA');
+  const hashB = await PasswordUtil.generatePasswordHashWithSalt('passwordB');
+  const ids = ['tokenuser|main', 'tokenuser|league', 'tokenalt|main', 'tokenalt|league'];
+
+  const offline = accountWithAlt(hashA, { league: true, altLeague: true });
+  await offline.store.changeAccountPassword('tokenalt', hashB);
+  assert.deepEqual(offline.writes.sort(), [...ids].sort());
+  for (const id of ids) {
+    assert.equal(offline.hashes.get(id), hashB, id);
+    assert.deepEqual(offline.saves.get(id).attributes[tokens.LOGIN_TOKENS_ATTRIBUTE], [], id);
+  }
+
+  const { store, writes } = accountWithAlt(hashA, { league: true, altLeague: true });
+  const live = new Player(null);
+  live.setUsername('tokenuser');
+  live.setProfile('main');
+  live.setPasswordHashWithSalt(hashA);
+  store.requestSave = () => {};
+  const byName = World.getPlayerByName;
+  World.getPlayerByName = (name) => (name.toLowerCase() === 'tokenuser' ? live : undefined);
+  try {
+    await store.changeAccountPassword('tokenalt', hashB);
+  } finally {
+    World.getPlayerByName = byName;
+  }
+  assert.equal(live.getPasswordHashWithSalt(), hashB, 'the character online takes it');
+  assert.deepEqual(writes.sort(), ids.filter((id) => id !== 'tokenuser|main').sort());
+});
+
+for (const stored of [true, false]) {
+  test(`a reset while a bot ${stored ? 'plays the account saves its new password' : 'that is never saved has the name fails, and does not claim success'}`, async (t) => {
+    const { Player } = require('../dist/game/entity/impl/player/Player');
+    const { World } = require('../dist/game/World');
+    const hashA = await PasswordUtil.generatePasswordHashWithSalt('passwordA');
+    const hashB = await PasswordUtil.generatePasswordHashWithSalt('passwordB');
+    const { store, hashes } = accountWithAlt(hashA);
+    const bot = new Player(null);
+    bot.setUsername('tokenuser');
+    bot.setProfile('main');
+    bot.setPlayerBot(true);
+    bot.setPasswordHashWithSalt(hashA);
+    if (!stored) bot.setAttribute('bot-skip-persistence', true);
+    const requested = [];
+    store.requestSave = (player) => requested.push(player);
+    t.mock.method(World, 'getPlayerByName', (name) => (name.toLowerCase() === 'tokenuser' ? bot : undefined));
+    t.mock.method(console, 'error', () => {});
+    const reset = store.changeAccountPassword('tokenuser', hashB);
+    if (stored) await reset;
+    else await assert.rejects(reset, /online account/);
+    assert.equal(bot.getPasswordHashWithSalt(), stored ? hashB : hashA);
+    assert.deepEqual(requested, stored ? [bot] : []);
+    assert.equal(hashes.get('tokenuser|main'), hashA, 'never written behind the one online');
+  });
+}
+
+test('a reset while a saved bot is in line to enter the world reaches the bot, which has read its save already', async (t) => {
+  const { Player } = require('../dist/game/entity/impl/player/Player');
+  const { World } = require('../dist/game/World');
+  const hashB = await PasswordUtil.generatePasswordHashWithSalt('passwordB');
+  const { store } = accountWithAlt(await PasswordUtil.generatePasswordHashWithSalt('passwordA'));
+  const bot = new Player(null);
+  bot.setUsername('TokenUser');
+  bot.setProfile('main');
+  bot.setPlayerBot(true);
+  const requested = [];
+  store.requestSave = (player) => requested.push(player);
+  t.mock.method(World, 'getPlayerByName', () => undefined);
+  t.mock.method(World, 'getAddPlayerQueue', () => [bot]);
+  await store.changeAccountPassword('tokenuser', hashB);
+  assert.equal(bot.getPasswordHashWithSalt(), hashB);
+  assert.deepEqual(requested, [bot]);
+});
+
+test('a login made before a password reset does not enter the world after it', async (t) => {
+  const { World } = require('../dist/game/World');
+  const { store, hashes } = accountWithAlt(await PasswordUtil.generatePasswordHashWithSalt('hunter22'));
+  CachePipeline.getActive = () => ({ revision: REVISION });
+  const connection = new net.ClientConnection(stubChannel());
+  connection.inject([{ type: 'login', username: 'tokenalt', password: 'hunter22', revision: REVISION, flags: 0 }]);
+  await connection.idle();
+  const hashB = await PasswordUtil.generatePasswordHashWithSalt('passwordB');
+  await store.changeAccountPassword('tokenuser', hashB);
+  const added = t.mock.method(World.getPlayers(), 'add', () => true);
+  connection.inject([{ type: 'handshake', name: 'tokenalt', clientType: 0, capabilities: 0 }]);
+  await connection.idle();
+  net.ClientConnection.pendingNames.clear();
+  assert.equal(added.mock.callCount(), 0);
+  assert.ok(!connection.getPlayer());
+  assert.equal(hashes.get('tokenalt|main'), hashB, 'the new password stays');
+  assert.equal((await login('tokenuser', 'passwordB', 0)).success, true);
+  assert.equal((await login('tokenuser', 'hunter22', 0)).success, false);
+});
 
 test('login_forget with a character name drops the token from the primary save', async () => {
   const hash = await PasswordUtil.generatePasswordHashWithSalt('hunter22');

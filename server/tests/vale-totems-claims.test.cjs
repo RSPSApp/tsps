@@ -115,8 +115,8 @@ test("the miniquest's pile: 100 offerings and the item box, a tick after the cli
 });
 
 /**
- * Ordinary play before the pickup, which comes a tick after the click and two after a Bank PIN. None of it costs the claim.
- * `sends`: a packet, in the click's own turn or in the turn after the PIN. A step or an item's
+ * Ordinary play before the pickup, which comes a tick after the click or the right Bank PIN. None of it costs the claim.
+ * `sends`: a packet, in the click's own turn or in the PIN's. A step or an item's
  * option in the click's own turn calls the click off.
  */
 const MEANWHILE = {
@@ -141,8 +141,7 @@ for (const [name, { does, sends, seen, pays = 20, stack = 0, pinOnly = false }] 
         await turn(f, CLAIM());
         h.ticks(f, 2);
         assert.equal(f.player.getInterfaceId(), KEYPAD);
-        await turn(f, amount(PIN));
-        if (sends) await turn(f, sends());
+        await turn(f, amount(PIN), ...(sends ? [sends()] : []));
       } else {
         await turn(f, CLAIM(), ...(sends ? [sends()] : []));
       }

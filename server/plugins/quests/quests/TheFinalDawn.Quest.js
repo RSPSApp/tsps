@@ -707,6 +707,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FINAL_RANUL_VARBIT = 16696; // vmq4_final_chamber_ranul_inspect
   const FINAL_TABLET_VARBIT = 16697; // vmq4_final_chamber_tablet_inspect
   const FINAL_DOOR_VARBIT = 16717; // vmq4_final_chamber_door_inspect
+  // Set as her first talk in Janus's house comes to its last line (3128 tick 1019, 1162 tick 8590).
+  const VIBIA_HOUSE_CHAT_VARBIT = 16715; // vmq4_vibia_house_chat
   // Set as the first Sun Chamber talk's last line shows (1162 tick 9986, 3128 tick 3285).
   const SUN_INTRO_VARBIT = 16706; // vmq4_itzla_puzzle_initial_chat
   const BETWEEN_CHAMBERS_TALK = "crypt-assault-talking-to-prince-itzla-arkan-in-the-area-between-the-sun-and-moon-chambers";
@@ -747,6 +749,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const BIT_SUN_STATUE_READ = 1 << 11;
   const BIT_SUN_INTRO = 1 << 12;
   const BIT_MOON_INTRO = 1 << 13;
+  const BIT_VIBIA_INSIDE = 1 << 14; // her first talk in the house was heard
   const EXPLORE_BITS = BIT_TABLET_ONE | BIT_TABLET_TWO | BIT_RALOS | BIT_RANUL | BIT_DOOR;
 
   // Condition step ids (page "The Final Dawn").
@@ -806,6 +809,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_CHEST_CUTSCENE = "eBkDUz";
   const ACTION_CHEST_FIGHT = "6XJh_e";
   const ACTION_SAFEHOUSE_ENTER = "y4Y42F";
+  const VIBIA_INSIDE_LAST_LINE = /^No\. This cultist could be back at any moment/;
   const ACTION_SACK_GIVEN = "pghDpt";
   const ACTION_INTERROGATE_ARRIVE = "ZWqy3O";
   const ACTION_INTERROGATION_ENDS = "UUadRX";
@@ -858,7 +862,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // camera back: no other click may close one. The talk after the interrogation can be left as any other.
   holdSceneClicks(api, (player) => {
     const name = Scenes.get(player)?.name;
-    return JanusTrap.holds(player) || Assault.holds(player) || Archive.holds(player) || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
+    return InnerDoor.holds(player) || JanusTrap.holds(player) || Assault.holds(player) || Archive.holds(player) || name === BACKROOM_SCENE || name === EAVESDROP_SCENE || (name === "janus-interrogation" && player.getMovementQueue().isMovementBlocked());
   });
   let quest;
 
@@ -1238,7 +1242,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const homeInvasion = stage >= STAGE_REPORTED && stage <= STAGE_JANUS;
     syncTracked(player, "vibia-house", homeInvasion
       ? (stage >= STAGE_HOUSE_OPEN
-        ? { id: VIBIA_INSIDE_ID, x: 1651, y: 3093, z: 0, wanderRadius: 0 }
+        ? { id: VIBIA_INSIDE_ID, x: 1651, y: 3093, z: 0, face: 3, wanderRadius: 0 } // west (3128 tick 1008)
         : { id: VIBIA_OUTSIDE_ID, x: 1653, y: 3087, z: 0, wanderRadius: 0 })
       : null);
     syncTracked(player, "guard-dog", homeInvasion
@@ -1331,6 +1335,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     sender.sendVarbit(FINAL_RANUL_VARBIT, flags & BIT_RANUL ? 1 : 0);
     sender.sendVarbit(FINAL_TABLET_VARBIT, flags & BIT_TABLET_ONE ? 1 : 0);
     sender.sendVarbit(FINAL_DOOR_VARBIT, flags & BIT_DOOR ? 1 : 0);
+    sender.sendVarbit(VIBIA_HOUSE_CHAT_VARBIT, flags & BIT_VIBIA_INSIDE ? 1 : 0);
     sender.sendVarbit(SUN_INTRO_VARBIT, heardSunIntro(player) ? 1 : 0);
     sender.sendVarbit(MOON_INTRO_VARBIT, hasBit(player, BIT_MOON_INTRO) ? 1 : 0);
     sender.sendVarbit(LIFT_ACTIVATED_VARBIT, liftActivated(player) ? 1 : 0);
@@ -1804,6 +1809,24 @@ module.exports = function registerTheFinalDawnQuest(api) {
     ensureSafehouseTopObjects(player);
   }
 
+  function innerDoorReady(player) {
+    return quest.getStage(player) === STAGE_DOG && hasBit(player, BIT_DOG_CALMED) && inSafehouseZone(player);
+  }
+
+  function openInnerDoor(player) {
+    setStage(player, STAGE_HOUSE_OPEN);
+    ensureSafehouseDoorState(player);
+  }
+
+  /** Her talk once she is in the house. `calledIn`: with the box that tells of it, as the screen comes back. */
+  function talkVibiaInside(player, calledIn = false) {
+    if (!calledIn && hasBit(player, BIT_VIBIA_INSIDE)) {
+      return play(player, VIBIA_INSIDE_ID, "home-invasion-in-janus-safehouse-talking-to-vibia-again");
+    }
+    return play(player, VIBIA_INSIDE_ID, "home-invasion-in-janus-safehouse",
+      (steps) => (calledIn ? steps : steps.filter((step) => step.id !== ACTION_SAFEHOUSE_ENTER)), tracked(player, "vibia-house"));
+  }
+
   function trapReady(player) {
     return quest.getStage(player) === STAGE_TRAP && inSafehouseZone(player)
       && hasBit(player, BIT_SACK_GIVEN) && held(player, MAKESHIFT_BLACKJACK_ITEM);
@@ -1980,7 +2003,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (stage === STAGE_HOUSE_OPEN) {
-      play(player, npcId, "home-invasion-in-janus-safehouse");
+      talkVibiaInside(player);
       return true;
     }
     if (stage >= STAGE_TRAP && stage < STAGE_JANUS) {
@@ -2845,12 +2868,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     }
 
     if (objectId === SAFEHOUSE_DOOR_OBJECT) {
-      if (stage !== STAGE_DOG || !hasBit(player, BIT_DOG_CALMED)) return;
+      if (!innerDoorReady(player)) return;
       event.handled = true;
-      setStage(player, STAGE_HOUSE_OPEN);
-      ensureSafehouseDoorState(player);
-      player.moveTo(new Location(1651, 3094, 0));
-      player.sendMessage("You unlock the door and call in Captain Vibia to join you.");
+      InnerDoor.open(player);
       return;
     }
 
@@ -3866,6 +3886,12 @@ module.exports = function registerTheFinalDawnQuest(api) {
     if (player && text === METZLI_FIGHT_LINE && quest.getStage(player) === STAGE_METZLI) {
       event.after = () => beginMetzliFight(player);
     }
+    if (player && VIBIA_IDS.has(npcId) && VIBIA_INSIDE_LAST_LINE.test(String(text ?? ""))) {
+      event.before = () => {
+        setBit(player, BIT_VIBIA_INSIDE);
+        player.getPacketSender().sendVarbit(VIBIA_HOUSE_CHAT_VARBIT, 1);
+      };
+    }
     if (!player || !ITZLA_IDS.has(npcId)) return;
     const line = String(text ?? "");
     // The line event fires as the chain is built, every line of the opening at once; `before` runs as this one shows.
@@ -4058,7 +4084,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
         return;
       case ACTION_SAFEHOUSE_ENTER:
         if (!VIBIA_IDS.has(npcId)) return;
-        setStage(player, STAGE_HOUSE_OPEN);
+        event.box = { statement: true };
         return;
       case ACTION_SACK_GIVEN:
         if (!VIBIA_IDS.has(npcId)) return;
@@ -4395,6 +4421,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onObjectInteraction(handleGlowingSymbol);
   const CamTorumArrival = require("../finaldawn/CamTorumArrival.TheFinalDawn")(api, {
     Scenes, play, setStage, stages: { arrived: STAGE_ARRIVED, met: STAGE_CAM_TORUM },
+  });
+  const InnerDoor = require("../finaldawn/InnerDoor.TheFinalDawn")(api, {
+    Scenes, ready: innerDoorReady, opened: openInnerDoor, talk: (player) => talkVibiaInside(player, true),
   });
   const JanusTrap = require("../finaldawn/JanusTrap.TheFinalDawn")(api, {
     Scenes, vibiaIds: VIBIA_IDS, ready: trapReady, caught: catchJanus, back: (player) => handleSafehouseZoneEnter({ player }),

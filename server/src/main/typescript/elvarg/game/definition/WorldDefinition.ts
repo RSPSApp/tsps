@@ -1,6 +1,7 @@
 import { mapEditFiles } from "../../util/MapEditFiles";
 import * as fs from "fs";
 import * as path from "path";
+import { PolygonalBoundary } from "../model/PolygonalBoundary";
 import { Boundary } from "../model/Boundary";
 import { Location } from "../model/Location";
 import { isFreeToPlayWorld, normalizeWorldPluginConfig, preserveLegacyCrossFloorDefault, type ScopedPluginSettings } from "./WorldPluginConfig";
@@ -20,6 +21,7 @@ export interface WorldZone {
     maxY?: number;
     z?: number;
     tags: WorldZoneTag[];
+    parts?: WorldZone[];
 }
 
 /** Layouts world.json can force on every login (Settings > Display > Game client layout). */
@@ -158,10 +160,75 @@ export function parseWorldPosition(value: unknown, label = "world spawn"): World
 
 const ZONE_BOUND_KEYS = ["minX", "maxX", "minY", "maxY", "z"] as const;
 
+/** Polygon vertices are tile corners. Compile once so every zone consumer, including
+ * the client multi-combat overlay and free-land index, gets the same inclusive tiles. */
+function polygonBounds(value: unknown, label = "polygon"): WorldZone[] {
+    const area = object(value, label);
+    const z = plane(area, label);
+    if (ZONE_BOUND_KEYS.slice(0, 4).some(key => area[key] !== undefined)) {
+        throw new WorldDefinitionValidationError(`${label} cannot mix polygon and rectangle bounds`);
+    }
+    const holes = area.holes === undefined ? [] : area.holes;
+    if (!Array.isArray(holes) || holes.length > 340) throw new WorldDefinitionValidationError(`${label}.holes must be an array of at most 340 rings`);
+    let vertices = 0;
+    const rings = [area.polygon, ...holes].map((ring, i) => {
+        const name = i ? `${label}.holes[${i - 1}]` : `${label}.polygon`;
+        if (!Array.isArray(ring) || ring.length < 3 || (vertices += ring.length) > 1024) {
+            throw new WorldDefinitionValidationError(`${name} needs at least three vertices and at most 1024 across all rings`);
+        }
+        const points = ring.map(point => {
+            if (!Array.isArray(point) || point.length !== 2 ||
+                !point.every(n => Number.isInteger(n) && n >= 0 && n <= 16384)) {
+                throw new WorldDefinitionValidationError(`${name} needs [x, y] corner pairs in 0..16384`);
+            }
+            return point as number[];
+        });
+        const ys = points.map(p => p[1]);
+        return { boundary: new PolygonalBoundary(points), bottom: Math.min(...ys), top: Math.max(...ys) };
+    });
+    const [outer, ...excluded] = rings;
+    const boxes: WorldZone[] = [];
+    const last = new Map<string, WorldZone>();
+    for (let y = outer.bottom; y < outer.top; y++) {
+        const holesHere = excluded.flatMap(hole => hole.boundary.runs(y)).sort((a, b) => a[0] - b[0]);
+        const runs: [number, number][] = [];
+        let i = 0;
+        for (const [left, right] of outer.boundary.runs(y)) {
+            let start = left;
+            while (i < holesHere.length && holesHere[i][0] <= right) {
+                const [a, b] = holesHere[i];
+                if (a > start) runs.push([start, a - 1]);
+                start = Math.max(start, b + 1);
+                if (b > right) break;
+                i++;
+            }
+            if (start <= right) runs.push([start, right]);
+        }
+        for (const [minX, maxX] of runs) {
+            const key = minX + ":" + maxX;
+            const previous = last.get(key);
+            if (previous && previous.maxY === y - 1) previous.maxY = y;
+            else {
+                const box = { minX, maxX, minY: y, maxY: y, z, tags: [] };
+                if (boxes.length >= 32768) throw new WorldDefinitionValidationError(`${label} is too complex`);
+                boxes.push(box);
+                last.set(key, box);
+            }
+        }
+    }
+    if (!boxes.length) throw new WorldDefinitionValidationError(`${label} covers no tiles`);
+    return boxes;
+}
+
 export function parseWorldZone(value: unknown, label = "world zone"): WorldZone {
     const zone = object(value, label);
-    const bounded = ZONE_BOUND_KEYS.some((key) => zone[key] !== undefined);
-    const parsed: WorldZone = bounded
+    const parts = zone.polygon !== undefined || zone.holes !== undefined ? polygonBounds(zone, label) : undefined;
+    const bounded = !!parts || ZONE_BOUND_KEYS.some((key) => zone[key] !== undefined);
+    const parsed: WorldZone = parts ? {
+        minX: Math.min(...parts.map(p => p.minX)), maxX: Math.max(...parts.map(p => p.maxX)),
+        minY: Math.min(...parts.map(p => p.minY)), maxY: Math.max(...parts.map(p => p.maxY)),
+        z: parts[0].z, parts, tags: [],
+    } : bounded
         ? {
               minX: coordinate(zone, "minX", label),
               maxX: coordinate(zone, "maxX", label),
@@ -193,6 +260,7 @@ export function parseWorldZone(value: unknown, label = "world zone"): WorldZone 
 
 /** True when the zone covers (x, y) on any plane; a zone without bounds covers everything. */
 export function zoneContains(zone: WorldZone, x: number, y: number): boolean {
+    if (zone.parts) return zone.parts.some(part => zoneContains(part, x, y));
     return zone.minX === undefined ||
         (x >= zone.minX && x <= zone.maxX! && y >= zone.minY! && y <= zone.maxY!);
 }
@@ -228,9 +296,10 @@ export function parseWorldDefinition(value: unknown): WorldDefinitionData {
     if (typeof description !== "string" || description.length > 120) {
         throw new WorldDefinitionValidationError("world.json description must be a string of at most 120 characters");
     }
-    const zones = world.zones.map((zone, index) =>
-        parseWorldZone(zone, `world.json zones[${index}]`)
-    );
+    const zones = world.zones.flatMap((zone, index) => {
+        const parsed = parseWorldZone(zone, `world.json zones[${index}]`);
+        return parsed.parts?.map(part => ({ ...part, tags: parsed.tags })) ?? [parsed];
+    });
     const spawn = parseWorldPosition(world.spawn, "world.json spawn");
     // Players outside free land are sent to the spawn, so it must be inside.
     if (!membersWorld && !zones.some((zone) => zone.tags.includes("f2p") && zoneContains(zone, spawn.x, spawn.y))) {

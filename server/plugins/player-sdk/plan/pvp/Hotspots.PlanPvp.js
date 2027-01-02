@@ -65,7 +65,29 @@ function hotspotContainsLocation(hotspot, location) {
   const z = location.getZ?.() ?? location.z;
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return false;
   return z === hotspot.area.z && x >= hotspot.area.minX && x <= hotspot.area.maxX &&
-    y >= hotspot.area.minY && y <= hotspot.area.maxY;
+    y >= hotspot.area.minY && y <= hotspot.area.maxY &&
+    (!hotspot.area.parts || hotspot.area.parts.some(([x0, x1, y0, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1));
+}
+
+/** Draw without replacement. Never fall back to a safe, blocked or out-of-area tile. */
+function polygonSpawns(area, count, sdk = server()) {
+  const tiles = [];
+  for (const [x0, x1, y0, y1] of area.parts) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      tiles.push({ x, y, z: area.z });
+    }
+  }
+  const chosen = [];
+  const queries = sdk.client.queries;
+  while (tiles.length && chosen.length < count) {
+    const index = Math.floor(Math.random() * tiles.length);
+    const tile = tiles[index];
+    tiles[index] = tiles[tiles.length - 1];
+    tiles.pop();
+    if (queries.wildernessTile(tile) && !queries.tileBlocked(null, tile) && !sdk.data.cache.water(tile)) chosen.push(tile);
+  }
+  if (chosen.length < count) throw new Error(`Hotspot has only ${chosen.length} valid PvP tiles for ${count} fighters`);
+  return chosen;
 }
 
 /** The hotspot's anchor tile, `{ x, y, z }`. */
@@ -79,6 +101,7 @@ function isOutsideWildernessHotspots(location) {
 
 module.exports = {
   hotspotAnchorTile,
+  polygonSpawns,
   getEnabledWildernessHotspots,
   getWildernessHotspot,
   hotspotContainsLocation,

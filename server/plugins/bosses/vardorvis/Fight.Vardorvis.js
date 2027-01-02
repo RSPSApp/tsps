@@ -530,6 +530,7 @@ function dropContext({ player, npc, context }) {
 }
 
 function attachFight(api) {
+  OrnamentKit.attach(api);
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_TICKS_ATTRIBUTE, 0);

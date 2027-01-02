@@ -345,7 +345,7 @@ test("stardust chance runs 29% at level 1 to 46% at 99, the celestial ring adds 
 });
 
 test("all nine layers require the visible level, even with a ring, and unknown sites send no location", () => {
-  const unknown = DATA.sites.findIndex((site) => site.name === "Draynor Village");
+  const unknown = DATA.sites.findIndex((site) => site.name === "Crafting Guild");
   for (const { size } of DATA.sizes) {
     const star = landedStar(size, unknown);
     star.discoveredBy = "someone";

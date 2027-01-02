@@ -474,6 +474,7 @@ for (const [name, target] of Object.entries({
 for (const [name, use] of Object.entries({
   "a rock that is no longer there": f => useBar(f, { ...coal, id: 11364 }),
   "an NPC that is gone": f => useBar(f, { kind: 0, id: 9999 }),
+  "the star itself": f => useBar(f, { kind: 1, id: mine.id, x: site.x, y: site.y }),
   "the rock, but it is no longer in its slot": f => useBar(f, coal, h.core.ItemIdentifiers.IRON_BAR),
 })) {
   test(`an item used on ${name} does not end the mining`, async t => {
@@ -485,6 +486,34 @@ for (const [name, use] of Object.entries({
     await minesOn(f);
   });
 }
+
+test("an item used on a rock out of reach does not end the mining", async t => {
+  const f = fixture(t), { player } = f;
+  player.getInventory().adds(h.core.ItemIdentifiers.BRONZE_BAR, 1);
+  await start(f);
+  h.ticks(f, 2);
+  player.getTimers().extendOrRegister(h.core.TimerKey.FREEZE, 20); // no walk there, so the use never runs
+  await useBar(f, { ...coal, x: 2708, y: 3333 });
+  h.ticks(f, 2);
+  assert.ok(f.messages.some(m => m.text === "I can't reach that!"), JSON.stringify(f.messages));
+  assert.equal(f.messages.some(m => m.text === "Nothing interesting happens."), false);
+  await minesOn(f);
+});
+
+test("a use that runs and fails on a full pack ends the mining", async t => {
+  const f = fixture(t), full = "You don't have enough inventory space.";
+  f.player.getInventory().adds(h.core.ItemIdentifiers.BRONZE_BAR, 1);
+  t.mock.method(h.PM, "emitItemOnObject", ({ player }) => {
+    player.sendMessage(full);
+    return true;
+  });
+  await start(f);
+  h.ticks(f, 2);
+  await useBar(f, coal);
+  h.ticks(f, 2);
+  assert.ok(f.messages.some(m => m.text === full));
+  assert.equal(Mining.sessions.has(f.player), false);
+});
 
 for (const [name, options, text] of [
   ["a level too low", { level: 69 }, "You need a Mining level of 70 to mine this star."],
@@ -650,7 +679,6 @@ test("the star stands still during the save, a called-off stop keeps one world c
   assert.equal(world.star, null);
 });
 
-// Second look, findings 1 and 2: both fail at 230dd70751. The first passes with main's star code.
 test("an item that may not be used, clicked on the rock beside the star, does not end the mining", async t => {
   const f = fixture(t), { MAGIC_LOGS } = h.core.ItemIdentifiers;
   const { refuseItem } = require("../plugins/modes/FreeToPlay.plugin.js"), emit = h.PM.emitCanUseItem;

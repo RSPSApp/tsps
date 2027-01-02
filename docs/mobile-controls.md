@@ -223,6 +223,8 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   the server list inside the safe-area insets (`loginSafeInsets`). This matters most when the
   page is opened from the home screen, where there is no browser bar and the canvas reaches every
   edge. In game the cache's own safe zone already does this. A portrait iPhone draws the app
-  turned a quarter, so the insets are turned with it (`orientSafeAreaInsets`).
+  turned a quarter, so the insets are turned with it (`orientSafeAreaInsets`). On a
+  sideways phone the plugin sidebar's open panel and first icon keep clear of the notch and the
+  rounded corner too, and in Portrait Mode its open panel does (`Sidebar.css`).
 - **iOS install hint:** a small toast at the foot of the login screen for 15 seconds, not shown
   in game or when opened from the home screen. Its close button keeps it away for good.

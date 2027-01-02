@@ -14,8 +14,11 @@ test("production exposes only gameplay multicombat bounds through the content AP
     { minX: 5, maxX: 6, minY: 7, maxY: 8, z: 2, tags: ["multi-combat"] },
     { minX: 9, maxX: 10, minY: 11, maxY: 12, tags: ["pvp"] },
   ];
+  const world = {
+    getWorldDefinition: t.mock.fn(() => ({ zones, pluginConfig: { credentials: "private" } })),
+  };
   plugin.register({
-    core: { WorldDefinition: { getWorldDefinition: () => ({ zones, pluginConfig: { credentials: "private" } }) } },
+    core: { WorldDefinition: world },
     registerContentEndpoint: (name, handler) => ContentApi.register(name, handler),
   });
   assert.deepEqual(JSON.parse(ContentApi.resolve("GET", "/api/multi-combat").body), [
@@ -25,6 +28,10 @@ test("production exposes only gameplay multicombat bounds through the content AP
   zones.push({ tags: ["multi-combat"] });
   const global = JSON.parse(ContentApi.resolve("GET", "/api/multi-combat").body).slice(2);
   assert.deepEqual(global, [0, 1, 2, 3].map((z) => ({ minX: 0, maxX: 0x3fff, minY: 0, maxY: 0x3fff, z })));
+  const polygon = [[1,1],[5,1],[5,3],[3,3],[3,5],[1,5]];
+  zones.push({ polygon, z: 1, tags: ["multi-combat"], _description: "private" });
+  assert.deepEqual(JSON.parse(ContentApi.resolve("GET", "/api/multi-combat").body).at(-1), { polygon, z: 1 });
+  assert.equal(world.getWorldDefinition.mock.callCount(), 1);
   assert.equal(ContentApi.resolve("GET", "/api/multi-combat/unknown").status, 404);
   assert.equal(ContentApi.resolve("POST", "/api/multi-combat").status, 405);
 });

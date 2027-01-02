@@ -426,12 +426,14 @@ export function getMapZoneDistanceFromPoint(host: WebGLOsrsRendererHost, map: We
         // OSRS scene visibility is zone-based (8x8 tiles), not map-square based.
         const zoneX = tileX >> 3;
         const zoneY = tileY >> 3;
-        const bwx = (map as any).baseWorldX;
-        const bwy = (map as any).baseWorldY;
-        const mapMinZoneX = bwx != null ? (bwx | 0) >> 3 : map.mapX << 3;
-        const mapMinZoneY = bwy != null ? (bwy | 0) >> 3 : map.mapY << 3;
-        const mapMaxZoneX = mapMinZoneX + 7;
-        const mapMaxZoneY = mapMinZoneY + 7;
+        // A square is 64 tiles, but an instance scene is drawn as one wider square.
+        const minTileX = map.getRenderBaseTileX() | 0;
+        const minTileY = map.getRenderBaseTileY() | 0;
+        const tileSpan = map.getLocalTileSpan();
+        const mapMinZoneX = minTileX >> 3;
+        const mapMinZoneY = minTileY >> 3;
+        const mapMaxZoneX = (minTileX + tileSpan - 1) >> 3;
+        const mapMaxZoneY = (minTileY + tileSpan - 1) >> 3;
         const dx =
             zoneX < mapMinZoneX
                 ? mapMinZoneX - zoneX

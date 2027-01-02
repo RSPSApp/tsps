@@ -6,6 +6,7 @@
  * monsters on a successful hit: 1/6 with a plain melee weapon, 1/2 with a
  * poisoned weapon, 100% with the toxic blowpipe, trident of the swamp or toxic
  * staff. It spends 10 scales on entering combat and 10 more every 90 ticks.
+ * A mutagen from Zulrah recolours it, charged or not, and is used up; Restore takes the colour off again.
  */
 const BankCharges = require("./BankCharges");
 const { attackWeaponId } = require("../combat/effects/AttackWeapon");
@@ -17,10 +18,14 @@ const VENOM_SEVERITY = 6;
 const CHARGES_META_KEY = "serpentine-helm";
 const COMBAT_CHARGE_TICK_ATTRIBUTE = "serpentine:combat-charge-tick";
 
+let api = null;
 let core = null;
 let chargedIds = new Set();
 let chargedByUncharged = new Map();
 let chargedFromUncharged = new Map();
+/** Mutagen id -> plain helm id -> recoloured helm id; and a recoloured helm id -> its plain helm's. */
+let recoloured = new Map();
+let plain = new Map();
 const GUARANTEED_WEAPON_NAMES = new Set([
   "toxic blowpipe", "toxic staff of the dead", "trident of the swamp",
   "trident of the swamp (e)", "trident of the swamp (o)", "trident of the swamp (e) (o)",
@@ -180,6 +185,32 @@ function uncharge({ player, item }) {
   return true;
 }
 
+/** A mutagen on a serpentine helm: the helm changes colour and keeps its scales, the mutagen goes. */
+function recolour(event) {
+  const { player, usedItem, usedWithItem, usedItemId, usedWithItemId } = event;
+  const [mutagen, helm] = recoloured.has(usedItemId) ? [usedItemId, usedWithItem] : [usedWithItemId, usedItem];
+  const next = recoloured.get(mutagen)?.get(helm?.getId());
+  if (next === undefined) return;
+  event.handled = true;
+  if (player.getInventory().getAmount(mutagen) < 1) return;
+  player.getInventory().deleteNumber(mutagen, 1);
+  helm.setId(next);
+  refresh(player);
+}
+
+/** Restore asks first (Wiki, Magma helm: "a prompt to remove the colouring"). Its wording isn't recorded; the mutagen isn't returned. */
+function restore({ player, item, slot }) {
+  if (!plain.has(item.getId())) return false;
+  api.sendMultiChatboxPrompt(player, "Remove the colour? You won't get the mutagen back.",
+    "Yes.", () => {
+      if (player.getInventory().getItems()[slot] !== item || !plain.has(item.getId())) return;
+      item.setId(plain.get(item.getId()));
+      refresh(player);
+    },
+    "No.", () => {});
+  return true;
+}
+
 function processPlayer({ player }) {
   processUpkeep(player);
 }
@@ -189,7 +220,8 @@ const BANK_CHARGES = {
   read: charges, write: (item, count) => item.setMetaValue(CHARGES_META_KEY, count),
 };
 
-function attach(api) {
+function attach(pluginApi) {
+  api = pluginApi;
   core = api.core;
   const I = core.ItemIdentifiers;
   const families = [
@@ -199,12 +231,22 @@ function attach(api) {
   ];
   chargedByUncharged = new Map(families.flatMap(([charged, alternate, empty]) => [[charged, empty], [alternate, empty]]));
   chargedIds = new Set(chargedByUncharged.keys());
+  const [serpentine, tanzanite, magma] = families;
+  const colours = [[I.TANZANITE_MUTAGEN, tanzanite], [I.MAGMA_MUTAGEN, magma]];
+  recoloured = new Map(colours.map(([mutagen, family]) => [mutagen, new Map(serpentine.map((id, i) => [id, family[i]]))]));
+  plain = new Map(colours.flatMap(([, family]) => family.map((id, i) => [id, serpentine[i]])));
   chargedFromUncharged = new Map(families.map(([charged, , empty]) => [empty, charged]));
   api.persistAttribute(COMBAT_CHARGE_TICK_ATTRIBUTE, null);
   for (const name of ["Serpentine helm", "Tanzanite helm", "Magma helm"]) {
     api.onItemAction(name, { Check: checkCharges, Uncharge: uncharge });
     api.onItemOnItem("Zulrah's scales", name, chargeHelm, { noted: false });
     api.onItemOnItem("Zulrah's scales", `${name} (uncharged)`, chargeHelm, { noted: false });
+  }
+  for (const colour of ["Tanzanite", "Magma"]) {
+    for (const suffix of ["", " (uncharged)"]) {
+      api.onItemOnItem(`${colour} mutagen`, `Serpentine helm${suffix}`, recolour, { noted: false });
+      api.onItemAction(`${colour} helm${suffix}`, { Restore: restore });
+    }
   }
   api.onCombatHitResolved(onHitResolved);
   BankCharges.register(api, BANK_CHARGES);

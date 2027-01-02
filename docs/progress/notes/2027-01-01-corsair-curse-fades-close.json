@@ -1,0 +1,68 @@
+{
+  "item": "Quests/The Corsair Curse",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the voyage between Rimmington and Corsair Cove closes its fade two ticks after the screen is back (rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 t1332-1334), and the quest's scenes close their last one with the box after it. It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. A player moved out of a scene in its black no longer takes the black along. Verified by server/tests/corsair-curse-ferry-native.test.cjs and server/tests/corsair-curse-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/corsair-curse-ferry-native.test.cjs",
+    "server/tests/corsair-curse-capture.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "fades-close",
+        "name": "The voyage and the scenes close their fade",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:04d3b813fcad449aaa8d0dda5b20a015",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The voyage to the cove: out t1327, in t1332, the box closed t1333, the fade t1334."
+            ]
+          },
+          {
+            "id": "rsprox.com:686bde6dca1749eb871457f362ea2dda",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-13",
+            "worldActivity": "normal world 506",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The voyage to the cove: in t11409, closed t11411. Tock's ship: the fade closes with the box after the scene (t11266)."
+            ]
+          },
+          {
+            "id": "rsprox.com:b7b3657bbf3c43c19bae0da5c48f3ae7",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 567",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The voyage to Rimmington: the box closed t3375, the fade t3376."
+            ]
+          },
+          {
+            "id": "rsprox.com:8cba3165d6734bbf9e73618d277d208e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The telescope: in t18059, closed with the line after it (t18065)."
+            ]
+          }
+        ],
+        "notes": "The voyage and the scenes close their fade as recorded.",
+        "uncovered": [
+          "The close after the fire and after Gnocci's story follows the other scenes: not looked up in a recording.",
+          "A player moved out of a scene: no public recording."
+        ]
+      }
+    ]
+  }
+}

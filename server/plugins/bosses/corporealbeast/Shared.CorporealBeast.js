@@ -82,6 +82,14 @@ function inRoom(location) {
   return location.getZ() === 2 && ROOM_AREAS.some((room) => x >= room.minX && x <= room.maxX && y >= room.minY && y <= room.maxY);
 }
 
+/** The northern copy is the ironman room (ROOMS.ironman, dy 0); the southern is the normal room. */
+function isIronmanRoom(location) {
+  const room = ROOM_AREAS.find((area) => area.minY === 4352 + ROOMS.ironman.dy);
+  const x = location.getX();
+  const y = location.getY();
+  return location.getZ() === 2 && x >= room.minX && x <= room.maxX && y >= room.minY && y <= room.maxY;
+}
+
 function later(key, ticks, action) {
   const { Task, TaskManager } = core();
   const task = new (class extends Task {
@@ -146,5 +154,5 @@ function options(player, title, ...pairs) {
 module.exports = {
   bind, core, api,
   NPC, OBJECT, ROOMS, LOBBY, CAVE_ARRIVAL, OUTSIDE, ROOM_AREAS, INTERFACE, VARBIT, OVERLAY_HUD_UID,
-  loc, shifted, roomFor, inRoom, later, repeat, randomInclusive, playersNear, tileGraphic, options,
+  loc, shifted, roomFor, inRoom, isIronmanRoom, later, repeat, randomInclusive, playersNear, tileGraphic, options,
 };

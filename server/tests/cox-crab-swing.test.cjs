@@ -80,6 +80,9 @@ test("a colour-changing shot stops on the swing tick, then same-colour shots fir
   assert.deepEqual(swings, [1001], "the first click fires once");
   assert.equal(crab.getNpcTransformationId(), GREEN_CRAB, "green on the swing tick at five tiles");
   assert.notEqual(combat.getTarget(), crab, "the swing clears the target before the arrow lands");
+  assert.ok(player.getInteractingMobile() === crab, "but the player is sent facing the crab on the swing tick");
+  core.TaskManager.process();
+  assert.ok(player.getInteractingMobile() === null, "and lets go on the next");
   for (let i = 0; i < 9; i++) tick();
   assert.deepEqual(swings, [1001], "no repeat shots before or after impact");
 

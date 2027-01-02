@@ -156,6 +156,10 @@ export class GfxManager {
         const instances = this.actorInstances[kind].get(serverId);
         if (instances) yield* instances;
     }
+    /** Takes the server's graphics off an actor, not what a plugin plays on it. */
+    clearActorGraphics(kind:"player"|"npc",serverId:number):void {
+        for (const instance of [...this.getActorInstances(kind, serverId)]) if (!instance.visualToken) this.removeInstance(instance.id);
+    }
     removeActorInstances(kind:"player"|"npc",serverId:number):void { for(const instance of this.getActorInstances(kind,serverId))this.removeInstance(instance.id); }
     getActorFrame(instance:GfxInstance):{frame:number;cycle:number} {
         if(instance.startTimeMs===undefined)return {frame:-1,cycle:0};

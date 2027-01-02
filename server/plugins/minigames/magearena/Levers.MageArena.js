@@ -1,5 +1,7 @@
 "use strict";
 
+const Scenes = require("./Scenes.MageArena");
+
 /**
  * The Mage Arena levers and sparkling pools. The bank pair (5959 outside, 5960 inside) is
  * handled with the other Wilderness levers by plugins/objects/Levers.plugin.js, so only the
@@ -12,7 +14,7 @@
  *   graphic 111 at height 92, sound 200) and lands three ticks later with the second line.
  *   Teleblock still stops them, as it does every lever.
  * - 2878 (statue chamber) and 2879 (bank) first show a message box; only "Click here to
- *   continue" goes on (a box closed any other way does nothing). A tick later the player jumps
+ *   continue" goes on (a box closed any other way does nothing). The runner skips the approach walk and jumps a tick later
  *   onto the pool's centre (741, an exact move over cycles 20-35), splashes two ticks after
  *   that (graphic 68, 804, sound 1658) and lands beside the counterpart pool two ticks later.
  *   Pools are not a teleport, so teleblock does not bar them.
@@ -106,11 +108,10 @@ function stepIntoPool(event) {
   }
   const poolTile = [event.location.x, event.location.y];
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = core;
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+  const scene = Scenes.play(player, new DialogueChainBuilder().add(
     new StatementDialogue(0, POOL_MESSAGE),
     new ActionDialogue(1, { execute: () => {
-      player.getPacketSender().sendInterfaceRemoval();
-      ObstacleRunner.run({ player, object }, poolSteps(objectId, poolTile));
+      Scenes.travel({ player, object }, poolSteps(objectId, poolTile), scene);
     } }),
   ));
   return true;

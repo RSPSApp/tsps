@@ -15,7 +15,7 @@
  *   on the crystals' tiles match NEEDS). A coloured orb meeting a crab of another colour goes.
  * rsprox captures (recording 3389, a solo room, the east version turned):
  * - The orb goes a tile a tick from beside the carving, turning clockwise at each crab in its way
- *   (S to W, W to N, N to E; 27 orbs). It fizzles at the end of its path, and at a lit crystal
+ *   (S to W, W to N, N to E; 27 orbs). A white crab turns a coloured orb too. It fizzles at the end of its path, and at a lit crystal
  *   (gfx 119 at height 80 on it, sound 219 x6, range 6) and goes the tick after, the next one
  *   appearing then. Meeting a crab it takes its colour (sound 3274, range 6). On the tick it
  *   arrives at a crystal or a player: at the wrong crystal it bursts as its colour's bolt (white
@@ -24,15 +24,16 @@
  *   hitpoints, four times: 23% of them, which is all that can be told from that range.
  * - Lighting a crystal: it turns white (29762) with the colour's bolt gfx and sound 1476 (10
  *   cycles' delay), 400 points, and the dark crystal brightens a step 2-3 ticks later (1 for the
- *   last, with sound 2425, range 10). With four lit: the crabs go 4 ticks later and the dark
- *   crystal shatters at 5 (gfx 1326 on three tiles, 5 cycles apart; sounds 1021 and, 5 cycles
- *   later, 3821, range 10).
+ *   last, with sound 2425, range 10). With four lit: each crab hides (1314, sound 719) 1-5 ticks
+ *   after that sound and is gone 2 ticks later, and the dark crystal shatters 5 ticks after the
+ *   last light (gfx 1326 on three tiles, 5 cycles apart; sounds 1021 and, 5 cycles later, 3821,
+ *   range 10).
  * - Every hitsplat on a crab is a 0, and none pays damage XP (also 236/911325, 239/930011 and 239/930012:
  *   148 hitsplats from melee, bows and powered staves). None of them shows a rebound on a crab.
  * - Struck, a crab blocks (1313) and keeps its colour 11-13 ticks. Smashing: the player 1755
  *   (human_hammer_hit, tick 3258: a hammer in the pack, a powered staff in hand); on the crab gfx
  *   245 (30 cycles' delay, height 100), sounds 556 and 2727 (range 5); it stays put for the Wiki's
- *   stun but is red only 7-9 ticks. Crabs bite with 2368 every 4 ticks (9 at most).
+ *   stun but is red only 6-14 ticks. Crabs bite with 2368 every 4 ticks (9 at most).
  * - The carving, crystals and dark crystal's tiles of the east version fit the recording; its
  *   crabs start in a line, 2 tiles apart.
  * Not on the Wiki (to check against a capture): the crabs' tiles in the west and north versions;
@@ -57,14 +58,16 @@ const THRALL_COLOUR = new Map([
 const FOCUS = { WHITE: 7580, RED: 7581, GREEN: 7582, BLUE: 7583 };
 const OBJECT = { DARK: 29753, LIT: 29762 };
 const COLOUR_TICKS = 12;
-/** rsprox captures: how long a smashed crab stays red. */
-const SMASH_COLOUR_TICKS = [7, 9];
+/** rsprox captures: how long a smashed crab stays red (6 to 14 seen). */
+const SMASH_COLOUR_TICKS = [6, 14];
 /** rsprox captures: the orb's wave on a player (22 at 96 and at 99 hitpoints). */
 const WAVE_SHARE = 0.23;
 const POINTS_PER_CRYSTAL = 400;
-const SOUND = { FIZZLE: 219, COLOUR: 3274, LIT: 1476, SMASH: 556, STUN: 2727, BRIGHTEN: 2425, SHATTER: 1021, SHATTER_AFTER: 3821 };
+const SOUND = { FIZZLE: 219, COLOUR: 3274, LIT: 1476, SMASH: 556, STUN: 2727, BRIGHTEN: 2425, SHATTER: 1021, SHATTER_AFTER: 3821, CRAB_DEATH: 719 };
 /** SMASH_IMCANDO: the cache's human_hammer_hit_imcando_hammer; no recording smashes a crab with one. */
-const ANIM = { SMASH: 1755, SMASH_IMCANDO: 8915, BITE: 2368 };
+const ANIM = { SMASH: 1755, SMASH_IMCANDO: 8915, BITE: 2368, HIDE: 1314 };
+/** A hiding crab is removed this many ticks into its animation. */
+const HIDDEN_AFTER = 2;
 const FOCUS_DELAY = 5;
 /** The orb each small crystal (by index) needs. */
 const NEEDS = [FOCUS.WHITE, FOCUS.BLUE, FOCUS.GREEN, FOCUS.RED];
@@ -222,8 +225,9 @@ class CrabsRoom extends Raid.Room {
       if (crab) {
         const crabColour = crab.getNpcTransformationId() > 0 ? crab.getNpcTransformationId() : crab.getId();
         const crabFocus = FOCUS.WHITE + (crabColour - CRAB.WHITE);
-        // Wiki: a coloured orb can't make contact with a crab of another colour.
-        if (focus.__coxColour !== FOCUS.WHITE && focus.__coxColour !== crabFocus) {
+        // Wiki: a coloured orb can't make contact with a crab of another colour. A white one turns it, and it keeps
+        // its colour (three turns of a solo recording).
+        if (crabColour !== CRAB.WHITE && focus.__coxColour !== FOCUS.WHITE && focus.__coxColour !== crabFocus) {
           this.endFocus("fizzle");
           return;
         }
@@ -305,9 +309,7 @@ class CrabsRoom extends Raid.Room {
     if (!last) return;
     this.completed = true;
     if (!this.wastedOrb) Achievements.complete(viewers, "Playing with Lasers");
-    Shared.later(this.raid, 4, () => {
-      for (const crab of this.crabs) this.removeNpc(crab);
-    });
+    this.hideCrabs();
     Shared.later(this.raid, 5, () => {
       const { Location, ObjectManager } = Shared.core();
       const at = this.dark.getLocation();
@@ -319,6 +321,20 @@ class CrabsRoom extends Raid.Room {
       Shared.areaSound(this.raiders(), SOUND.SHATTER_AFTER, at, { delay: 5, range: 10 });
       ObjectManager.deregister(this.dark, true);
     });
+  }
+
+  /** rsprox captures: the crabs hide one by one over the 5 ticks after the crystal turns (two raids, 8 crabs). */
+  hideCrabs() {
+    for (const crab of this.crabs) {
+      crab.getCombat().reset();
+      crab.getMovementQueue().reset();
+      const delay = Shared.random(2, 6);
+      Shared.later(this.raid, delay, () => {
+        Shared.animate(crab, ANIM.HIDE);
+        Shared.areaSound(this.raiders(), SOUND.CRAB_DEATH, crab.getLocation(), { range: 10 });
+      });
+      Shared.later(this.raid, delay + HIDDEN_AFTER, () => this.removeNpc(crab));
+    }
   }
 
   /** Player attacks already set the colour on their swing. */
@@ -347,7 +363,12 @@ class CrabsRoom extends Raid.Room {
     crab.getCombat().reset();
     crab.getMovementQueue().reset();
     crab.getMovementQueue().setBlockMovement?.(true);
-    Shared.later(this.raid, ticks, () => crab.getMovementQueue().setBlockMovement?.(false));
+    // A smash on a stunned crab starts its stun again: only the last one's end frees it.
+    const stun = (crab.__coxStun ?? 0) + 1;
+    crab.__coxStun = stun;
+    Shared.later(this.raid, ticks, () => {
+      if (crab.__coxStun === stun) crab.getMovementQueue().setBlockMovement?.(false);
+    });
   }
 }
 
@@ -380,7 +401,12 @@ function playerSwingQueued({ player, target, hit }) {
   const changed = (current > 0 ? current : target.getId()) !== colour;
   room.colour(target, colour);
   const combat = player.getCombat();
-  if (changed && combat.getTarget() === target) combat.clearInteraction(false);
+  if (changed && combat.getTarget() === target) {
+    combat.clearInteraction(false);
+    // Live turns to the crab for the swing's tick and lets go on the next, also when the
+    // click and the swing share a cycle.
+    player.faceMobileBriefly(target);
+  }
 }
 
 /**

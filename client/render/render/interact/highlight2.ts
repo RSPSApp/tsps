@@ -224,6 +224,36 @@ export function locMap(host: WebGLOsrsRendererHost, { tileX, tileY, worldView }:
         ?? host.getPreferredMapForWorldTile(tileX, tileY);
 }
 
+/** What a loc shows now: the form the player's varbits give it, its size as placed, and the frame its square is at. */
+function locLook(host: WebGLOsrsRendererHost, target: LocHighlightTarget) {
+    const sourceType = host.osrsClient.locTypeLoader.load(target.locId | 0);
+    if (!sourceType || typeof target.locModelType !== "number" || typeof target.locRotation !== "number") return undefined;
+    const shape = target.locModelType & 0x3f, rotation = target.locRotation & 0x3;
+    const locType = (sourceType.transforms && sourceType.transform(host.osrsClient.varManager, host.osrsClient.locTypeLoader)) || sourceType;
+    const size = [Math.max(1, Number(sourceType.sizeX ?? 1)), Math.max(1, Number(sourceType.sizeY ?? 1))];
+    const [sizeX, sizeY] = rotation & 1 ? [size[1], size[0]] : size;
+    const map = locMap(host, target);
+    const localTile = map && host.getMapLocalTile(map, target.tileX, target.tileY);
+    const animated = localTile && animatedLocAt(map, target.locId, target.plane,
+        (localTile.x << 7) + (sizeX << 6), (localTile.y << 7) + (sizeY << 6), locType.id);
+    const seqId = animated ? animated.seqType?.id ?? -1 : locType.seqId ?? -1;
+    const seqFrame = !animated ? 0 : seqId === -1 ? -1 : animated.frame | 0;
+    return { sourceType, locType, shape, rotation, sizeX, sizeY, map, seqId, seqFrame };
+}
+
+/** The loc's models, not placed. The scene turns a diagonal loc as a whole, so its model is the straight one. */
+export function buildLocModels(host: WebGLOsrsRendererHost, target: LocHighlightTarget): Model[] | undefined {
+    const loader = host.getInteractLocModelLoader();
+    const look = loader && locLook(host, target);
+    if (!loader || !look) return undefined;
+    const { locType, shape, rotation, seqId, seqFrame } = look;
+    const parts = shape === LocModelType.NORMAL_DIAGIONAL
+        ? [{ modelType: LocModelType.NORMAL, modelRotation: rotation }]
+        : locModelParts(shape, rotation, () => 0);
+    return parts.flatMap(({ modelType, modelRotation }) =>
+        loader.getModelAnimated(locType, modelType as LocModelType, modelRotation, seqId, seqFrame) ?? []);
+}
+
 /**
  * Each of the loc's models as the scene draws it: one for most locs, two for a wall corner and a
  * double diagonal wall decoration, wall decorations moved out by their wall's displacement
@@ -236,44 +266,13 @@ export function buildLocModelHighlightParts(host: WebGLOsrsRendererHost,
         const locModelLoader = host.getInteractLocModelLoader();
         if (!locModelLoader) return undefined;
 
-        const sourceType = host.osrsClient.locTypeLoader.load(target.locId | 0);
-        let locType = sourceType;
-        if (!locType) return undefined;
-        let sizeX = Math.max(1, Number(locType.sizeX ?? 1));
-        let sizeY = Math.max(1, Number(locType.sizeY ?? 1));
-        if (locType.transforms) {
-            const transformed = locType.transform(
-                host.osrsClient.varManager,
-                host.osrsClient.locTypeLoader,
-            );
-            if (transformed) {
-                locType = transformed;
-            }
-        }
-
-        const rawType =
-            typeof target.locModelType === "number" ? (target.locModelType | 0) & 0x3f : undefined;
-        const rawRotation =
-            typeof target.locRotation === "number" ? (target.locRotation | 0) & 0x3 : undefined;
-        if (rawType === undefined || rawRotation === undefined) {
-            return undefined;
-        }
+        const look = locLook(host, target);
+        if (!look) return undefined;
+        const { sourceType, locType, shape: rawType, rotation: rawRotation, sizeX, sizeY, map, seqId, seqFrame } = look;
 
         const parts = locModelParts(rawType, rawRotation, () => wallDecorDisplacement(host, target));
         const multiple = parts.length > 1;
 
-        if (rawRotation === 1 || rawRotation === 3) {
-            const tmp = sizeX;
-            sizeX = sizeY;
-            sizeY = tmp;
-        }
-        // The frame its square shows now.
-        const map = locMap(host, target);
-        const localTile = map && host.getMapLocalTile(map, target.tileX, target.tileY);
-        const animated = localTile && animatedLocAt(map, target.locId, target.plane,
-            (localTile.x << 7) + (sizeX << 6), (localTile.y << 7) + (sizeY << 6), locType.id);
-        const seqId = animated ? animated.seqType?.id ?? -1 : locType.seqId ?? -1;
-        const seqFrame = !animated ? 0 : seqId === -1 ? -1 : animated.frame | 0;
         const baseEntityX = (target.tileX << 7) + (sizeX << 6);
         const baseEntityZ = (target.tileY << 7) + (sizeY << 6);
         // For world entity overlay locs, sample overworld height (plane 0) — the GPU
@@ -451,6 +450,12 @@ function poseNpcModel(host: WebGLOsrsRendererHost,
         // Under a boat only its flat shape is there to click and outline.
         const flat = host.osrsClient.worldViewManager?.flattenedNpcs?.has(ecsId) === true;
         return { model, sceneX: centerSceneX, sceneZ: centerSceneZ, baseY, cos, sin, flat };
+}
+
+/** The NPC's model as it is posed now, before the scene turns it. */
+export function buildNpcModel(host: WebGLOsrsRendererHost, target: NpcHighlightTarget): { model: Model; flat: boolean } | undefined {
+    const pose = poseNpcModel(host, target);
+    return pose && { model: pose.model, flat: pose.flat };
 }
 
 export function buildNpcModelHighlightTriangles(host: WebGLOsrsRendererHost, 

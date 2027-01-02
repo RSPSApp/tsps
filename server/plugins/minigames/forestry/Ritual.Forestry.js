@@ -1,7 +1,7 @@
 /**
  * Enchantment Ritual, as recorded (rsprox 227/01850, 01855 and 01723; forestry.json `ritual`):
  * - a Dryad appears by the tree (spotanim 2572, sound 7540 at her), and each step five ritual
- *   circles within three tiles of her, each with its spotanim as a map_anim and sound 7549 at the
+ *   circles within three tiles of the tree, each with its spotanim as a map_anim and sound 7549 at the
  *   tree;
  * - she carries headbar 17, sent every 5 ticks and as a step is scored, filling 0 to 60 over the
  *   eight steps (01850);
@@ -41,19 +41,27 @@ function start(site) {
 }
 
 /**
- * Five circles: two colours by two shapes, and one more whose colour and shape are neither, so
- * it alone is odd (as every recorded step was).
+ * Five circles: the odd one, and two pairs. Each pair shares a shape and has two of the three
+ * other colours, or shares a colour and has two of the three other shapes, so only the odd one's
+ * colour and shape are both unique. Recorded: A1 A2 B2 C1 and D4 (rsprox.com
+ * 07fdcaff41544ba8920c20d654e7f47c t3366); the odds of each layout are ours.
  */
 function pickCircles() {
   const colours = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
   const shapes = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
-  const grid = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([c, s]) => [colours[c], shapes[s]]);
-  return { odd: [colours[2], shapes[2]], others: grid };
+  const odd = [colours.pop(), shapes.pop()];
+  const byShape = Math.random() < 0.5;
+  const [shared, rest] = byShape ? [shapes, colours] : [colours, shapes];
+  const others = shared.slice(0, 2).flatMap((same) => {
+    const without = Common.pick(rest);
+    return rest.filter((value) => value !== without).map((value) => (byShape ? [value, same] : [same, value]));
+  });
+  return { odd, others };
 }
 
 function placeCircles(event) {
   const ritual = R();
-  const tiles = Common.freeTiles(event.site, event.dryad.getLocation(), ritual.range).filter((t) => !t.equals(event.dryad.getLocation()));
+  const tiles = Common.freeTiles(event.site, event.site.location, ritual.range, event.site.size).filter((t) => !t.equals(event.dryad.getLocation()));
   if (tiles.length < 5) return false;
   const { odd, others } = pickCircles();
   const all = [odd, ...others].sort(() => Math.random() - 0.5);

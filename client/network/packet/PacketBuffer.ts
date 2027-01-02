@@ -15,6 +15,7 @@
  * - readBits: read n bits using bitmask array
  * - exportIndex: offset = (bitIndex + 7) / 8
  */
+import { cp1252Byte, cp1252Char } from "../../common/cp1252";
 
 /**
  * Precomputed masks: mask[n] = (1 << n) - 1
@@ -242,7 +243,7 @@ export class PacketBuffer {
      */
     writeStringCp1252NullTerminated(str: string): void {
         for (let i = 0; i < str.length; i++) {
-            this.data[this.offset++] = str.charCodeAt(i) & 0xff;
+            this.data[this.offset++] = cp1252Byte(str.charCodeAt(i));
         }
         this.data[this.offset++] = 0;
     }
@@ -253,7 +254,7 @@ export class PacketBuffer {
     writeStringCp1252NullCircumfixed(str: string): void {
         this.data[this.offset++] = 0;
         for (let i = 0; i < str.length; i++) {
-            this.data[this.offset++] = str.charCodeAt(i) & 0xff;
+            this.data[this.offset++] = cp1252Byte(str.charCodeAt(i));
         }
         this.data[this.offset++] = 0;
     }
@@ -672,7 +673,7 @@ export class PacketBuffer {
         if (length === 0) return "";
         let str = "";
         for (let i = 0; i < length; i++) {
-            str += String.fromCharCode(this.data[start + i]);
+            str += cp1252Char(this.data[start + i]);
         }
         return str;
     }

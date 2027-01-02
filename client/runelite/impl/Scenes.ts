@@ -9,6 +9,7 @@ import { animatedLocAt } from "../../render/loc/animatedLocs";
 import { resolveHeightSamplePlaneForLocal } from "../../game/scene/PlaneResolver";
 import type { SceneLoc } from "../../game/scene/SceneGeometry";
 import type { TileFlagMapSquare } from "../../game/scene/TileRenderFlags";
+import { Scene as EngineScene } from "../../rs/scene/Scene";
 import { getMapSquareId } from "../../rs/map/MapFileIndex";
 import { actorsOf } from "./Actors";
 import { CollisionFlag } from "../../common/CollisionFlag";
@@ -18,6 +19,8 @@ import { TileImpl } from "./TileImpl";
 import { type ObjectKind, objectKind, placedSize, TileObjectImpl } from "./TileObjectImpl";
 
 const PLANES = 4;
+/** The local units a step of the height map is. */
+const HEIGHT_STEP = EngineScene.UNITS_TILE_HEIGHT_BASIS;
 /** How many tiles around the scene are drawn too. */
 const PADDING = 40;
 /** The renderers mark the tiles actors stand on, which the game's own client doesn't. */
@@ -34,6 +37,10 @@ type LocSquare = MapSquare & Partial<TileFlagMapSquare> & {
     tileLocTypeRotByLevel?: ArrayLike<number>[];
     locDataChangedListeners?: Set<() => void>;
     getCollisionFlag?(level: number, localX: number, localY: number): number;
+    heightMapData?: Int16Array;
+    /** Of a side, with `borderSize` tiles of the next square on each. */
+    heightMapSize?: number;
+    borderSize?: number;
     locsAnimated?: readonly LocAnimated[];
 };
 
@@ -212,6 +219,25 @@ class Square {
         }
     }
 
+    /** Writes the flags of its tiles and the heights of their corners that the window shows. */
+    ground(window: Window, { settings, heights }: Ground): void {
+        const { heightMapData: data, heightMapSize: size = 0, borderSize: border = 0 } = this.map;
+        for (let localX = Math.max(0, window.x - this.baseX); localX <= this.span; localX++) {
+            const x = this.baseX + localX - window.x;
+            if (x > window.sizeX) break;
+            for (let localY = Math.max(0, window.y - this.baseY); localY <= this.span; localY++) {
+                const y = this.baseY + localY - window.y;
+                if (y > window.sizeY) break;
+                const isTile = localX < this.span && localY < this.span && x < window.sizeX && y < window.sizeY;
+                for (let plane = 0; plane < PLANES; plane++) {
+                    if (isTile) settings[plane][x][y] = this.map.getTileRenderFlag?.(plane, localX, localY) ?? 0;
+                    const at = (localY + border) * size + localX + border;
+                    if (data && localX + border < size && localY + border < size) heights[plane][x][y] = -data[plane * size * size + at] * HEIGHT_STEP;
+                }
+            }
+        }
+    }
+
     change(scenes: Scenes, spawned: boolean, loc: Loc): ObjectChange {
         return { spawned, tile: scenes.tile(this.view, loc.plane, this.worldX(loc.tile), this.worldY(loc.tile)), object: this.object(loc) };
     }
@@ -224,6 +250,9 @@ const paddedWindow = (view: WorldView): Window => {
     const window = windowOf(view), padding = view.isInstance() ? 0 : PADDING;
     return { x: window.x - padding, y: window.y - padding, sizeX: window.sizeX + 2 * padding, sizeY: window.sizeY + 2 * padding };
 };
+
+/** By plane and column, as RuneLite has them. */
+type Ground = { settings: Uint8Array[][]; heights: Int32Array[][] };
 
 type Tiles = { baseX: number; baseY: number; tiles: Tile[][][] };
 
@@ -269,6 +298,7 @@ export class Scenes {
     private readonly gone = new Map<string, Square>();
     private readonly tilesByView = new Map<number, Tiles>();
     private extended?: { scene: Tile[][][]; tiles: Tile[][][] };
+    private readonly groundByView = new Map<number, Ground & { of: string }>();
     private readonly collisionByView = new Map<number, CollisionData[]>();
     /** Goes up with every square that comes, goes or changes. */
     private version = 0;
@@ -552,6 +582,25 @@ export class Scenes {
             this.extended = { scene: tiles, tiles: tiles.map((_, plane) => Array.from({ length: sizeX }, (__, x) => row(plane, x))) };
         }
         return this.extended.tiles;
+    }
+
+    /** The flags and heights of the tiles of `extendedTiles()`. */
+    ground(view: WorldView): Ground {
+        const padding = view.isTopLevel() ? PADDING : 0, scene = windowOf(view);
+        const window = { x: scene.x - padding, y: scene.y - padding, sizeX: scene.sizeX + 2 * padding, sizeY: scene.sizeY + 2 * padding };
+        const of = `${this.squaresVersion()}:${window.x}:${window.y}:${window.sizeX}:${window.sizeY}`;
+        let known = this.groundByView.get(view.getId());
+        if (known?.of !== of) {
+            const planes = <T>(columns: number, column: () => T): T[][] => Array.from({ length: PLANES }, () => Array.from({ length: columns }, column));
+            known = {
+                of,
+                settings: planes(window.sizeX, () => new Uint8Array(window.sizeY)),
+                heights: planes(window.sizeX + 1, () => new Int32Array(window.sizeY + 1)),
+            };
+            for (const { square } of this.squares.values()) if (square.view === view) square.ground(window, known);
+            this.groundByView.set(view.getId(), known);
+        }
+        return known;
     }
 
     /** A tile of the scene's, or a new one for a place it no longer covers. */

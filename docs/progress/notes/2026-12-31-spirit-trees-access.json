@@ -1,0 +1,15 @@
+{
+  "item": "World, NPCs & transport/Spirit trees",
+  "note": "2026-12-31, branch fix/spirit-trees-rsprox-parity: Recheck quest and destination access when choosing and landing, including checked patches and boosted Farming Guild access. Tested in server/tests/spirit-trees.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "notes": "Spirit tree (https://oldschool.runescape.wiki/w/Spirit_tree?oldid=15402282) requires Tree Gnome Village, The Grand Tree for Stronghold departures and boosted 85 Farming for each Guild trip. Checking again at landing is a server safeguard.",
+        "uncovered": [
+          "No live boost expiry or patch removal during travel verified."
+        ]
+      }
+    ]
+  }
+}

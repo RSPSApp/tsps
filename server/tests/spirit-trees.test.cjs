@@ -58,8 +58,16 @@ function traveller(at) {
   const ticks = [[]];
   const log = (entry) => ticks[ticks.length - 1].push(entry);
   const mounts = new Map();
+  let chatOwner;
   const sender = new Proxy({}, {
     get: (target, key) => {
+      if (key === "withChatboxOwner") return (owner, present) => { chatOwner = owner; return present(); };
+      if (key === "getChatboxOwner") return () => chatOwner;
+      if (key === "getChatboxGroupId") return () => -1;
+      if (key === "watchCamera") return () => () => false;
+      if (key === "getMinimapStateWrites") return () => 0;
+      if (key === "getBusyWrites") return () => 0;
+      if (key === "closeChatboxFor") return () => sender.closeSubInterface((162 << 16) | 568);
       if (key === "sendClientScript") return (id, ...args) => (log(`script ${id} ${JSON.stringify(args)}`), sender);
       if (key === "sendSubInterface") return (uid, id) => (mounts.set(uid, { targetUid: uid, groupId: id }), log(`open ${id}`), sender);
       if (key === "mountSubInterface") return (uid, id) => {
@@ -151,10 +159,10 @@ test("choosing a tree: the bark box and the reach, the move two ticks later, the
   runTicks(visit, 2);
   assert.deepEqual(arrived, ["Gnome Stronghold"], "reported once, with the move");
   assert.deepEqual(visit.ticks, [
-    ["close 161:16", "restore chat input", "varbit 20252=2", `chat 115 ${BARK}`, "chatbox 193", 'script 2868 [""]',
+    ["close 161:16", "restore chat input", "varbit 12393=1", "varbit 20252=2", `chat 115 ${BARK}`, "chatbox 193", 'script 2868 [""]',
       "events 193:0 -1..-1 0", "item 193:1 6063 400", `text 193:2 ${BARK_BOX}`, "anim 828"],
     [],
-    ["move 2461,3444,0"],
+    ["move 2461,3444,0", "varbit 6719=0"],
     [`chat 115 ${BARK}`, `item box 6063 ${BARK_BOX}`],
   ]);
   assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false, "free to walk once the box shows");
@@ -186,7 +194,7 @@ test("a trip started on the landing tick takes over: the first trip's box doesn'
   assert.ok(!visit.ticks[1].some((line) => line.startsWith("item box")), "no box from the first trip");
   assert.equal(visit.player.getMovementQueue().isMovementBlocked(), true, "still held for the second trip");
   runTicks(visit, 2);
-  assert.deepEqual(visit.ticks.slice(2), [["move 3185,3508,0"], [`chat 115 ${BARK}`, `item box 6063 ${BARK_BOX}`]]);
+  assert.deepEqual(visit.ticks.slice(2), [["move 3185,3508,0", "varbit 6719=0"], [`chat 115 ${BARK}`, `item box 6063 ${BARK_BOX}`]]);
   assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
 });
 
@@ -387,4 +395,37 @@ test("a landing the player may not go to (a league's locked area) is refused bef
   } finally {
     refuse = false;
   }
+});
+
+test("a checked patch removed after opening or during the reach cannot receive a traveller", () => {
+  quests = [];
+  for (const duringReach of [false, true]) {
+    grown = [{ x: 3059, y: 3257, z: 0 }];
+    const visit = traveller([3185, 3508, 0]);
+    SpiritTrees._test.travelOption({ player: visit.player, object: tree(3184, 3509) });
+    if (!duringReach) grown = [];
+    choose(visit, 187, 3, 6);
+    grown = [];
+    runTicks(visit, 3);
+    assert.equal(visit.ticks.flat().some(line => line.startsWith("move ")), false);
+    assert.equal(visit.player.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(visit.ticks.flat().includes("anim 828"), duringReach);
+  }
+});
+
+test("Farming Guild accepts a boost to 85 and checks it again at landing", () => {
+  quests = [];
+  grown = [{ x: 1253, y: 3750, z: 0 }];
+  for (const level of [84, 85]) {
+    const visit = traveller([3185, 3508, 0]);
+    const skills = visit.player.getSkillManager();
+    skills.setMaxLevel(core.Skill.FARMING, 83).setCurrentLevel(core.Skill.FARMING, 85, false);
+    SpiritTrees._test.travelOption({ player: visit.player, object: tree(3184, 3509) });
+    choose(visit, 187, 3, 10);
+    assert.ok(visit.ticks.flat().includes("anim 828"));
+    skills.setCurrentLevel(core.Skill.FARMING, level, false);
+    runTicks(visit, 3);
+    assert.equal(visit.ticks.flat().includes("move 1252,3750,0"), level === 85);
+  }
+  grown = [];
 });

@@ -7,7 +7,6 @@ import type { Hint } from "../../content/Hints";
 import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
 import type { Camera } from "../Camera";
-import type { HitsplatEventPayload } from "../GameRenderer";
 import type { InputManager } from "../InputManager";
 import type { DrawCall, Program } from "picogl";
 import type { ProgramSource } from "../../render/shaders/ShaderUtil";
@@ -16,12 +15,9 @@ import type { GLRenderer } from "../../widgets/gl/renderer";
 import type { ClickRegistry } from "../../widgets/gl/click-registry";
 import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
-import type { MenuActionData } from "../../ui/menu/menuEvents";
 import type { FontLoader } from "../../widgets/components/TextRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
-import { subscribesTo } from "@runelite/api/events";
 import type { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
-import type { Cs2Vm } from "../../rs/cs2/Cs2Vm";
 import type {
     WebGPUSceneExtension,
     WebGPUSceneExtensionContext,
@@ -313,12 +309,6 @@ export type HealthBarEvent = {
     bar: { id: number; health: number; health2: number; removed?: boolean };
 };
 
-/**
- * A `runelite_callback` a clientscript ran (RuneLite's ScriptCallbackEvent). The event's
- * values are on the VM's stacks (see rs/cs2/sortCallbacks.ts for the sort callbacks).
- */
-export type ScriptCallbackEvent = { eventName: string; vm: Cs2Vm };
-
 /** A widget dragged onto another (RuneLite's WidgetDrag on release). */
 export type WidgetDragEvent = { source: any; target: any };
 
@@ -386,8 +376,6 @@ export interface ClientPlugin {
     roofCutaway?(context: RoofCutawayContext): RoofTile[] | undefined;
     /** A connected standard-mapping controller, each frame; return true to take it over. */
     handleGamepad?(context: GamepadContext): boolean;
-    /** A hitsplat arrived from the server (before it is drawn). */
-    onHitsplat?(event: HitsplatEventPayload): void;
     /** A health bar update arrived from the server. */
     onHealthBar?(event: HealthBarEvent): void;
     /**
@@ -407,21 +395,6 @@ export interface ClientPlugin {
      * which scripts and plugins read, is unchanged.
      */
     widgetDisplayText?(event: WidgetTextEvent): WidgetDisplayText | undefined;
-    /** A menu option is about to be dispatched (RuneLite's MenuOptionClicked); true consumes it. */
-    onMenuOptionClicked?(action: MenuActionData): boolean;
-    /** A clientscript finished, nested calls included (RuneLite's ScriptPostFired). */
-    onScriptFinished?(scriptId: number): void;
-    /**
-     * A clientscript is about to run, before pre-script listeners such as Bank Tags' (RuneLite's
-     * ScriptPreFired with a subscriber priority above theirs).
-     */
-    /**
-     * `vm` is set when the script was invoked by another and its arguments are still on the stacks;
-     * a top-level run gives its arguments as `intArgs` and `objectArgs` instead.
-     */
-    onScriptPreFired?(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]): void;
-    /** A clientscript ran `runelite_callback`. */
-    onScriptCallback?(event: ScriptCallbackEvent): void;
     /** A widget was dropped on another; return true to keep the drag from the server. */
     onWidgetDragComplete?(event: WidgetDragEvent): boolean;
     shouldKeepWorldMenuOpen?(): boolean;
@@ -549,7 +522,7 @@ export class ClientPluginManager {
 
     private implementing(hook: keyof ClientPlugin): ClientPlugin[] {
         let plugins = this.implementers.get(hook);
-        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined && !subscribesTo(plugin, hook))));
+        if (!plugins) this.implementers.set(hook, (plugins = this.plugins.filter((plugin) => plugin[hook] !== undefined)));
         return plugins;
     }
 
@@ -781,16 +754,8 @@ export class ClientPluginManager {
         return this.plugins.some((plugin) => plugin.handleGamepad?.(context) === true);
     }
 
-    onHitsplat(event: HitsplatEventPayload): void {
-        for (const plugin of this.plugins) plugin.onHitsplat?.(event);
-    }
-
     onHealthBar(event: HealthBarEvent): void {
         for (const plugin of this.plugins) plugin.onHealthBar?.(event);
-    }
-
-    onMenuOptionClicked(action: MenuActionData): boolean {
-        return this.implementing("onMenuOptionClicked").some((plugin) => plugin.onMenuOptionClicked!(action) === true);
     }
 
     /** The overhead text after every plugin has had its say, each seeing the last one's text. */
@@ -829,18 +794,6 @@ export class ClientPluginManager {
             result = heights.length ? { text: next.text, lineHeight: Math.min(...heights) } : { text: next.text };
         }
         return result;
-    }
-
-    onScriptFinished(scriptId: number): void {
-        for (const plugin of this.implementing("onScriptFinished")) plugin.onScriptFinished!(scriptId);
-    }
-
-    onScriptPreFired(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]): void {
-        for (const plugin of this.implementing("onScriptPreFired")) plugin.onScriptPreFired!(scriptId, vm, intArgs, objectArgs);
-    }
-
-    onScriptCallback(event: ScriptCallbackEvent): void {
-        for (const plugin of this.plugins) plugin.onScriptCallback?.(event);
     }
 
     onWidgetDragComplete(event: WidgetDragEvent): boolean {

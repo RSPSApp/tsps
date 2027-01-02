@@ -479,6 +479,83 @@ test('a sapling is harder with more players; a late joiner helps but gets nothin
   assert.equal(c.messages.filter((m) => /eligible/.test(m)).length, 1, 'told once');
 });
 
+/** Headbar 6 at each of the 80 resends of a life, every five ticks from 400 ticks left to 5 (rsprox.com, every normal-world sapling). */
+const TIMERS = [
+  60, 59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 51, 50, 49, 48, 48, 47, 46, 45,
+  45, 44, 43, 43, 42, 41, 40, 40, 39, 38, 37, 37, 36, 35, 34, 34, 33, 32, 31, 31,
+  30, 29, 29, 28, 27, 26, 26, 25, 24, 23, 23, 22, 21, 20, 20, 19, 18, 17, 17, 16,
+  15, 15, 14, 13, 12, 12, 11, 10, 9, 9, 8, 7, 6, 6, 5, 4, 3, 3, 2, 1,
+];
+
+/** The 31 feeds of rsprox.com 6f2d023600734880a699d8888b341693, a sapling of 1,800: [tick of its life, hit, headbar 17]. */
+const FEEDS = [
+  [15, 24, 1], [23, 6, 2], [32, 42, 3], [42, 60, 5], [51, 60, 7], [60, 60, 9], [67, 60, 11], [75, 60, 13],
+  [83, 60, 15], [91, 60, 17], [99, 60, 19], [107, 60, 21], [116, 60, 23], [125, 60, 25], [133, 60, 27], [142, 60, 29],
+  [150, 60, 31], [157, 60, 33], [167, 60, 35], [176, 60, 37], [185, 60, 39], [195, 60, 41], [204, 60, 43], [212, 60, 45],
+  [221, 60, 47], [230, 60, 49], [240, 60, 51], [249, 60, 53], [258, 60, 55], [266, 60, 57], [275, 60, 59],
+];
+
+const barsSent = (npc) => npc.getHeadbars().splice(0).map(({ id, fill, endFill, duration }) => [id, fill, endFill, duration]);
+
+test('the bars: both go out every five ticks of the whole life, the timer as recorded (aa7538c2f23b4e1da6a0b4ab8d0e7859, 6f2d023600734880a699d8888b341693)', () => {
+  const event = startEvent('sapling', [fakePlayer(), fakePlayer()]);
+  const { npc } = event;
+  assert.equal(TIMERS.length, 80);
+  TIMERS.forEach((fill, i) => {
+    if (i > 0) {
+      ticks(4);
+      assert.deepEqual(barsSent(npc), [], 'nothing in between');
+      ticks(1);
+    }
+    assert.deepEqual(barsSent(npc), [[6, fill, 0, 12000 - 150 * i], [17, 1, 1, 0]], `${400 - 5 * i} ticks left`);
+  });
+  ticks(5);
+  assert.equal(Sapling.saplings.has(event), false, 'five ticks after the last resend it withers');
+});
+
+test('the progress bar: 1 more than the share rounded down, at the recorded target of 1,800 (two players)', () => {
+  const p = fakePlayer();
+  const event = startEvent('sapling', [p, fakePlayer()]);
+  const { npc } = event;
+  assert.equal(event.target, 1800);
+  event.recipe = [0, 0, 0];
+  // A mulch for each recorded hit: 10%, 40%, 70% and 100% of the recipe.
+  const MULCH = { 6: [1, 2, 3], 24: [0, 1, 2], 42: [0, 0, 1], 60: [0, 0, 0] };
+  const feedHit = (hit) => {
+    if (hit === 18) event.recipe = [0, 1, 4];
+    feedWith(p, event, hit === 18 ? [1, 0, 2] : MULCH[hit]);
+    event.recipe = [0, 0, 0];
+  };
+  barsSent(npc);
+  // aa7538c2f23b4e1da6a0b4ab8d0e7859 t629, t650 and t666: 1, 1 and 2, sent once with each hit.
+  for (const [hit, total, fill] of [[6, 6, 1], [18, 24, 1], [6, 30, 2]]) {
+    feedHit(hit);
+    assert.equal(event.progress, total);
+    assert.deepEqual(barsSent(npc), [[17, fill, fill, 0]]);
+    assert.equal(npc.isHealthBarHidden(), true, 'the splat brings no second bar');
+  }
+  event.progress = 0;
+  let now = 0;
+  for (const [at, hit, fill] of FEEDS) {
+    ticks(at - now);
+    now = at;
+    feedHit(hit);
+    // On a resend tick too the bar shows the progress after the feed.
+    assert.deepEqual(barsSent(npc).filter(([id]) => id === 17).at(-1), [17, fill, fill, 0], `tick ${at}, ${event.progress} of 1,800`);
+  }
+});
+
+test('the progress bar never passes its width: the feed that saves the sapling', () => {
+  const p = fakePlayer();
+  const event = startEvent('sapling', [p, fakePlayer()]);
+  event.recipe = [0, 0, 0];
+  event.progress = 1790;
+  barsSent(event.npc);
+  feedWith(p, event, [0, 0, 0]);
+  assert.deepEqual(barsSent(event.npc), [[17, 60, 60, 0]]);
+  assert.equal(event.over, true);
+});
+
 test('not saved in 400 ticks: it withers', () => {
   const p = fakePlayer();
   const event = startEvent('sapling', [p]);

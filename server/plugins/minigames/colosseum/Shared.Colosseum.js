@@ -7,6 +7,7 @@
  * docs/fortis-colosseum.md records the live capture these ids and tiles come from.
  */
 
+const { closeFade } = require("../../world/AtmosphereOverlay");
 const { playsOwnSong } = require("../../quests/QuestScenes");
 
 const state = { api: null, core: null };
@@ -196,6 +197,9 @@ const ATTR = {
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const FADE_CYCLES = 50;
+/** The fade closes this long after the screen opens; into the arena, as Minimus has spoken (rsprox.net 1227 t258, t333 and t1029, 1242 t113 and t376, normal world). */
+const FADE_CLOSE_TICKS = 2;
+const ARENA_FADE_CLOSE_TICKS = 6;
 
 function loc({ x, y, z = 0 }) {
   const { Location } = core();
@@ -359,24 +363,26 @@ function minimusSays(player, variant, npc = null) {
   return request.handled;
 }
 
-function fade(player, out) {
+function fade(player, out, closeTicks = FADE_CLOSE_TICKS) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, {
     postScripts: [{ scriptId: SCRIPT.FADE, args }],
   });
+  if (!out) closeFade(core(), player, closeTicks);
 }
 
 /** Fades out, runs `action` two ticks later while the screen is black, then fades back in. */
-function fadeMove(player, action) {
+function fadeMove(player, action, closeTicks = FADE_CLOSE_TICKS) {
   fade(player, true);
   later(player, 2, () => {
     action();
-    fade(player, false);
+    fade(player, false, closeTicks);
   });
 }
 
 module.exports = {
   bind, core, api,
+  ARENA_FADE_CLOSE_TICKS,
   LOBBY, CITY, LOBBY_RESPAWN, ARENA, ARENA_START, MINIMUS_START, ARRIVAL_WALK, ARRIVAL_FACE, SOL_SEAT,
   NPC, OBJECT, VARP, VARBIT, INTERFACE, COMPONENT, SCRIPT, RANKS, BANK_GLORY,
   FINAL_WAVE, WAVES_BEFORE_SOL, ATTR, SOUND, MUSIC, MUSIC_WAVE_FADES, MUSIC_NO_FADES,

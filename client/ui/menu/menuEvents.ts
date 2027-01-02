@@ -28,8 +28,8 @@ let dispatchDepth = 0;
 /** Above 0 while a click `hooks` has already seen is carried out. */
 let posted = 0;
 /**
- * RuneLite's MenuOptionClicked for the client plugins, beside the native hooks: each sees a click
- * before it is dispatched, and returning true consumes it (nothing goes to the server).
+ * Each sees a click before it is dispatched, and returning true consumes it (nothing goes to the
+ * server). The client adds none: plugins use MenuOptionClicked, and tests watch clicks here.
  */
 export const menuClickListeners = new Set<(action: MenuActionData) => boolean>();
 export function setMenuEventHooks(next: MenuEventHooks | undefined): () => void {

@@ -1,0 +1,68 @@
+{
+  "item": "Bosses/Doom of Mokhaiotl",
+  "note": "2027-01-02, branch fix/gaps21-doom: rock-piece counts from delve 6 use the recorded ranges instead of the one-more-a-delve climb. Debris projectiles (3388-3395) per split (3386/3387) counted in rsprox recordings 1164/1168 (Leagues VI) and 3285/3342/3343 (Grid Master): delve 6 = 18-21, delve 7 = 20-24, delve 8 first rock = 22-26 with the second rock 15-20, delve 9+ first rock = 21-24 (second still 15-20). The count is uniform in the range; the uniform distribution is assumed (too few throws to measure one). No normal-world recording at delves 6+ was found, so the item's normal-world capture request stands. Verified by server/tests/doom.test.cjs (ranges at delves 6-9 and 20, and a double throw's two bursts). Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "237/01164",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-22",
+            "worldActivity": "Leagues VI world 626",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Delve 6 rock counts 18, 21, 20 and delve 7 counts 21, 21 (t1733, t3387), debris projectiles per split."
+            ]
+          },
+          {
+            "id": "237/01168",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-23",
+            "worldActivity": "Leagues VI world 626",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Delve 6 counts 21, 19, 19, 18; delve 7 counts 22, 20, 24, 21, 21, 23; delve 8 double throws first/second 26/16, 22/18, 23/19."
+            ]
+          },
+          {
+            "id": "234/03285",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-16",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Delve 7 count 23 (t9392); delve 8 double throw 24/20 (t9658)."
+            ]
+          },
+          {
+            "id": "235/03342",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-10-30",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Double throws at delves 39/41/47/49: first/second 22/20, 24/15, 22/18, 21/17."
+            ]
+          },
+          {
+            "id": "235/03343",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-10-31",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Delve 6 count 19 (t420), delve 7 count 24 (t470), delve 8 double throw 24/19 (t533), delve 9 double throw 24/18 (t568)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

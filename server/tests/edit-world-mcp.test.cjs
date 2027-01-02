@@ -125,6 +125,10 @@ function terrainTestSetup(dir = fs.mkdtempSync(path.join(os.tmpdir(), "edit-terr
       getRegion: () => ({ terrainData: baseTerrain, objectData: baseObjects }),
     },
     MapRegionReplacementManager: {
+      rollbackPoint(regionId) {
+        const prior = stored.get(regionId);
+        return () => prior ? stored.set(regionId, prior) : stored.delete(regionId);
+      },
       getReplacementMapData: (regionId) => stored.get(regionId) ?? null,
       replaceMapRegionData: (regionId, terrainData, objectData, source) => {
         stored.set(regionId, { terrainData, objectData, source });
@@ -400,7 +404,9 @@ test("a failed second terrain region restores the first and saves no layer", asy
   const second = (51 << 8) | 50;
   const terrainData = emptyTerrainBytes(true);
   const objectData = Uint8Array.of(4, 5, 6);
-  manager.replaceMapRegionData(first, terrainData, objectData, "editor");
+  manager.replaceMapRegionData(first, terrainData, objectData, "A, B");
+  const prior = stored.get(first);
+  prior.layers = new Map([["A", {}], ["B", {}]]);
   const replace = manager.replaceMapRegionData;
   manager.replaceMapRegionData = (id, ...args) => {
     if (id === second) throw new Error("injected failure");
@@ -409,7 +415,7 @@ test("a failed second terrain region restores the first and saves no layer", asy
   const result = await callRaw("paint_ground", { x1: 3263, y1: 3218, x2: 3264, y2: 3218, overlay: 5 });
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /injected failure/);
-  assert.deepEqual(stored.get(first), { terrainData, objectData, source: "editor" });
+  assert.equal(stored.get(first), prior);
   assert.equal(stored.has(second), false);
   assert.equal(fs.existsSync(path.join(data, "map-edits")), false);
 });

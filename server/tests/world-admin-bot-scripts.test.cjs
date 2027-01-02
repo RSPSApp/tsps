@@ -61,13 +61,13 @@ function fake() {
   return { api, calls, state };
 }
 
-async function request(api, method, pathname, body) {
+async function request(api, method, pathname, body, routes = scriptBotRoutes) {
   const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
   Object.assign(req, { method, url: pathname, headers: { "content-type": "application/json", origin: "http://localhost:49600", host: "localhost:49600", "sec-fetch-site": "same-origin" } });
   let status = 0;
   let text = "";
   const res = { headersSent: false, writeHead(code) { status = code; this.headersSent = true; return this; }, setHeader() {}, end(chunk) { text += chunk ?? ""; } };
-  const handled = await scriptBotRoutes(req, res, new URL(pathname, "http://localhost:49600"), api);
+  const handled = await routes(req, res, new URL(pathname, "http://localhost:49600"), api);
   return handled ? { status, body: text ? JSON.parse(text) : null } : null;
 }
 
@@ -197,10 +197,17 @@ test("overview, run on bots or players, plans saved, previewed, run on players a
   api.emitCustomEvent = (name, event) => (extra[event?.action] && name === "bots:control" ? (calls.push(event), (event.result = extra[event.action](event))) : base(name, event));
   api.core = { World: { getPlayers: () => [{ getUsername: () => "Ann", getDisplayName: () => "Ann", isPlayerBot: () => false }, { getUsername: () => "sb1", isPlayerBot: () => true }] } };
 
+  const safe = { tags: ["safe"], minX: 1, maxX: 5, minY: 2, maxY: 9, z: 0 };
+  api.core.WorldDefinition = { getWorldDefinition: () => ({ zones: [safe, { tags: ["pvp"] }] }) };
   const overview = (await request(api, "GET", "/api/bot-scripts/overview")).body;
+  assert.deepEqual(overview.safeZones, [safe]);
+  assert.equal(overview.globalPvp, true);
+  api.core.WorldDefinition = { getWorldDefinition: () => ({ zones: [{ ...safe, tags: ["pvp"] }] }) };
+  assert.equal((await request(api, "GET", "/api/bot-scripts/overview")).body.globalPvp, false);
   assert.deepEqual(overview.players.map((p) => [p.username, p.bot]), [["Ann", false], ["sb1", true]]);
   assert.equal(overview.scripts[1].params.radius.default, 6);
   assert.equal(overview.plans[0].id, "crew");
+  assert.ok(overview.wildernessHotspots.some(spot => spot.id === "edge_low" && spot.area.minX < spot.anchor.x));
 
   const onBots = (await request(api, "POST", "/api/bot-scripts/run", { script: "roam", params: { radius: 9 }, target: "bots", count: 2, location: { x: 3200, y: 3200, z: 0 } })).body;
   assert.deepEqual(onBots.spawned, ["new0", "new1"]);
@@ -412,4 +419,63 @@ test("world: every player online with its run and path; player: one player's sta
   assert.equal(detail.body.inventory[0].name, "Coins");
   await assert.rejects(request(api, "GET", "/api/bot-scripts/player?name=Nobody"), /not online/);
   await assert.rejects(request(api, "GET", "/api/bot-scripts/player?name=%20"), /Name a player/);
+});
+
+test("stopped local world edits persisted plans and startup, refuses runs and racing writes", async t => {
+  const { offlineBotRoutes } = require("../scripts/bot-catalog.cjs");
+  const Plans = require("../plugins/player-sdk/plan/Plans.PlayerSdk");
+  const { useEnvFiles } = require("../plugins/tools/worldadmin/BotScripts.WorldAdmin");
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "offline-plans-"));
+  const before = process.env.BOT_PLANS_RUN;
+  const oldFile = Plans._state.file;
+  t.after(() => {
+    Plans.reset();
+    Plans._state.file = oldFile;
+    useEnvFiles(null);
+    if (before === undefined) delete process.env.BOT_PLANS_RUN; else process.env.BOT_PLANS_RUN = before;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const file = Plans._state.file = path.join(dir, "bot-plans.json");
+  useEnvFiles([path.join(dir, "server.env"), path.join(dir, ".env")]);
+  let stopped = true;
+  const imported = path.join(dir, "imported");
+  const call = (path, body) => request(() => stopped, body ? "POST" : "GET", "/api/bot-scripts/" + path, body,
+    (...args) => offlineBotRoutes(...args, imported));
+  const overview = (await call("overview")).body;
+  assert.ok(overview.plans.some(plan => plan.id === "castle-wars"));
+  assert.deepEqual(overview.bots, []);
+  assert.equal(typeof overview.globalPvp, "boolean");
+  assert.ok(overview.safeZones.every(zone => zone.tags.includes("safe")));
+  const plan = { id: "offline", name: "Offline", rows: [{ script: "roam", count: 3 }] };
+  await call("plan/put", { plan });
+  await call("plan/update", { id: plan.id, changes: { name: "Edited" } });
+  assert.equal(JSON.parse(fs.readFileSync(file)).plans[0].name, "Edited");
+  await call("startup", { run: [{ id: plan.id, now: true }] });
+  assert.match(fs.readFileSync(path.join(dir, ".env"), "utf8"), /BOT_PLANS_RUN=offline:now/);
+  assert.equal(await call("plan/run", { id: plan.id }), null);
+  await assert.rejects(call("plan/put", { plan: { ...plan, rows: [{ script: "no_such_script" }] } }), { status: 400 });
+  t.after(() => Plans.pluginsLoaded({}));
+  const plugin = path.join(imported, "sample");
+  fs.mkdirSync(plugin, { recursive: true });
+  const template = { id: "example", name: "Example", category: "world", rows: [{ script: "example_worker", count: 10 }] };
+  fs.writeFileSync(path.join(plugin, "plugin.json"), JSON.stringify({ format: 1, id: "sample", name: "Example", botPlans: [template] }));
+  fs.writeFileSync(path.join(plugin, "Example.plugin.js"), "throw Error('must not execute')");
+  const listed = (await call("overview")).body;
+  assert.equal(listed.plans.find(p => p.id === template.id).source, "default");
+  assert.ok(!listed.scripts.some(s => s.id === "example_worker"));
+  const edited = (await call("plan/update", { id: template.id, changes: { name: "Edited example" } })).body;
+  assert.equal(edited.plans.find(p => p.id === template.id).source, "edited");
+  await call("plan/delete", { id: template.id });
+  assert.ok(!(await call("overview")).body.plans.some(p => p.id === template.id));
+  const pending = call("plan/delete", { id: plan.id });
+  stopped = false;
+  await assert.rejects(pending, { status: 409 });
+  stopped = true;
+  assert.ok((await call("overview")).body.plans.some(p => p.name === "Edited"));
+  await call("plan/delete", { id: plan.id });
+  assert.deepEqual((await call("startup")).body.run, []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)).plans, []);
+  fs.writeFileSync(file, "broken");
+  await assert.rejects(call("plan/put", { plan }), { status: 409 });
+  assert.equal(fs.readFileSync(file, "utf8"), "broken");
 });

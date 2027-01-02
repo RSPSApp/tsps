@@ -50,7 +50,9 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   [rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t2186-2755 and
   [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t7889-8251. Wiki: the dagger, holy water's lines, and that
   the heroes stay beaten. Ours: the drains' remainders, bolt hits of 1 to 20, the dagger's rate, when he or a hero leaves.
-- **Yommi tree and totem:** capture t7200-8180. Wiki: 45 Herblore, a seed's chance of growing, 50 Woodcutting and a rune axe, the log table. Ours: the
+- **Yommi tree and totem:** capture t7200-8180. The bowl, and the pole replaced:
+  [e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t2116-2123 and t2753-2766,
+  [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t7803-7809 and t8247-8263. Wiki: 45 Herblore, a seed's chance of growing, 50 Woodcutting and a rune axe, the log table. Ours: the
   rot time past the sapling (53 ticks, the sapling's), one tree per player.
 
 ## Not built
@@ -110,6 +112,24 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   A server stop that is called off ends the fight if it falls in a hero's last lines, in the gap before the demon is back or in
   the demon's own last lines. Whoever was beaten stays beaten and the totem carries on from there. A player who dies on the
   tick the demon falls has not won: the stage stays 32 and he is fought again.
+- **fixed** (2027-01-01) Watering the sapling and replacing the pole took the first bowl or totem in the pack, not the one used, and
+  the empty bowl stayed in its slot; live puts it in the first free one. Replacing the pole came a tick after the Continue,
+  `busy` was not held while the pole's box was up, and Gujuo stood by the pole without a word. The pole is now replaced on the
+  Continue, or on the second tick after the box for a Continue on the first (t8157-8159). Gujuo
+  walks up and speaks first to a player who stands still; one on the move, as in e3c9417b, hears nothing until they talk to him or stop. **Ours:** with a box or window up he waits to be talked to.
+  Inferred: the slot with two bowls or totems in the pack (the recordings show only that the slot clicked is the one emptied),
+  and that he speaks once the player stops (189a3dd8 t3673-3676 has it after the bullroarer). Where he comes out
+  varies in live: two tiles west and four north of the player in e3c9417b and fa746e61, three east and two north in the capture
+  (t8159), from the same player tile as in e3c9417b. **Ours:** always the first of these.
+- **fixed** (2027-01-01) A seed dropped while it was being planted still grew a tree, and a watering cut short by a death, a teleport
+  or a server stop cost the water for nothing. A logout while the seed or the sapling grows left the tree's loc in the server until a
+  restart; it is now only saved, and shown at the next login. **Ours:** no recording shows any of these.
+- **open** The pole's two other faces show to everybody near it in live (fee5a648 t17610-17676); here only to the player.
+- **open** With the pole replaced Gujuo takes the germinated seeds left in the pack; the
+  [Wiki](https://oldschool.runescape.wiki/w/Legends%27_Quest?oldid=15443066) says "even from your bank".
+- **open** After the bullroarer he waits to be talked to, as in the capture; in public recordings he speaks first on four such visits
+  to a player who stands or comes to stand (827919fb t1329, t3640 and t5210; 189a3dd8 t3676).
+- **open** A gold bowl used on Gujuo, and Empty on a full bowl, take the first bowl in the pack.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

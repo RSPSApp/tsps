@@ -535,6 +535,7 @@ function triggerRows({ script, trigger, params = {}, count, at, countSet = false
     return {
       script, count: countSet && Number.isInteger(count) && count > 0 && templates.length === 1 ? count : Math.max(1, Number(template.count) || 1),
       params: { ...(template.params ?? {}), ...own }, location,
+      ...(template.spawnHotspot ? { spawnHotspot: template.spawnHotspot } : {}),
       ...(template.prefix ? { prefix: template.prefix } : {}), ...(template.setup ? { setup: template.setup } : {}),
     };
   });

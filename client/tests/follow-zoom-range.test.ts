@@ -18,7 +18,7 @@ function distance(backend: string, range?: [number, number], viewportHeight = 33
                 getIndexForServerId: () => 0, size: () => 1,
                 getX: () => 64, getY: () => 64, getLevel: () => 0, getWorldViewId: () => -1,
             },
-            clientPlugins: { handleCameraFollow: () => false, hdEnabled: () => false, isStretchingResizable: () => false },
+            clientPlugins: { handleCameraFollow: () => false, cameraFollowTarget: () => undefined, hdEnabled: () => false, isStretchingResizable: () => false },
         },
         playerPosUni: new Float32Array(2), mapDataLoadedNotified: true,
         mapManager: { getMapForWorldTile: () => undefined },

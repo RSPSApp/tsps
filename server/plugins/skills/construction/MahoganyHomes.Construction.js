@@ -128,6 +128,7 @@ const CRATE = [
   ["softclay", 46, 10], ["softclay", 47, 10], ["softclay", 48, 5], ["steel_bar", 23, 5], ["steel_bar", 24, 20],
   ["steel_bar", 25, 5], ["plank_teak", 15, 20], ["plank_teak", 16, 4],
 ].map(([name, amount, weight]) => [Ids.obj(name), amount, weight]);
+const MAX_STACK_AMOUNT = 0x7fffffff;
 
 const HOME_BY_KEY = new Map(HOMES.map(home => [home.key, home]));
 const HOTSPOT_BY_LOC = new Map(HOMES.flatMap(home => home.hotspots.map(hotspot => [hotspot.loc, { home, hotspot }])));
@@ -624,14 +625,25 @@ function shopClick(event) {
   player.getPacketSender().sendConfig(POINTS_VARP, points - reward.cost);
 }
 
+/** What a crate's entry is given as: banknotes. */
+function crateReward(itemId) {
+  const noted = ItemDefinition.forId(itemId)?.getNoteId?.() ?? -1;
+  return noted > 0 ? noted : itemId;
+}
+
 function openCrate(event) {
   const player = event.player;
+  const inventory = player.getInventory();
+  // The loot is one stack and takes the crate's slot, so only a stack at its limit has no room for it. Every roll is asked
+  // for, not only the one made, so that a refusal can't be rolled again. The line is the loot containers' in OpenableItems.
+  if (CRATE.some(([itemId, amount]) => inventory.getAmount(crateReward(itemId)) + amount > MAX_STACK_AMOUNT)) {
+    return player.sendMessage("You don't have enough inventory space to open that."), true;
+  }
   const total = CRATE.reduce((sum, [, , weight]) => sum + weight, 0);
   let roll = Math.random() * total;
   const [itemId, amount] = CRATE.find(([, , weight]) => (roll -= weight) < 0) ?? CRATE[0];
-  const noted = ItemDefinition.forId(itemId)?.getNoteId?.() ?? -1;
-  player.getInventory().delete(event.itemId, 1);
-  player.getInventory().adds(noted > 0 ? noted : itemId, amount);
+  inventory.deleteAtSlot(event.slot, 1); // the clicked crate, not the first in the pack
+  inventory.adds(crateReward(itemId), amount);
   return true;
 }
 

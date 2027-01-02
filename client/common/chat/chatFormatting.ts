@@ -8,6 +8,8 @@
  *   - Remaining text is sent as the message.
  */
 
+import { isHighCp1252 } from "../cp1252";
+
 export type PublicChatFormatting = {
     text: string;
     colorId: number;
@@ -154,6 +156,8 @@ export function isValidChatChar(char: string): boolean {
     // Chat travels as one CP-1252 byte per character. Its printable upper half (160-255: accented
     // letters, ñ, ß, ¡, ¿, £, ...) is the same as Unicode's, and the game client accepts it too.
     if (code >= 160 && code <= 255) return true;
+    // The rest of CP-1252 ("€", "œ", "™").
+    if (code > 255) return isHighCp1252(code);
 
     const allowed = " !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
     return allowed.includes(char);

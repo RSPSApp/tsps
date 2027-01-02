@@ -1,7 +1,7 @@
 import { Point } from "@runelite/api/Point";
 import { DynamicObject } from "@runelite/api/DynamicObject";
 import { Perspective } from "@runelite/api/Perspective";
-import { Renderable } from "@runelite/api/Renderable";
+import { ObjectRenderable, type Renderable } from "@runelite/api/Renderable";
 import type { DecorativeObject, GameObject, GroundObject, TileObject, WallObject } from "@runelite/api/TileObject";
 import { TOPLEVEL_WORLD_VIEW, type WorldView } from "@runelite/api/WorldView";
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
@@ -14,6 +14,7 @@ import { LocModelType } from "../../rs/config/loctype/LocModelType";
 import { defaultLocSequence } from "../../render/loc/animatedLocs";
 import type { LocAnimated } from "../../render/loc/LocAnimated";
 import { projectedHull } from "./convexHull";
+import { ModelImpl } from "./ModelImpl";
 
 export type ObjectKind = "wall" | "decoration" | "game" | "ground";
 
@@ -141,7 +142,11 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
             const own = drawn ? defaultLocSequence(drawn) : -1;
             return own >= 0 ? own : defaultLocSequence(type);
         };
-        return type.transforms || defaultLocSequence(type) >= 0 || playing() >= 0 ? new DynamicObject(playing) : new Renderable();
+        const model = (): ModelImpl | null => {
+            const first = this.client.sceneGeometry?.locModels?.(this.loc)?.[0];
+            return first ? new ModelImpl(first) : null;
+        };
+        return type.transforms || defaultLocSequence(type) >= 0 || playing() >= 0 ? new DynamicObject(playing, model) : new ObjectRenderable(model);
     }
 
     getSceneMinLocation(): Point {

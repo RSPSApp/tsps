@@ -177,14 +177,16 @@ test("a pre-change unmarked instance save still round trips through Lumbridge wi
 // Main's Chambers classifier plus all three antipoisons in cache enum 1666.
 // Exercise every dose and the non-storage items too, in batches that fit a pack.
 const range = (first, last) => Array.from({ length: last - first + 1 }, (_, i) => first + i);
-const supplies = [...range(25754, 25765), ...range(20799, 20801), ...range(20853, 20898),
-  ...range(20900, 20996), ...range(21036, 21042)];
-const kept = [WHIP, 995, 20997, 20899]; // coins, twisted bow and dark journal
+// A later solo capture walks out with the Houndmaster's diary and the dark journal: the seven books are kept.
+const books = [20886, 20888, 20890, 20893, 20895, 20897, 20899];
+const supplies = [...range(25754, 25765), ...range(20799, 20801), ...range(20853, 20996), ...range(21036, 21042)]
+  .filter((id) => !books.includes(id));
+const kept = [WHIP, 995, 20997, ...books]; // coins and twisted bow
 
 for (const save of [false, true]) {
   test(`all raid supplies including antipoisons stay behind on ${save ? "shutdown recovery" : "ejection"}`, async (t) => {
-    for (let i = 0; i < supplies.length; i += 24) {
-      const batch = supplies.slice(i, i + 24);
+    for (let i = 0; i < supplies.length; i += 18) {
+      const batch = supplies.slice(i, i + 18);
       const { leader, clients: [, second] } = await asked(t, 2);
       await answer(leader);
       cox.ticks(1);
@@ -197,7 +199,7 @@ for (const save of [false, true]) {
       cox.ticks(6);
       assert.equal(outside(out), true);
       assert.deepEqual(batch.filter((id) => cox.amount(out, id)), []);
-      assert.deepEqual(kept.map((id) => cox.amount(out, id)), [1, 1, 1, 1]);
+      assert.deepEqual(kept.filter((id) => cox.amount(out, id) !== 1), []);
     }
   });
 }

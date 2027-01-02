@@ -37,6 +37,6 @@ class M6SocialTest {
     }
 
     private companion object {
-        const val TEXT = "hello through the gateway"
+        const val TEXT = "hello \u20ac5 \u0153uf through the gateway" // "€5 œuf"
     }
 }

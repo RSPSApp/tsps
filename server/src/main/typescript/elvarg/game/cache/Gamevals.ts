@@ -1,6 +1,7 @@
 import { CacheIndexDat2 } from "./codec/rs/cache/CacheIndex";
 import { FileStore } from "./codec/rs/cache/store/FileStore";
 import { CachePipeline } from "./CachePipeline";
+import { fromCp1252 } from "../../util/ClientText";
 
 /**
  * Gamevals: the names Jagex ships in the OSRS cache for its own ids (index 24), the names
@@ -53,7 +54,7 @@ export interface GamevalInterface {
 function readString(data: Int8Array, offset: number): [string, number] {
     let end = offset;
     while (end < data.length && data[end] !== 0) end++;
-    return [Buffer.from(data.buffer, data.byteOffset + offset, end - offset).toString("latin1"), end + 1];
+    return [fromCp1252(new Uint8Array(data.buffer, data.byteOffset + offset, end - offset)), end + 1];
 }
 
 /** An interface file: its name, then (u16 component, string) pairs until 0xFFFF. */

@@ -135,7 +135,7 @@ async function millSongs(t, stage, before = () => {}) {
   await tick();
   const entered = songs();
 
-  const sigmund = cast([SIGMUND, SIGMUND_2]), at = sigmund.getLocation();
+  const sigmund = cast([SIGMUND]), at = sigmund.getLocation();
   p.moveTo(new core.Location(at.getX() + 3, at.getY(), 0));
   await until(() => cast([SIGMUND_2]), 'the fight began');
   PM.emitNpcBeforeDeath({ npc: sigmund, npcId: sigmund.getId(), killer: p });

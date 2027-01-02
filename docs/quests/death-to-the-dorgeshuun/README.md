@@ -48,12 +48,14 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     on live is not known). With the guards dead she walks up to Sigmund by herself and shoots him from three tiles, and he
     prays on that tick, with area sound 2677. Ours: a death with all three guards dead brings them back too (the recorded
     ones follow one and two), and the guards stand still until they see the player, where live's wander. After the ladder
-    or a logout the dead guards stay dead: no recording or Wiki page shows them then. The Wiki (oldid 15445042) notes that
-    who leaves at once cannot go back down until a new login; ours lets them.
+    or a logout the dead guards stay dead and Sigmund confronts the player again, as before: no recording shows it. The
+    Wiki's transcript (oldid 15399471) has only Zanik's line for going back in, which hints that he is silent then too.
+    Its quest page (oldid 15445042) notes that who leaves at once cannot go back down until a new login; ours lets them.
   - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.
-  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`, `death-to-the-dorgeshuun-fight-recorded`.
+  Test: `qh728-q018`, `ham-storeroom`, `dorgeshuun-optional-tour`, `death-to-the-dorgeshuun-fight-recorded`,
+  `second-dorgeshuun-return`.
 - **fixed (source and test level; played with a real player and native clicks in a probe)** The quest runs on the
   re-imported transcript (osrsreboxed-db, Wiki revision 15399471): `npc-dialogues.json` and `npc-dialogue-index.json`
   differ from the previous import only in this page's record and its 29 index entries. The nine lines the units once

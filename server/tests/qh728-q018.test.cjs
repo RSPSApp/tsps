@@ -310,10 +310,10 @@ function fight(t) {
   const ctx = { script: Object.assign(steps(), { chatOpen: () => false }), stagehand, follower: { sync: noop },
     advance: (_, to) => { stage = Math.max(stage, to); }, millGuards: () => mask, setMillGuards: (_, next) => { mask = next; } };
   const made = createFight({ core }, ctx, () => state);
-  const start = (returning) => {
+  const start = () => {
     state = { cast: { zanik: fighter(N.ZANIK_7, 2003, 5086) } };
     state.cast.zanik.__questSceneOwner = p;
-    made.place(p, state, returning);
+    made.place(p, state);
     return state;
   };
   return { made, p, start, spoken, solid, later, mask: () => mask, stage: () => stage };
@@ -385,13 +385,13 @@ test('q018 the mill trapdoor is shut before the last chapter, and left to its re
   }
 });
 
-test('q018 a dead guard stays dead until the player dies, and Sigmund escapes instead of dying, once', () => {
+test('q018 a dead guard stays dead, and Sigmund escapes instead of dying, once', () => {
   const f = fight(), first = f.start();
   f.made.tick(f.p, first);
   const { guard1 } = first.cast;
   f.made.guardDied({ npc: guard1 }); f.made.guardDied({ npc: guard1 });
   assert.equal(f.mask(), 0b010);
-  const state = f.start(true), { sigmund, zanik } = state.cast;
+  const state = f.start(), { sigmund, zanik } = state.cast;
   assert.deepEqual(Object.keys(state.cast).sort(), ['guard0', 'guard2', 'sigmund', 'zanik'], 'back down the ladder');
   f.made.tick(f.p, state);
   for (const npc of [zanik, sigmund, sigmund]) {
@@ -401,7 +401,7 @@ test('q018 a dead guard stays dead until the player dies, and Sigmund escapes in
     assert.equal(npc.getHitpoints(), 1);
   }
   assert.equal(f.stage(), STAGE.SIGMUND_DEFEATED);
-  assert.equal(f.spoken.length, 2, 'one confrontation, and one farewell');
+  assert.equal(f.spoken.length, 3, 'two confrontations and one farewell');
   assert.equal(state.cast.guard0, undefined, 'his guards go with him');
   assert.equal(f.solid.get(zanik), false);
   const stranger = { npc: fighter(N.SIGMUND, 1, 1) };

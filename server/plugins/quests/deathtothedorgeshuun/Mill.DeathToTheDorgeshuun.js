@@ -299,7 +299,7 @@ function createMill(api, ctx) {
     const zanik = stagehand.actor(state, "zanik", stage >= STAGE.MILL ? N.ZANIK_10 : N.ZANIK_7, [2023, 5088, 0], [2023, 5083]);
     zanik?.setFollowing(player);
     if (stage >= STAGE.MACHINE_SMASHED) Scenes.loc(state.scene, { id: O.BROKEN_DRILLING_MACHINE, ...MACHINE });
-    if (stage <= STAGE.MILL) fight.place(player, state, stage === STAGE.MILL);
+    if (stage <= STAGE.MILL) fight.place(player, state);
     ctx.sync(player);
     const loop = () => {
       stagehand.at(player, state, 1, loop);

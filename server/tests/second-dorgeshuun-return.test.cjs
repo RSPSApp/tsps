@@ -9,6 +9,8 @@ const h = require("./quest-capture-harness.cjs");
 const { STAGE, BIT } = require("../plugins/quests/deathtothedorgeshuun/Script.DeathToTheDorgeshuun");
 
 const GUARDS_DEAD = 2283;
+/** What a death in the cellar adds to the guards' bits (1, 2 and 4). */
+const DIED = 8;
 const SHOT = 5998, CLIMB = 828;
 const BACK = /^\S+! Thank goodness you're all right!/;
 const FOUL = "Saradomin protect me from this foul goblin!";
@@ -56,8 +58,8 @@ const attack = (f, npc) => send(f, { type: "npc_option", index: npc.getIndex(), 
 const goOn = (f) => send(f, { type: "dialogue_continue", widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
 function kill(f, npc) { npc.getCombat().addDamage(f.player, npc.getHitpoints()); npc.setHitpoints(0); npc.appendDeath(); until(f, () => !npc.isRegistered(), "his end"); }
 
-// A death leaves no guard counted as dead (the real one is in death-to-the-dorgeshuun-fight-recorded.test.cjs).
-function actor(t, { mask = 0, stage = STAGE.MILL } = {}) {
+// As a death leaves it (the real one is in death-to-the-dorgeshuun-fight-recorded.test.cjs).
+function actor(t, { mask = DIED, stage = STAGE.MILL } = {}) {
   const f = h.actor(t, {
     stage, at: [3230, 3285, 0], done: ["the_lost_tribe", "tears_of_guthix"],
     attributes: { "account:onboarded": true, "quest.death_to_the_dorgeshuun.bits": BITS, "death-to-the-dorgeshuun:mill-guards-dead": mask },
@@ -137,7 +139,7 @@ test("his prayer against Zanik is heard as area sound 2677 from his tile (A 7752
   assert.ok(now.includes("sendAreaSound 2677"), now.join(", "));
 });
 
-// A question for the director as much as a fault: no recording shows this return. Main (326e97d45c) passes, 0f2d5dc043 fails.
+// No recording shows this return: it stays as on main (326e97d45c).
 test("after a logout with two guards dead the fight opens as on main: Sigmund confronts the player again", async (t) => {
   const f = await back(t, { mask: 0b011 });
   assert.equal(guards(f).length, 1);

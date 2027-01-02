@@ -5,7 +5,7 @@
 // 3501e226db054b27b1dcbb7a6652c65d from tick 4787. Real Player, PlayerSession and ClientConnection, the real plugins,
 // cache and map; the clicks are packets and every tick is World.process. No client ran.
 // The fixture sets the stage, the levels and the starting tile by hand; a guard's death is his hitpoints set to 0.
-// Most tests start with no guard counted as dead, as a death leaves it; the death itself is played in two of them.
+// Most tests start from the saved count a death leaves; the death itself is played in three of them.
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -13,6 +13,8 @@ const h = require("./quest-capture-harness.cjs");
 const { STAGE, BIT } = require("../plugins/quests/deathtothedorgeshuun/Script.DeathToTheDorgeshuun");
 
 const GUARDS_DEAD = 2283;
+/** What a death in the cellar adds to the guards' bits (1, 2 and 4). */
+const DIED = 8;
 const SHOT = 5998, CLIMB = 828;
 const BACK = /^\S+! Thank goodness you're all right!/;
 const FOUL = "Saradomin protect me from this foul goblin!";
@@ -60,7 +62,7 @@ const attack = (f, npc) => send(f, { type: "npc_option", index: npc.getIndex(), 
 const goOn = (f) => send(f, { type: "dialogue_continue", widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
 function kill(f, npc) { npc.getCombat().addDamage(f.player, npc.getHitpoints()); npc.setHitpoints(0); npc.appendDeath(); until(f, () => !npc.isRegistered(), "his end"); }
 
-function actor(t, { mask = 0, stage = STAGE.MILL } = {}) {
+function actor(t, { mask = DIED, stage = STAGE.MILL } = {}) {
   const f = h.actor(t, {
     stage, at: [3230, 3285, 0], done: ["the_lost_tribe", "tears_of_guthix"],
     attributes: { "account:onboarded": true, "quest.death_to_the_dorgeshuun.bits": BITS, "death-to-the-dorgeshuun:mill-guards-dead": mask },
@@ -244,29 +246,39 @@ test("a guard who falls while the player is dying is back with the others", asyn
   assert.deepEqual([dead(f), guards(f).length], [0, 3]);
 });
 
-// No recording and no Wiki sentence shows the guards after the ladder or a logout: as before, the dead ones stay dead.
-test("up the ladder and down again: the dead guards stay dead", async (t) => {
+// No recording shows a return by the ladder or after a logout: both stay as on main.
+/** Sigmund in his first form, until the player comes near; then his speech, and the fight after it. */
+async function confronted(f) {
+  assert.equal(sigmund(f).getId(), N.SIGMUND);
+  await hear(f);
+  await walk(f, 2003, 5087);
+  until(f, () => /interfered for the last time/.test(text(f)), "the confrontation");
+  assert.ok([sigmund(f), ...guards(f)].every((npc) => !npc.getCombat().getTarget()), "nobody fights yet");
+  for (let i = 0; i < 4 && text(f); i++) { await goOn(f); go(f); }
+  assert.equal(sigmund(f).getId(), N.SIGMUND_2);
+  until(f, () => sigmund(f).getCombat().getTarget() === f.player, "his attack", 3);
+}
+
+test("up the ladder and down again: the dead guards stay dead, and Sigmund confronts the player again", async (t) => {
   const f = await back(t);
   await runTo(f, 2010);
   for (let left = 2; left > 0; left--) kill(f, guards(f)[0]);
   await up(f);
-  assert.ok(String([f.player.getLocation().getX(), f.player.getLocation().getY()]) === "3230,3285");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], [3230, 3285]);
   await down(f);
   assert.deepEqual([dead(f), guards(f).length], [2, 1]);
-  await hear(f);
+  await confronted(f);
 });
 
-test("a login with guards dead goes on with the rest, or with Sigmund alone", async (t) => {
-  for (const [mask, left] of [[0b001, 2], [0b011, 1], [0b111, 0]]) {
+test("a login with guards dead goes the same way, and a death after it brings them back", async (t) => {
+  for (const [mask, left] of [[0b001, 2], [0b111, 0]]) {
     const f = actor(t, { mask });
     await down(f);
     assert.deepEqual([dead(f), guards(f).length], [3 - left, left]);
-    await hear(f);
-    if (left) continue;
-    until(f, () => f.did.some(([, , what]) => what === FOUL), "his prayer", 40);
-    sigmund(f).setHitpoints(0);
-    sigmund(f).appendDeath();
-    until(f, () => h.stage(f) === STAGE.SIGMUND_DEFEATED, "the end of the fight", 5);
+    await confronted(f);
+    die(f);
+    await down(f);
+    assert.deepEqual([dead(f), guards(f).length, sigmund(f).getId()], [0, 3, N.SIGMUND_2]);
   }
 });
 

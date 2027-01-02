@@ -65,9 +65,10 @@ function createFight(api, ctx, cellarOf) {
     player.getPacketSender().sendVarbit(GUARDS_DEAD_VARBIT, GUARDS.filter((_, index) => dead & (1 << index)).length);
   };
 
-  /** `returning`: the player has been confronted before, and the fight is on from the start. */
-  function place(player, state, returning = false) {
-    if (ctx.millGuards(player) & GUARDS_RETURN) ctx.setMillGuards(player, 0);
+  /** After a death the fight is on from the start. Any other way back is unrecorded, and he confronts the player again. */
+  function place(player, state) {
+    const returning = (ctx.millGuards(player) & GUARDS_RETURN) !== 0;
+    if (returning) ctx.setMillGuards(player, 0);
     const sigmund = stagehand.actor(state, "sigmund", PRAYERS.melee.id, SIGMUND_TILE, [2005, 5086]);
     GUARDS.forEach((tile, index) => {
       if (!(ctx.millGuards(player) & (1 << index))) stagehand.actor(state, `guard${index}`, N.GUARD, tile, [2005, 5086]);
@@ -275,7 +276,7 @@ function createFight(api, ctx, cellarOf) {
 
   /** Captured: after a death the guards killed before it are back. The client's count stays until the player is down again. */
   function playerDied(player) {
-    if (cellarOf(player)?.fighting) ctx.setMillGuards(player, ctx.millGuards(player) | GUARDS_RETURN);
+    if (cellarOf(player) && ctx.stage(player) === STAGE.MILL) ctx.setMillGuards(player, ctx.millGuards(player) | GUARDS_RETURN);
   }
 
   function beaten(player, state) {

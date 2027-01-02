@@ -273,21 +273,21 @@ function sayWith(player, npcId, expression, ...lines) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-/** Returns whether it went on the ground. */
+/** Into the pack as far as it fits, a stack near its limit too. Returns whether any of it went on the ground. */
 function give(player, itemId, amount) {
   if (amount <= 0) return false;
   const inventory = player.getInventory();
-  if (inventory.contains(itemId) && core.ItemDefinition.forId(itemId).isStackable() || inventory.getFreeSlots() > 0) {
-    inventory.adds(itemId, amount);
-    return false;
-  }
+  const fits = inventory.getAddableAmount(new core.Item(itemId, amount));
+  if (fits > 0) inventory.adds(itemId, fits);
+  const rest = amount - fits;
+  if (rest <= 0) return false;
   // Not on the floor for a player who won't be standing there. What doesn't fit waits for the next login of one whose
   // connection is gone, also while a fight still holds them, and for the respawn of one who is dying (OpenWindowItems).
   if (player.keepsOverflow?.() || player.isQueuedToLeave?.() || player.hasLeftWorld?.()) {
-    player.keepForNextLogin([new core.Item(itemId, amount)]);
+    player.keepForNextLogin([new core.Item(itemId, rest)]);
     return false;
   }
-  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, amount), player.getLocation().clone(), null);
+  core.ItemOnGroundManager.registerLocation(player, new core.Item(itemId, rest), player.getLocation().clone(), null);
   return true;
 }
 

@@ -254,6 +254,11 @@ fit in the pack of a player whose connection is gone wait for the next login, al
 world; those of a player who is dying come back at the respawn. Anybody else finds them at their feet. What is laid on the
 floor is said, with a message of ours. A server stop runs no logout: one that completes before the pay-out saves wave 69 to be fought again.
 
+A TokKul stack near its limit of 2,147,483,647 takes what it can, and the rest goes the same way as a reward with no slot: at
+the player's feet, or kept for the respawn or the next login. That holds for a lost run's TokKul too. The Wiki (Infernal cape, Trivia)
+has the cape and the TokKul of a full pack on the ground. For a stack near its limit it says nothing and no public recording
+shows one, so this is ours, as in the Fight Cave, the Fight Pit and TzHaar-Ket-Rak's challenges.
+
 `player_in_inferno` (11878) is 1 from the landing or the login into a run until the player is put out (rsprox 3958 tick 233,
 3961 ticks 1 and 23). Put out with TokKul, the player hears "Well done in Inferno, you can take this TokKul as reward." (3961
 tick 23).

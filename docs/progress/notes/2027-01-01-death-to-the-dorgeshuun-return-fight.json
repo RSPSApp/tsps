@@ -1,6 +1,6 @@
 {
   "item": "Quests/Death to the Dorgeshuun",
-  "note": "2027-01-01, branch fix/death-to-the-dorgeshuun-rsprox-parity: back in the mill cellar after a death, the fight goes as two revision 243 recordings have it. All three guards stand again and varbit 2283 starts at 0; Sigmund says nothing and stays where he is until he is hit; a guard goes for the player at ten tiles; Zanik follows, shoots the guard who reaches the player and then Sigmund, who prays on that tick. The player arrives on (2024, 5088). Ours: the same after the ladder or a logout. Still different: on a first visit live lets the player attack a guard before Sigmund has spoken, puts Zanik beside the player and does not hold the fight while he talks. Verified by server/tests/death-to-the-dorgeshuun-fight-recorded.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch fix/death-to-the-dorgeshuun-rsprox-parity: back in the mill cellar after a death, the fight goes as two revision 243 recordings have it. All three guards stand again and varbit 2283 starts at 0; Sigmund says nothing and stays where he is until he is hit; a guard goes for the player within ten tiles; Zanik follows, shoots the guard who reaches the player, and with the guards dead walks up to Sigmund by herself and shoots him, who prays on that tick (area sound 2677). The player arrives on (2024, 5088). After the ladder or a logout the dead guards stay dead, as before. Ours: when a guard Zanik shot turns back to the player (3 or 13 ticks). Still different: on a first visit live lets the player attack a guard before Sigmund has spoken, puts Zanik beside the player and does not hold the fight while he talks. Verified by server/tests/death-to-the-dorgeshuun-fight-recorded.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/deathtothedorgeshuun/Fight.DeathToTheDorgeshuun.js",
     "server/plugins/quests/deathtothedorgeshuun/Mill.DeathToTheDorgeshuun.js",
@@ -23,7 +23,7 @@
               "t7674-7690: back in the cellar after a death: varbit 2283 from 1 to 0 at 7674, three guards and Sigmund in form 991 in view at 7688-7690.",
               "t7691-7703: a guard goes for the player within ten tiles: two from nine and eight, the third at ten.",
               "t7698-7724: Zanik's shots, and the guards who turn to her and back.",
-              "t7744-7757: the guards dead, she follows and shoots from three tiles; Sigmund prays and answers the player's first hit."
+              "t7744-7757: the guards dead, she walks up and shoots from three tiles; Sigmund prays and answers the player's first hit."
             ]
           },
           {
@@ -35,16 +35,15 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "t4787-4798: back in the cellar after a death: varbit 2283 from 2 to 0, three guards, Sigmund in form 991.",
-              "t4800-4868: two guards go for the player ten tiles away, the third eleven tiles away stays; Zanik's shots every four ticks.",
-              "t4898-4909: as above, Sigmund's prayer on Zanik's first shot."
+              "t4800-4868: two guards go for the player ten tiles away, the third, eleven tiles away, does not; Zanik's shots every four ticks.",
+              "t4898-4909: as above; she walks at 4899, the player stands until 4901."
             ]
           }
         ],
         "uncovered": [
           "The fight's first visit (attacks before Sigmund speaks, where Zanik is put, the fight going on through his lines), the crate's last steps, the edge warning after the revival and most chat-head animations were compared and still differ.",
           "A return by the ladder or after a logout, and one with all three guards dead before, is in neither recording. The Wiki (Death to the Dorgeshuun, oldid 15445042) says that who leaves at once cannot go back down until a new login; ours lets them.",
-          "With the guards dead Zanik walks to Sigmund by herself (B 4899-4903, the player standing until 4901); ours only follows the player. His prayer against her is area sound 2677 (A 7752, B 4904); ours plays 2676.",
-          "When a guard Zanik shot turns back: 2, 3, 11, 13, 13 and 14 ticks after the shot that had turned him (A 7711, 7723; B 4822, 4832, 4848, 4863); ours is always thirteen. Whether he walks up to her: the player stands between them in both recordings."
+          "When a guard Zanik shot turns back: 2, 3, 11, 13, 13 and 14 ticks after the shot that had turned him (A 7711, 7723; B 4822, 4832, 4848, 4863); ours is 3 for a guard still two tiles from the player (live 2 and 3) and 13 for one beside them (live 11 to 14). What decides the tick is not known."
         ]
       }
     ]

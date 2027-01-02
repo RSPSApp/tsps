@@ -56,7 +56,8 @@ const attack = (f, npc) => send(f, { type: "npc_option", index: npc.getIndex(), 
 const goOn = (f) => send(f, { type: "dialogue_continue", widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
 function kill(f, npc) { npc.getCombat().addDamage(f.player, npc.getHitpoints()); npc.setHitpoints(0); npc.appendDeath(); until(f, () => !npc.isRegistered(), "his end"); }
 
-function actor(t, { mask = 0b011, stage = STAGE.MILL } = {}) {
+// A death leaves no guard counted as dead (the real one is in death-to-the-dorgeshuun-fight-recorded.test.cjs).
+function actor(t, { mask = 0, stage = STAGE.MILL } = {}) {
   const f = h.actor(t, {
     stage, at: [3230, 3285, 0], done: ["the_lost_tribe", "tears_of_guthix"],
     attributes: { "account:onboarded": true, "quest.death_to_the_dorgeshuun.bits": BITS, "death-to-the-dorgeshuun:mill-guards-dead": mask },

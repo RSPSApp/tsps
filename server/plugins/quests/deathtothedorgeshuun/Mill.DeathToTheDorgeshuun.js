@@ -232,7 +232,9 @@ function createMill(api, ctx) {
   }
 
   function beforeDeath({ player, preventDeath }) {
-    if (preventDeath || !ctx.hasBit(player, BIT.CRATE)) return;
+    if (preventDeath) return;
+    fight.playerDied(player);
+    if (!ctx.hasBit(player, BIT.CRATE)) return;
     dropCrate(player);
     ctx.setBit(player, BIT.WAITING);
   }

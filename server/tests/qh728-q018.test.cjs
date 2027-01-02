@@ -385,15 +385,14 @@ test('q018 the mill trapdoor is shut before the last chapter, and left to its re
   }
 });
 
-test('q018 a dead guard is back on a return, and Sigmund escapes instead of dying, once', () => {
+test('q018 a dead guard stays dead until the player dies, and Sigmund escapes instead of dying, once', () => {
   const f = fight(), first = f.start();
   f.made.tick(f.p, first);
   const { guard1 } = first.cast;
   f.made.guardDied({ npc: guard1 }); f.made.guardDied({ npc: guard1 });
   assert.equal(f.mask(), 0b010);
   const state = f.start(true), { sigmund, zanik } = state.cast;
-  assert.deepEqual(Object.keys(state.cast).sort(), ['guard0', 'guard1', 'guard2', 'sigmund', 'zanik']);
-  assert.equal(f.mask(), 0);
+  assert.deepEqual(Object.keys(state.cast).sort(), ['guard0', 'guard2', 'sigmund', 'zanik'], 'back down the ladder');
   f.made.tick(f.p, state);
   for (const npc of [zanik, sigmund, sigmund]) {
     const event = { npc };

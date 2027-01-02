@@ -5,6 +5,7 @@
 // 3501e226db054b27b1dcbb7a6652c65d from tick 4787. Real Player, PlayerSession and ClientConnection, the real plugins,
 // cache and map; the clicks are packets and every tick is World.process. No client ran.
 // The fixture sets the stage, the levels and the starting tile by hand; a guard's death is his hitpoints set to 0.
+// Most tests start with no guard counted as dead, as a death leaves it; the death itself is played in two of them.
 require("./helpers/clean-hook-log.cjs");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -59,7 +60,7 @@ const attack = (f, npc) => send(f, { type: "npc_option", index: npc.getIndex(), 
 const goOn = (f) => send(f, { type: "dialogue_continue", widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
 function kill(f, npc) { npc.getCombat().addDamage(f.player, npc.getHitpoints()); npc.setHitpoints(0); npc.appendDeath(); until(f, () => !npc.isRegistered(), "his end"); }
 
-function actor(t, { mask = 0b011, stage = STAGE.MILL } = {}) {
+function actor(t, { mask = 0, stage = STAGE.MILL } = {}) {
   const f = h.actor(t, {
     stage, at: [3230, 3285, 0], done: ["the_lost_tribe", "tears_of_guthix"],
     attributes: { "account:onboarded": true, "quest.death_to_the_dorgeshuun.bits": BITS, "death-to-the-dorgeshuun:mill-guards-dead": mask },
@@ -81,11 +82,40 @@ async function down(f) {
 async function back(t, options) {
   const f = actor(t, options);
   await down(f);
+  await hear(f);
+  return f;
+}
+async function hear(f) {
   until(f, () => text(f), "her line", 3);
   await goOn(f);
   go(f, 2);
   assert.equal(text(f), "");
-  return f;
+}
+/** Dies in the cellar, and is put by the trapdoor again. */
+function die(f) {
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  until(f, () => !area(f) && f.player.getHitpoints() > 0, "the respawn");
+  go(f, 4);
+  assert.equal(cast(f, N.GUARD, N.ZANIK_10, N.SIGMUND_2).length, 0, "nothing of the cellar is left");
+  f.player.moveTo(new core.Location(3230, 3285, 0));
+  go(f, 2);
+}
+/** Up the ladder, by "Don't worry, I'll be back!". */
+async function up(f) {
+  const ladder = area(f).sourceTile(2024, 5087, 0);
+  f.player.moveTo(area(f).sourceTile(2024, 5088, 0));
+  go(f);
+  await send(f, { type: "object_option", id: core.ObjectIdentifiers.LADDER_185, x: ladder.getX(), y: ladder.getY(), clickType: 1 });
+  until(f, () => text(f), "her plea", 6);
+  for (let i = 0; i < 12 && area(f); i++) {
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    if (group === 219) await send(f, { type: "dialogue_continue", widgetId: (219 << 16) | 1, childIndex: 2 });
+    else if (text(f)) await goOn(f);
+    go(f);
+  }
+  until(f, () => !area(f), "the way up", 6);
+  go(f, 2);
 }
 /** As both players did: along the row to `x`, and no further. */
 async function runTo(f, x, y = 5088) {
@@ -93,9 +123,13 @@ async function runTo(f, x, y = 5088) {
   until(f, () => String(at(f, f.player)) === String([x, y]), `the run to ${x}, ${y}`);
 }
 
-test("the guards killed before are back, the count starts again and Sigmund prays already (A 7674, B 4788)", async (t) => {
-  const f = actor(t);
+test("after a death the guards killed before it are back, the count starts again and Sigmund prays already (A 7674, B 4788)", async (t) => {
+  const f = await back(t);
+  await runTo(f, 2010);
+  for (let left = 2; left > 0; left--) kill(f, guards(f)[0]);
   assert.equal(dead(f), 2, "two were dead when the player died, as in B");
+  die(f);
+  assert.equal(dead(f), 2, "the count stays until the next visit, as in both recordings");
   await down(f);
   assert.ok(f.animations.some(({ id }) => id === CLIMB));
   assert.equal(dead(f), 0);
@@ -142,7 +176,7 @@ test("Zanik stays with the player and shoots the guard who reaches them, every f
   assert.ok(shots.length >= 3);
 });
 
-test("the guard she shot turns to her, and to the player again thirteen ticks later (B 4809 to 4822)", async (t) => {
+test("a guard shot beside the player turns to her, and to the player again thirteen ticks later (B 4809 to 4822)", async (t) => {
   const f = await back(t);
   await runTo(f, 2010);
   until(f, () => f.did.some(([, , what]) => what === SHOT), "her first shot");
@@ -150,7 +184,10 @@ test("the guard she shot turns to her, and to the player again thirteen ticks la
   const first = guards(f).find((npc) => at(f, npc)[0] === 2009 || at(f, npc)[0] === 2008);
   go(f, 2);
   assert.ok(!first.getCombat().getTarget());
-  until(f, () => first.getCombat().getTarget() === f.player, "his turn back");
+  until(f, () => {
+    assert.ok(at(f, first)[0] <= 2009, "he comes no further than the player's side");
+    return first.getCombat().getTarget() === f.player;
+  }, "his turn back");
   assert.equal(f.tick - shot, 13);
 });
 
@@ -159,7 +196,6 @@ test("with the guards dead she comes along, and Sigmund prays as she shoots him 
   await runTo(f, 2010);
   for (let left = 3; left > 0; left--) kill(f, guards(f)[0]);
   assert.equal(dead(f), 3);
-  go(f, 8);
   assert.ok(!f.did.some(([, , what]) => what === FOUL), "not from the corridor");
   await runTo(f, 2001, 5086);
   const from = f.did.length;
@@ -179,26 +215,58 @@ test("with the guards dead she comes along, and Sigmund prays as she shoots him 
 });
 
 test("a real death in the cellar, and down again: the same fight, twice over", async (t) => {
-  const f = await back(t, { mask: 0b001 });
+  const f = await back(t);
   for (const round of [1, 2]) {
     await runTo(f, 2010);
     go(f, 8);
     kill(f, guards(f)[0]);
     assert.equal(dead(f), 1, `round ${round}`);
-    f.player.setHitpoints(0);
-    f.player.appendDeath();
-    until(f, () => !area(f) && f.player.getHitpoints() > 0, "the respawn");
-    go(f, 4);
-    assert.equal(dead(f), 1, "the count stays until the next visit, as in both recordings");
-    assert.equal(cast(f, N.GUARD, N.ZANIK_10, N.SIGMUND_2).length, 0, "nothing of the cellar is left");
-    f.player.moveTo(new core.Location(3230, 3285, 0));
-    go(f, 2);
+    die(f);
+    assert.equal(dead(f), 1, `round ${round}: until the next visit`);
     await down(f);
     assert.deepEqual([dead(f), guards(f).length], [0, 3]);
     until(f, () => text(f), "her line", 3);
     assert.match(text(f), BACK);
     await goOn(f);
     go(f, 2);
+  }
+});
+
+test("a guard who falls while the player is dying is back with the others", async (t) => {
+  const f = await back(t);
+  await runTo(f, 2010);
+  const [guard] = guards(f);
+  guard.getCombat().addDamage(f.player, guard.getHitpoints());
+  guard.setHitpoints(0);
+  guard.appendDeath();
+  die(f);
+  await down(f);
+  assert.deepEqual([dead(f), guards(f).length], [0, 3]);
+});
+
+// No recording and no Wiki sentence shows the guards after the ladder or a logout: as before, the dead ones stay dead.
+test("up the ladder and down again: the dead guards stay dead", async (t) => {
+  const f = await back(t);
+  await runTo(f, 2010);
+  for (let left = 2; left > 0; left--) kill(f, guards(f)[0]);
+  await up(f);
+  assert.ok(String([f.player.getLocation().getX(), f.player.getLocation().getY()]) === "3230,3285");
+  await down(f);
+  assert.deepEqual([dead(f), guards(f).length], [2, 1]);
+  await hear(f);
+});
+
+test("a login with guards dead goes on with the rest, or with Sigmund alone", async (t) => {
+  for (const [mask, left] of [[0b001, 2], [0b011, 1], [0b111, 0]]) {
+    const f = actor(t, { mask });
+    await down(f);
+    assert.deepEqual([dead(f), guards(f).length], [3 - left, left]);
+    await hear(f);
+    if (left) continue;
+    until(f, () => f.did.some(([, , what]) => what === FOUL), "his prayer", 40);
+    sigmund(f).setHitpoints(0);
+    sigmund(f).appendDeath();
+    until(f, () => h.stage(f) === STAGE.SIGMUND_DEFEATED, "the end of the fight", 5);
   }
 });
 

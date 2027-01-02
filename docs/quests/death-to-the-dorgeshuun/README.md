@@ -40,14 +40,16 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     first, and any guards left go with him.
   - **Back in the cellar after a death** follows two public recordings of the whole quest (revision 243, normal worlds:
     rsprox.com `1b129b1ce3e843878fbbef7a854ec8f8` ticks 7673-7805 and `3501e226db054b27b1dcbb7a6652c65d` ticks
-    4787-4968). All three guards are back and varbit 2283 starts again at 0. Sigmund does not speak and stays where he
-    is until he is hit. A guard goes for the player within ten tiles. Zanik follows the player and shoots, every four
-    ticks, the guard who has come within two tiles of them; he turns to her, and back to the
-    player 2, 3, 11, 13, 13 and 14 ticks after the shot that had turned him, in the six turns recorded (ours: always thirteen). With the guards dead she walks to Sigmund by herself
-    (ours: only behind the player) and shoots him from three tiles, and he prays on that tick. Ours: the same after
-    the ladder or a logout (the Wiki, oldid 15445042: who leaves at once cannot go back down until a new login; ours lets
-    them), and with all three guards dead before (the recorded returns follow one and two), and a guard
-    she shot walks up to her, which the player's own tile prevents in both recordings; the guards stand still until then, where live's wander.
+    4787-4968). All three guards are back and varbit 2283 starts again at 0. Zanik greets the player; Sigmund does not
+    speak and stays where he is until he is hit. A guard goes for the player within ten tiles. Zanik follows the player
+    and shoots, every four ticks, the guard who has come within two tiles of them. A tick later he turns to her, going no
+    further than the player's side, and then back to the player: 3 and 2 ticks after the shot for the two guards who were
+    still two tiles from the player, 11, 13, 13 and 14 for those already beside them (ours: 3 and 13; what decides the tick
+    on live is not known). With the guards dead she walks up to Sigmund by herself and shoots him from three tiles, and he
+    prays on that tick, with area sound 2677. Ours: a death with all three guards dead brings them back too (the recorded
+    ones follow one and two), and the guards stand still until they see the player, where live's wander. After the ladder
+    or a logout the dead guards stay dead: no recording or Wiki page shows them then. The Wiki (oldid 15445042) notes that
+    who leaves at once cannot go back down until a new login; ours lets them.
   - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.

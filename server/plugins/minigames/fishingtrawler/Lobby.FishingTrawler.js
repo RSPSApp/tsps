@@ -15,8 +15,11 @@ const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 const { gone } = require("../../world/ScopedTalks");
 
-/** `untold`: passengers who boarded while a trip was out and have yet to be told. */
-const lobby = { area: null, departAt: null, task: null, untold: new Set() };
+/**
+ * `untold`: passengers who boarded while a trip was out and have yet to be told.
+ * `said`: each Murphy's last overhead line and its tick, until the next tick.
+ */
+const lobby = { area: null, departAt: null, task: null, untold: new Set(), said: new Map() };
 
 function waiting() {
   return lobby.area ? lobby.area.getPlayers().filter(isCurrentParticipant) : [];
@@ -27,20 +30,32 @@ function now() {
 }
 
 /**
- * This Murphy says it overhead. With no player on his deck or pier he takes no turn, so the line would wait and greet
- * whoever comes next: `whenSeen` keeps him silent then. He is looked up in the world: until his first turn with a player
- * near, the deck does not list him.
+ * This Murphy says it overhead, this tick only. He is looked up in the world: until his first turn with a player near,
+ * the deck does not list him.
  */
-function call(id, line, whenSeen) {
-  const { World } = Shared.core();
-  World.getNpcs().forEach((npc) => {
+function call(id, line) {
+  Shared.core().World.getNpcs().forEach((npc) => {
     if (npc.getId() !== id || !npc.isRegistered() || npc.getPrivateArea?.()) return;
-    if (!whenSeen || World.isLocationActive(npc.getLocation())) npc.forceChat(line);
+    npc.forceChat(line);
+    lobby.said.set(npc, { line, at: now() });
   });
+  Shared.later(1, () => unsay((at) => at !== now()));
+}
+
+/**
+ * Takes back the lines still waiting to be seen. A Murphy takes no turn without a player on his plane near him, so a line
+ * he said as the last one went would greet whoever comes next, with a count long over.
+ */
+function unsay(which) {
+  for (const [npc, { line, at }] of lobby.said) {
+    if (!which(at)) continue;
+    lobby.said.delete(npc);
+    if (npc.getForcedChat() === line) npc.setForcedChat(null);
+  }
 }
 
 function callAshore(line) {
-  call(Shared.core().NpcIdentifiers.MURPHY, line, true);
+  call(Shared.core().NpcIdentifiers.MURPHY, line);
 }
 
 /** Both rev 243 departures (82b648e3 t1809 and f918e129 t1909) count from the first call. */
@@ -51,7 +66,7 @@ function announce(aboard, left) {
   const seconds = left / callTicks * 10;
   const time = first ? "1 minute" : seconds + " seconds";
   const shipLeaves = Shared.message("shipLeaves", { time });
-  call(Shared.core().NpcIdentifiers.MURPHY_5, shipLeaves, false);
+  call(Shared.core().NpcIdentifiers.MURPHY_5, shipLeaves);
   callAshore(shipLeaves);
 
   // The 50 and 40 second warnings are overhead only.
@@ -67,6 +82,8 @@ function resetCountdown() {
   Notice.closeAll();
   lobby.task?.stop();
   lobby.task = null;
+  // A count that ends on the tick of a call takes that call with it.
+  if (lobby.departAt !== null) unsay(() => true);
   lobby.departAt = null;
 }
 
@@ -83,8 +100,9 @@ function tellTripOut(aboard) {
 
 /** The last passenger left before it sailed: the Murphy on the pier says so (Wiki, Transcript:Murphy). Silent before the first call. */
 function callOff() {
-  if (lobby.departAt !== null) callAshore(Shared.message("notGoing"));
+  const counting = lobby.departAt !== null;
   resetCountdown();
+  if (counting) callAshore(Shared.message("notGoing"));
 }
 
 function shutdown(event) {

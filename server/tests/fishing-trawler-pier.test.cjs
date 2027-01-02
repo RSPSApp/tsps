@@ -111,7 +111,8 @@ test("one of two passengers leaving changes nothing; the last one calls it off, 
     "a step ashore": (f) => f.player.moveTo(new h.core.Location(2674, 3170, 0)),
     "a teleport away": AWAY["a move"],
     "a death": AWAY["a death"],
-    "a logout": logout,
+    // By the world's own turn: a line is for the tick it is said on, so it has to be said in one.
+    "a logout": (f) => f.player.requestLogout(),
   };
   for (const [name, exit] of Object.entries(exits)) await each(async (t) => {
     const pier = person(t, PIER), one = person(t, [2676, 3170, 0]), other = person(t, [2676, 3170, 0]);

@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Fishing Trawler",
-  "note": "2027-01-02, branch fix/fishing-trawler-part-2: the Murphy on the pier calls the countdown with the one on the deck, and says so when the last passenger leaves before the trawler sails. Boarding while a trip is out gives the recorded line and message box, the tick after boarding. The calls and the box are from the maintainer's recording 1002378, which we did not read; its ticks and words are as given in the review of #11943. The called-off line is the Wiki's (Transcript:Murphy, overhead dialogue at port). Verified by server/tests/fishing-trawler-pier.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/fishing-trawler-part-2: the Murphy on the pier calls the countdown with the one on the deck, and says so when the last passenger leaves before the trawler sails. Boarding while a trip is out gives the recorded line and message box, the tick after boarding. The calls and the box are from the maintainer's recording 1002378, which we did not read; its ticks and words are as given in the review of #11943. The called-off line is the Wiki's (Transcript:Murphy, overhead dialogue at port). A line is heard only on its own tick: none waits for the next player to come near. Verified by server/tests/fishing-trawler-pier.test.cjs, fishing-trawler-pier-kept-call.test.cjs and fishing-trawler-owned-calls.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -12,7 +12,7 @@
             "visibility": "local",
             "revision": 241,
             "captureDate": "2026-10-05",
-            "worldActivity": "normal world 370",
+            "worldActivity": "normal world 370, the official Trawler world",
             "qualifiesForTargetMode": true,
             "covered": [
               "Read by the maintainer in review of #11943. With the player ashore, Murphy 5607 calls the minute at t254, then 50, 40 and 30 seconds at t270, t286 and t302.",

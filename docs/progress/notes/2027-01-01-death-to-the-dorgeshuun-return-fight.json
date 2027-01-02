@@ -42,7 +42,8 @@
         ],
         "uncovered": [
           "The fight's first visit (attacks before Sigmund speaks, where Zanik is put, the fight going on through his lines), the crate's last steps, the edge warning after the revival and most chat-head animations were compared and still differ.",
-          "A return by the ladder or after a logout is in neither recording."
+          "A return by the ladder or after a logout, and one with all three guards dead before, is in neither recording.",
+          "When a guard Zanik shot turns back: 2, 3, 11, 13, 13 and 14 ticks after the shot that had turned him (A 7711, 7723; B 4822, 4832, 4848, 4863); ours is always thirteen. Whether he walks up to her: the player stands between them in both recordings."
         ]
       }
     ]

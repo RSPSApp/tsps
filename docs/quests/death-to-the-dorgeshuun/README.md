@@ -42,9 +42,10 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     rsprox.com `1b129b1ce3e843878fbbef7a854ec8f8` ticks 7673-7805 and `3501e226db054b27b1dcbb7a6652c65d` ticks
     4787-4968). All three guards are back and varbit 2283 starts again at 0. Sigmund does not speak and stays where he
     is until he is hit. A guard goes for the player at ten tiles. Zanik follows the player and shoots, every four
-    ticks, the guard who has come within two tiles of them; he turns to her for thirteen ticks, then back to the
-    player. With the guards dead she shoots Sigmund from three tiles, and he prays on that tick. Ours: the same after
-    the ladder or a logout, which neither recording has; the guards stand still until then, where live's wander.
+    ticks, the guard who has come within two tiles of them; he turns to her, and back to the
+    player 2, 3, 11, 13, 13 and 14 ticks after the shot that had turned him, in the six turns recorded (ours: always thirteen). With the guards dead she shoots Sigmund from three tiles, and he prays on that tick. Ours: the same after
+    the ladder or a logout, and with all three guards dead before (the recorded returns follow one and two), and a guard
+    she shot walks up to her, which the player's own tile prevents in both recordings; the guards stand still until then, where live's wander.
   - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.

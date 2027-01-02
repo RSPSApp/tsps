@@ -136,6 +136,7 @@ function harness() {
   const conditions = [];
   const itemOnItem = [];
   const itemOnNpc = [];
+  const itemOnObject = [];
   const objectInteraction = [];
   const npcRoutes = [];
   const login = [];
@@ -154,13 +155,14 @@ function harness() {
     emitCustomEvent: (name, event) => (events[name] ?? []).forEach((handler) => handler(event)),
     onItemOnItem: (handler) => itemOnItem.push(handler),
     onItemOnNpc: (handler) => itemOnNpc.push(handler),
+    onItemOnObject: (handler) => itemOnObject.push(handler),
     onObjectInteraction: (name, actions) => objectInteraction.push({ name, actions }),
     onNpcRoute: (handler) => npcRoutes.push(handler),
     onPlayerLogin: (handler) => login.push(handler),
   }, { get: (target, key) => target[key] ?? (() => {}) });
   TearsOfGuthix(api);
   return {
-    api, events, variants, conditions, itemOnItem, itemOnNpc, objectInteraction, npcRoutes, login, tasks,
+    api, events, variants, conditions, itemOnItem, itemOnNpc, itemOnObject, objectInteraction, npcRoutes, login, tasks,
     quest: runtime.getRegisteredQuests().findLast((entry) => entry.key === 'tears_of_guthix'),
     emit(name, event) { (events[name] ?? []).forEach((handler) => handler(event)); },
     /** Runs the submitted tasks for `ticks` ticks, as TaskManager would. */
@@ -516,8 +518,8 @@ test('light creature crossing, south-rock climb and stone-on-Juna use the regist
   assert.deepEqual(climber.moves.at(-1), [3240, 9499, 2]);
 
   transcripts = [];
-  const stoneEvent = { player, npcId: JUNA, itemId: I.MAGIC_STONE, handled: false };
-  h.itemOnNpc.forEach((handler) => handler(stoneEvent));
+  const stoneEvent = { player, definition: { getName: () => '<col=ffff00>Juna</col>' }, itemId: I.MAGIC_STONE, handled: false };
+  h.itemOnObject.forEach((handler) => handler(stoneEvent));
   assert.equal(stoneEvent.handled, true);
   assert.deepEqual(transcripts.at(-1), { page: PAGE, variant: 'starting-off-using-the-magic-stone-on-juna' });
 });

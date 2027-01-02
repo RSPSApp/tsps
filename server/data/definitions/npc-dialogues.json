@@ -280167,7 +280167,12 @@
                   "id": "JoCo_P"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, how can I help out?",
               "steps": [
@@ -280188,7 +280193,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "vj6zhT"
+                  "id": "Yz8IwD"
                 },
                 {
                   "type": "condition",
@@ -280204,7 +280209,7 @@
                       "npc": "to clean them on. If you find anything interesting, let us know and we'll see if it's good enough to go on display."
                     }
                   ],
-                  "id": "e2EzFi"
+                  "id": "p_nmyh"
                 }
               ]
             },
@@ -280242,18 +280247,18 @@
                     {
                       "type": "message",
                       "text": "The archaeologist takes the necklace and turns it over in his hands, studying it closely.",
-                      "id": "Lj0qcz"
+                      "id": "ZgKAqJ"
                     },
                     {
                       "type": "message",
                       "text": "The archaeologist shows you the techniques for this particular spell, which requires five fire runes arranged around one cosmic rune - and level 49 Magic - then casting the spell on a crafted ruby necklace of your",
-                      "id": "Z6VPL6"
+                      "id": "46wVLD"
                     },
                     {
                       "type": "message",
                       "text": "own.  You can make enchanted ruby necklaces.",
                       "styled": "own.  <col=800000>You can make enchanted ruby necklaces.</col>",
-                      "id": "qEhkPD"
+                      "id": "5raLq2"
                     },
                     {
                       "type": "end"
@@ -280268,7 +280273,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "gEjFto"
+                  "id": "UxU0Ib"
                 },
                 {
                   "type": "condition",
@@ -280294,7 +280299,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ov_Up7"
+                      "id": "l1waK5"
                     },
                     {
                       "type": "condition",
@@ -280310,7 +280315,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "OyI3oO"
+                      "id": "VbavGc"
                     },
                     {
                       "type": "condition",
@@ -280326,10 +280331,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "cmieiW"
+                      "id": "ShYqyE"
                     }
                   ],
-                  "id": "s8G8vW"
+                  "id": "_mdUq6"
                 },
                 {
                   "type": "condition",
@@ -280364,7 +280369,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "yw9gZn"
+                      "id": "sLEGEb"
                     },
                     {
                       "type": "condition",
@@ -280380,7 +280385,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "VXGFua"
+                      "id": "5SjVCs"
                     },
                     {
                       "type": "condition",
@@ -280396,10 +280401,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "1rahP8"
+                      "id": "aSw2Tk"
                     }
                   ],
-                  "id": "FKRHzm"
+                  "id": "CAofht"
                 },
                 {
                   "type": "condition",
@@ -280422,7 +280427,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "yJDcBq"
+                      "id": "jgGdGv"
                     },
                     {
                       "type": "condition",
@@ -280438,7 +280443,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "wtAcSX"
+                      "id": "DrN778"
                     },
                     {
                       "type": "condition",
@@ -280454,10 +280459,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "GkENFm"
+                      "id": "AP7AE4"
                     }
                   ],
-                  "id": "uY0tEf"
+                  "id": "BPo2r2"
                 },
                 {
                   "type": "condition",
@@ -280483,7 +280488,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "JhlhJW"
+                      "id": "PORMpo"
                     },
                     {
                       "type": "condition",
@@ -280499,7 +280504,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "I2cNcG"
+                      "id": "UjfFOQ"
                     },
                     {
                       "type": "condition",
@@ -280515,10 +280520,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "AX0rgy"
+                      "id": "d3XIxX"
                     }
                   ],
-                  "id": "c1DPlL"
+                  "id": "KrODsK"
                 },
                 {
                   "type": "condition",
@@ -280544,7 +280549,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "AFGfq1"
+                      "id": "kReiHk"
                     },
                     {
                       "type": "condition",
@@ -280560,7 +280565,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "LKvlYs"
+                      "id": "IXU3Fr"
                     },
                     {
                       "type": "condition",
@@ -280576,10 +280581,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "PtxL76"
+                      "id": "IwMyHs"
                     }
                   ],
-                  "id": "U3GwU_"
+                  "id": "e1hYXn"
                 },
                 {
                   "type": "condition",
@@ -280601,7 +280606,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "fU7Y5e"
+                  "id": "wzsUA9"
                 },
                 {
                   "type": "condition",
@@ -280622,10 +280627,10 @@
                     {
                       "type": "message",
                       "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-                      "id": "ocEuOD"
+                      "id": "LLQHZI"
                     }
                   ],
-                  "id": "AOnVU8"
+                  "id": "uYEsoD"
                 },
                 {
                   "type": "condition",
@@ -280647,7 +280652,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "tUhJAx"
+                  "id": "NSIdKU"
                 },
                 {
                   "type": "condition",
@@ -280660,7 +280665,7 @@
                       "npc": "Sounds like you never had it, [lad/lass]!"
                     }
                   ],
-                  "id": "FUQNbE"
+                  "id": "rtqMxD"
                 }
               ]
             },
@@ -280685,7 +280690,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280700,7 +280705,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280715,7 +280720,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280730,7 +280735,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280745,7 +280750,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280760,7 +280765,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280775,7 +280780,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280790,7 +280795,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "hQUFFI"
+              "branch": "B59bSB"
             }
           ]
         }
@@ -280805,7 +280810,7 @@
       ]
     },
     "branches": {
-      "jump-07b6929252d3acdf": [
+      "jump-11fe70ecc3bff3ef": [
         {
           "player": "I found these old necklaces."
         },
@@ -280818,13 +280823,13 @@
         {
           "type": "message",
           "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-          "id": "ocEuOD"
+          "id": "LLQHZI"
         }
       ],
-      "hQUFFI": [
+      "B59bSB": [
         {
           "type": "call",
-          "branch": "jump-07b6929252d3acdf"
+          "branch": "jump-11fe70ecc3bff3ef"
         }
       ]
     }
@@ -341774,7 +341779,12 @@
                   "id": "bsfglP"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, how can I help out?",
               "steps": [
@@ -341795,7 +341805,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "iVIz17"
+                  "id": "Jqoga9"
                 },
                 {
                   "type": "condition",
@@ -341811,7 +341821,7 @@
                       "npc": "to clean them on. If you find anything interesting, let us know and we'll see if it's good enough to go on display."
                     }
                   ],
-                  "id": "4VK8S4"
+                  "id": "w0o8yR"
                 }
               ]
             },
@@ -341849,18 +341859,18 @@
                     {
                       "type": "message",
                       "text": "The archaeologist takes the necklace and turns it over in his hands, studying it closely.",
-                      "id": "BylgUU"
+                      "id": "SmfAET"
                     },
                     {
                       "type": "message",
                       "text": "The archaeologist shows you the techniques for this particular spell, which requires five fire runes arranged around one cosmic rune - and level 49 Magic - then casting the spell on a crafted ruby necklace of your",
-                      "id": "MEF2Rl"
+                      "id": "i8blhj"
                     },
                     {
                       "type": "message",
                       "text": "own.  You can make enchanted ruby necklaces.",
                       "styled": "own.  <col=800000>You can make enchanted ruby necklaces.</col>",
-                      "id": "U7TRzb"
+                      "id": "SKzbCe"
                     },
                     {
                       "type": "end"
@@ -341875,7 +341885,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "4czJW1"
+                  "id": "NGpETI"
                 },
                 {
                   "type": "condition",
@@ -341901,7 +341911,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "RW6tHf"
+                      "id": "Z6tpx6"
                     },
                     {
                       "type": "condition",
@@ -341917,7 +341927,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "jtKGC-"
+                      "id": "4sJXir"
                     },
                     {
                       "type": "condition",
@@ -341933,10 +341943,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "A6vrSu"
+                      "id": "bocuW6"
                     }
                   ],
-                  "id": "0WP0I5"
+                  "id": "xscKxC"
                 },
                 {
                   "type": "condition",
@@ -341971,7 +341981,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "c5-e7h"
+                      "id": "RzG-Gd"
                     },
                     {
                       "type": "condition",
@@ -341987,7 +341997,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "TA3SpJ"
+                      "id": "zhRXik"
                     },
                     {
                       "type": "condition",
@@ -342003,10 +342013,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "s-BECI"
+                      "id": "x8KZpr"
                     }
                   ],
-                  "id": "l7JLCR"
+                  "id": "He1LU1"
                 },
                 {
                   "type": "condition",
@@ -342029,7 +342039,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ShmaB0"
+                      "id": "0MBq9C"
                     },
                     {
                       "type": "condition",
@@ -342045,7 +342055,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "KW0Rj-"
+                      "id": "ZUyX4N"
                     },
                     {
                       "type": "condition",
@@ -342061,10 +342071,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "mxBoFa"
+                      "id": "djYBwi"
                     }
                   ],
-                  "id": "RfIp4Z"
+                  "id": "bdup97"
                 },
                 {
                   "type": "condition",
@@ -342090,7 +342100,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "--1S6L"
+                      "id": "YjqDvj"
                     },
                     {
                       "type": "condition",
@@ -342106,7 +342116,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "qyNrpx"
+                      "id": "aTW0Ug"
                     },
                     {
                       "type": "condition",
@@ -342122,10 +342132,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "irtnfs"
+                      "id": "m_MLwv"
                     }
                   ],
-                  "id": "DMT0w2"
+                  "id": "T1_VTX"
                 },
                 {
                   "type": "condition",
@@ -342151,7 +342161,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "aVxA6Z"
+                      "id": "n7JfG_"
                     },
                     {
                       "type": "condition",
@@ -342167,7 +342177,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "oetRsV"
+                      "id": "6MV_ZE"
                     },
                     {
                       "type": "condition",
@@ -342183,10 +342193,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "CYGqqL"
+                      "id": "V3t1OK"
                     }
                   ],
-                  "id": "eVVD5T"
+                  "id": "c2egXe"
                 },
                 {
                   "type": "condition",
@@ -342208,7 +342218,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "ZqLcKc"
+                  "id": "sMwMJn"
                 },
                 {
                   "type": "condition",
@@ -342229,10 +342239,10 @@
                     {
                       "type": "message",
                       "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-                      "id": "SwkEZ0"
+                      "id": "A7wneO"
                     }
                   ],
-                  "id": "Ai0xbK"
+                  "id": "oC9hgc"
                 },
                 {
                   "type": "condition",
@@ -342254,7 +342264,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "TQQtk3"
+                  "id": "2Jw6CS"
                 },
                 {
                   "type": "condition",
@@ -342267,7 +342277,7 @@
                       "npc": "Sounds like you never had it, [lad/lass]!"
                     }
                   ],
-                  "id": "-xL64w"
+                  "id": "ZRiCEl"
                 }
               ]
             },
@@ -342292,7 +342302,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342307,7 +342317,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342322,7 +342332,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342337,7 +342347,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342352,7 +342362,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342367,7 +342377,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342382,7 +342392,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342397,7 +342407,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "CAc1Ly"
+              "branch": "igYXhx"
             }
           ]
         }
@@ -342412,7 +342422,7 @@
       ]
     },
     "branches": {
-      "jump-898b892cef70ef44": [
+      "jump-503b42bf99c1fa5c": [
         {
           "player": "I found these old necklaces."
         },
@@ -342425,13 +342435,13 @@
         {
           "type": "message",
           "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-          "id": "SwkEZ0"
+          "id": "A7wneO"
         }
       ],
-      "CAc1Ly": [
+      "igYXhx": [
         {
           "type": "call",
-          "branch": "jump-898b892cef70ef44"
+          "branch": "jump-503b42bf99c1fa5c"
         }
       ]
     }
@@ -574462,7 +574472,12 @@
                   ]
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, I have more stone.",
               "steps": [
@@ -574490,10 +574505,10 @@
                         {
                           "type": "jump",
                           "reference": "continues",
-                          "id": "4Lin37"
+                          "id": "i5Jtlr"
                         }
                       ],
-                      "id": "teyOME"
+                      "id": "zoutGP"
                     },
                     {
                       "text": "Here's a medium 5 kg block.",
@@ -574513,10 +574528,10 @@
                         {
                           "type": "jump",
                           "reference": "continues",
-                          "id": "FqEDhe"
+                          "id": "P0UMeL"
                         }
                       ],
-                      "id": "kAy4qp"
+                      "id": "A3HN6Y"
                     },
                     {
                       "text": "Here's a small 2 kg block.",
@@ -574536,10 +574551,10 @@
                         {
                           "type": "jump",
                           "reference": "continues",
-                          "id": "fFbN6p"
+                          "id": "v9mTtk"
                         }
                       ],
-                      "id": "0K-Gyp"
+                      "id": "u0CUgt"
                     },
                     {
                       "text": "Here's a tiny 1 kg block.",
@@ -574559,10 +574574,10 @@
                         {
                           "type": "jump",
                           "reference": "continues",
-                          "id": "WzNnxN"
+                          "id": "9LD6KX"
                         }
                       ],
-                      "id": "pQQspU"
+                      "id": "ZPvGbl"
                     },
                     {
                       "text": "Why won't you take more than 20 kg of stone?",
@@ -574622,10 +574637,10 @@
                     {
                       "type": "action",
                       "text": "Continues above from \"I need...\"",
-                      "id": "Uy2MeT"
+                      "id": "vT3sor"
                     }
                   ],
-                  "id": "OuWhWe"
+                  "id": "JeAVar"
                 },
                 {
                   "type": "condition",
@@ -574648,7 +574663,7 @@
                       ]
                     }
                   ],
-                  "id": "PkYWDq"
+                  "id": "LE_nyB"
                 }
               ]
             },
@@ -817350,25 +817365,26 @@
                         }
                       ],
                       "id": "UxJdWa"
+                    },
+                    {
+                      "player": "Wow, thanks."
+                    },
+                    {
+                      "npc": "You're most welcome. Now, is there anything else I can help you with?"
+                    },
+                    {
+                      "type": "jump",
+                      "reference": "continue",
+                      "id": "-YZSDE",
+                      "steps": [
+                        {
+                          "type": "call",
+                          "branch": "jump-e8dd4b6c4f08a6b1"
+                        }
+                      ]
                     }
                   ]
-                }
-              ]
-            },
-            {
-              "player": "Wow, thanks."
-            },
-            {
-              "npc": "You're most welcome. Now, is there anything else I can help you with?"
-            },
-            {
-              "type": "jump",
-              "reference": "continue",
-              "id": "w0-DBc"
-            },
-            {
-              "type": "choice",
-              "options": [
+                },
                 {
                   "text": "No",
                   "steps": [
@@ -817808,6 +817824,398 @@
       ]
     },
     "branches": {
+      "jump-e8dd4b6c4f08a6b1": [
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Take a map of the Museum",
+              "steps": [
+                {
+                  "type": "message",
+                  "text": "You reach and take a map of the Museum.",
+                  "id": "WJQzW_"
+                },
+                {
+                  "type": "action",
+                  "action": "receive",
+                  "text": "museum map",
+                  "id": "SBlG_X"
+                },
+                {
+                  "type": "end"
+                }
+              ]
+            },
+            {
+              "text": "Find out about the Dig Site exhibit.",
+              "steps": [
+                {
+                  "player": "Could you tell me about the Dig Site exhibit please?"
+                },
+                {
+                  "npc": "Of course. The Dig Site exhibit has several display cases of finds discovered on the Dig Site to the east of Varrock."
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has not completed The Dig Site quest:",
+                  "steps": [
+                    {
+                      "npc": "Unfortunately, you haven't passed your Earth Science exams, so you aren't qualified to help us on the dig. If you're interested, visit the Education Centre on the Dig Site to the east and talk to the examiners there."
+                    }
+                  ],
+                  "id": "yOJJBu"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed The Dig Site quest, but has not helped with the exhibit:",
+                  "steps": [
+                    {
+                      "npc": "As you've passed your Earth Science exams at the Dig Site, you can go through into the cleaning area and clean off some finds. This will help our Dig Site display floor to give a more accurate view of life back in the"
+                    },
+                    {
+                      "npc": "3rd and 4th Ages, as well as earning you Kudos. If you'd like to know more about cleaning finds, just ask the archaeologists."
+                    }
+                  ],
+                  "id": "f0MSbM"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed The Dig Site quest, and has partially completed the exhibit:",
+                  "steps": [
+                    {
+                      "npc": "I see you've already helped out in the Dig Site exhibit. Our picture of life back in the 3rd and 4th Ages in that old city is really becoming clearer. There are still a few displays that need updating, though. If you'd like to"
+                    },
+                    {
+                      "npc": "know more about cleaning finds, just ask the archaeologists."
+                    }
+                  ],
+                  "id": "pDOdYO"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed The Dig Site quest, and has completed the exhibit:",
+                  "steps": [
+                    {
+                      "npc": "You have really helped out a lot. I see all the nice clean finds with their information are in the once empty cases. I'm sure we'll get some more cases in soon for you to fill. For now, perhaps you should investigate the"
+                    },
+                    {
+                      "npc": "rest of the Museum."
+                    }
+                  ],
+                  "id": "XYsiTP"
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Ask about something else.",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "reference": "initial",
+                          "id": "bPbTXs"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Bye",
+                      "steps": [
+                        {
+                          "player": "Bye."
+                        },
+                        {
+                          "npc": "Have a good day!"
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Find out about the Timeline exhibit.",
+              "steps": [
+                {
+                  "player": "Could you tell me about the Timeline exhibit please?"
+                },
+                {
+                  "npc": "Why, yes. The Timeline exhibit has lots of display cases showing things from the beginning of time right up to the present day."
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has not contributed to the timeline exhibit:",
+                  "steps": [
+                    {
+                      "npc": "You could help out in the Timeline exhibit upstairs. By providing information you may have gathered on your travels around the world, you can help to make our displays more comprehensive and earn yourself Kudos"
+                    },
+                    {
+                      "npc": "too."
+                    }
+                  ],
+                  "id": "fVbI-H"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has contributed to the timeline exhibit:",
+                  "steps": [
+                    {
+                      "npc": "I know you've helped out a bit in the Timeline exhibit upstairs, but I'm sure you can help more. When you're out on your travels being a brave adventurer, remember that you can come back to the Museum"
+                    },
+                    {
+                      "npc": "after some quests to let us know important historical facts. This will help us to update the displays and make the Museum a more informative place! You'll earn yourself Kudos too."
+                    }
+                  ],
+                  "id": "QJHMAr"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed timeline exhibit:",
+                  "steps": [
+                    {
+                      "npc": "I see you have filled up the display cases we have, and given us large amounts of information for the Timeline exhibit. At the moment, you have left us nothing to do ourselves, but I'm sure we'll be getting some new cases"
+                    },
+                    {
+                      "npc": "in soon for you to help us out with! For now, perhaps you should investigate the rest of the Museum."
+                    }
+                  ],
+                  "id": "kTjpvC"
+                },
+                {
+                  "player": "Okay, thanks. One more question: why are the display numbers all out of sequence?"
+                },
+                {
+                  "npc": "Ahh, that's due to the numbering being done as we were constructing the cases and putting the displays in them, then shuffling them into the right places. We thought rather than renumbering them all - such a"
+                },
+                {
+                  "npc": "boring job, writing labels - we'd leave it. They all have unique numbers and future displays would mess up the consecutive numbering anyway."
+                },
+                {
+                  "player": "Ahhh, I see."
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Ask about something else.",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "reference": "initial",
+                          "id": "uPtTW_"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Bye",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "id": "MIysqy",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-7bab541449c8a982"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Find out about the Natural History exhibit.",
+              "steps": [
+                {
+                  "player": "Could you tell me about the Natural History exhibit please?"
+                },
+                {
+                  "npc": "Why, yes. The Natural History exhibit has displays of various creatures you can find around Gielinor."
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has not corrected any of the display cases:",
+                  "steps": [
+                    {
+                      "npc": "Downstairs, in the Natural History exhibit, you can answer quizzes about animals to show us your knowledge and earn Kudos at the same time. Talk to Orlando, I'm sure he'd appreciate your knowledge."
+                    }
+                  ],
+                  "id": "Hyx6vE"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed at least one display case:",
+                  "steps": [
+                    {
+                      "npc": "I see you have already demonstrated some of your knowledge of the natural world in the Natural History exhibit, so why not pop down and do some more quizzes with Orlando! You can earn Kudos at the same time."
+                    }
+                  ],
+                  "id": "hFNjiK"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has corrected all of the display cases:",
+                  "steps": [
+                    {
+                      "npc": "You really know your stuff when it comes to animals, don't you! Orlando tells me you have exceeded his teachings. For now, perhaps you should investigate the rest of the Museum."
+                    }
+                  ],
+                  "id": "lUjp2T"
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "But what's Natural History got to do with existing animals?",
+                      "steps": [
+                        {
+                          "player": "But what's natural history got to do with existing animals?"
+                        },
+                        {
+                          "npc": "The study of natural history is simply the study of the history of the species. The species doesn't necessarily need to be an extinct one."
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "other",
+                          "id": "94ucmz"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Ask about something else.",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "reference": "initial",
+                          "id": "eOLVbs"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Bye",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "id": "PknsIH",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-7bab541449c8a982"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Find out about Kudos.",
+              "steps": [
+                {
+                  "player": "What is Kudos?"
+                },
+                {
+                  "npc": "Kudos is a measure of how much you've assisted the Museum. The more information you give us, Dig Site finds that you clean and quizzes you solve, the higher your Kudos."
+                },
+                {
+                  "player": "But what's it for?"
+                },
+                {
+                  "npc": "Well, recently we found a rather interesting island to the north of Morytania. We believe that it may be of archaeological significance. I suspect we'll be looking for qualified archaeologists once we have constructed our"
+                },
+                {
+                  "npc": "canal and barge. So, we're using Kudos as a measure of who is willing and able to help us here at the Museum, so they can then be invited on our dig on the new island."
+                },
+                {
+                  "player": "Would I qualify, then?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have enough Kudos:",
+                  "steps": [
+                    {
+                      "npc": "Unfortunately, you haven't earned enough Kudos yet, so you aren't qualified to help us on the dig. If you're interested in helping us out and getting that Kudos, simply help out around the Museum."
+                    },
+                    {
+                      "player": "Okay, thanks."
+                    },
+                    {
+                      "type": "choice",
+                      "options": [
+                        {
+                          "text": "Ask about something else.",
+                          "steps": [
+                            {
+                              "type": "jump",
+                              "reference": "initial",
+                              "id": "vn_vHG"
+                            }
+                          ]
+                        },
+                        {
+                          "text": "Bye",
+                          "steps": [
+                            {
+                              "type": "jump",
+                              "id": "FZrZvg",
+                              "steps": [
+                                {
+                                  "type": "call",
+                                  "branch": "jump-7bab541449c8a982"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "t2Ov3U"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has enough Kudos:",
+                  "steps": [
+                    {
+                      "npc": "Why yes! You've helped us so much around the Museum and you have the necessary qualifications from the Earth Sciences exams you took. When the canal is ready, we'll let you know."
+                    },
+                    {
+                      "player": "Thank you, I'll look forward to it!"
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "eNO8YQ"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has the maximum possible Kudos:",
+                  "steps": [
+                    {
+                      "npc": "Most definitely! You've helped us so much around the Museum that there's nothing left for us to do until we get new display cases. When the canal is ready, we'll let you know."
+                    },
+                    {
+                      "player": "Thank you, I'll look forward to it!"
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "MMe-Sc"
+                }
+              ]
+            }
+          ]
+        }
+      ],
       "jump-7bab541449c8a982": [
         {
           "player": "Bye."
@@ -967630,8 +968038,8 @@
               "id": "eDFsOt"
             },
             {
-              "text": "If the player has completed Swan Song:",
-              "condition": "",
+              "text": "Can I have some more bone seeds?",
+              "condition": "If the player has completed Swan Song:",
               "steps": [
                 {
                   "player": "Can I have some more bone seeds?"
@@ -967647,7 +968055,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "UsrP77"
+                  "id": "dcsM6Y"
                 },
                 {
                   "type": "condition",
@@ -967663,13 +968071,13 @@
                       "type": "action",
                       "action": "receive",
                       "text": "bone seeds",
-                      "id": "QIVw0r"
+                      "id": "7zebjo"
                     }
                   ],
-                  "id": "dH78Aq"
+                  "id": "bSe5rk"
                 }
               ],
-              "id": "HIQ7y9"
+              "id": "WY1P-s"
             },
             {
               "text": "... MORE ...",
@@ -972206,7 +972614,12 @@
                   "id": "NNLcfl"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, how can I help out?",
               "steps": [
@@ -972227,7 +972640,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "ombI40"
+                  "id": "YwVITB"
                 },
                 {
                   "type": "condition",
@@ -972243,7 +972656,7 @@
                       "npc": "to clean them on. If you find anything interesting, let us know and we'll see if it's good enough to go on display."
                     }
                   ],
-                  "id": "opR2C7"
+                  "id": "meu6ET"
                 }
               ]
             },
@@ -972281,18 +972694,18 @@
                     {
                       "type": "message",
                       "text": "The archaeologist takes the necklace and turns it over in his hands, studying it closely.",
-                      "id": "aFwfmq"
+                      "id": "gsiTl-"
                     },
                     {
                       "type": "message",
                       "text": "The archaeologist shows you the techniques for this particular spell, which requires five fire runes arranged around one cosmic rune - and level 49 Magic - then casting the spell on a crafted ruby necklace of your",
-                      "id": "Ti-qkm"
+                      "id": "zDjitY"
                     },
                     {
                       "type": "message",
                       "text": "own.  You can make enchanted ruby necklaces.",
                       "styled": "own.  <col=800000>You can make enchanted ruby necklaces.</col>",
-                      "id": "k2-H3B"
+                      "id": "UtKT6W"
                     },
                     {
                       "type": "end"
@@ -972307,7 +972720,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "4E7lCj"
+                  "id": "BCtYVv"
                 },
                 {
                   "type": "condition",
@@ -972333,7 +972746,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "sXi6x7"
+                      "id": "_1Ao3c"
                     },
                     {
                       "type": "condition",
@@ -972349,7 +972762,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "9fHsq_"
+                      "id": "wtawSX"
                     },
                     {
                       "type": "condition",
@@ -972365,10 +972778,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "GL5Z-k"
+                      "id": "1wzu0N"
                     }
                   ],
-                  "id": "lOHFAw"
+                  "id": "POjlpx"
                 },
                 {
                   "type": "condition",
@@ -972403,7 +972816,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "y8tHaK"
+                      "id": "crd366"
                     },
                     {
                       "type": "condition",
@@ -972419,7 +972832,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ZkpeXE"
+                      "id": "XTDdF8"
                     },
                     {
                       "type": "condition",
@@ -972435,10 +972848,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "UjrPwt"
+                      "id": "6zXiia"
                     }
                   ],
-                  "id": "pTxSbt"
+                  "id": "fD3zIw"
                 },
                 {
                   "type": "condition",
@@ -972461,7 +972874,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "iJ980h"
+                      "id": "yoRTXD"
                     },
                     {
                       "type": "condition",
@@ -972477,7 +972890,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "NmJ6Y8"
+                      "id": "7L5-Li"
                     },
                     {
                       "type": "condition",
@@ -972493,10 +972906,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "H9ad25"
+                      "id": "r2T2Yb"
                     }
                   ],
-                  "id": "eFbrci"
+                  "id": "XdtsAA"
                 },
                 {
                   "type": "condition",
@@ -972522,7 +972935,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "wrssRh"
+                      "id": "RpRSJr"
                     },
                     {
                       "type": "condition",
@@ -972538,7 +972951,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "2YijPd"
+                      "id": "ahfV5I"
                     },
                     {
                       "type": "condition",
@@ -972554,10 +972967,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "RmgUhc"
+                      "id": "q-qRZ8"
                     }
                   ],
-                  "id": "vG-0mu"
+                  "id": "WILJf-"
                 },
                 {
                   "type": "condition",
@@ -972583,7 +972996,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "gCdUYW"
+                      "id": "e5qMsN"
                     },
                     {
                       "type": "condition",
@@ -972599,7 +973012,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "A9ZlZ2"
+                      "id": "Z7vWxQ"
                     },
                     {
                       "type": "condition",
@@ -972615,10 +973028,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "73lHLd"
+                      "id": "P_lOhn"
                     }
                   ],
-                  "id": "9iU2Py"
+                  "id": "6oyWJq"
                 },
                 {
                   "type": "condition",
@@ -972640,7 +973053,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "zBpBiA"
+                  "id": "oJI3oK"
                 },
                 {
                   "type": "condition",
@@ -972661,10 +973074,10 @@
                     {
                       "type": "message",
                       "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-                      "id": "oyQ3jh"
+                      "id": "CWOaa0"
                     }
                   ],
-                  "id": "_SOG6A"
+                  "id": "fTIq5A"
                 },
                 {
                   "type": "condition",
@@ -972686,7 +973099,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "h1vdfG"
+                  "id": "tFs2tB"
                 },
                 {
                   "type": "condition",
@@ -972699,7 +973112,7 @@
                       "npc": "Sounds like you never had it, [lad/lass]!"
                     }
                   ],
-                  "id": "BqwM2j"
+                  "id": "MuhUNy"
                 }
               ]
             },
@@ -972724,7 +973137,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972739,7 +973152,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972754,7 +973167,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972769,7 +973182,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972784,7 +973197,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972799,7 +973212,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972814,7 +973227,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972829,7 +973242,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "QM58jl"
+              "branch": "IJ0SM5"
             }
           ]
         }
@@ -972844,7 +973257,7 @@
       ]
     },
     "branches": {
-      "jump-13efb5b2235de065": [
+      "jump-7901ad0534a7e962": [
         {
           "player": "I found these old necklaces."
         },
@@ -972857,13 +973270,13 @@
         {
           "type": "message",
           "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-          "id": "oyQ3jh"
+          "id": "CWOaa0"
         }
       ],
-      "QM58jl": [
+      "IJ0SM5": [
         {
           "type": "call",
-          "branch": "jump-13efb5b2235de065"
+          "branch": "jump-7901ad0534a7e962"
         }
       ]
     }
@@ -1023747,7 +1024160,12 @@
                   "id": "q6TyCa"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, but I don't think you can help",
               "steps": [
@@ -1338081,7 +1338499,12 @@
                   "id": "_HGXNm"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, how can I help out?",
               "steps": [
@@ -1338102,7 +1338525,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "E2rGni"
+                  "id": "fgx2Vr"
                 },
                 {
                   "type": "condition",
@@ -1338118,7 +1338541,7 @@
                       "npc": "to clean them on. If you find anything interesting, let us know and we'll see if it's good enough to go on display."
                     }
                   ],
-                  "id": "5kz3dN"
+                  "id": "BnAPmX"
                 }
               ]
             },
@@ -1338156,18 +1338579,18 @@
                     {
                       "type": "message",
                       "text": "The archaeologist takes the necklace and turns it over in his hands, studying it closely.",
-                      "id": "pIfTwi"
+                      "id": "cugEPn"
                     },
                     {
                       "type": "message",
                       "text": "The archaeologist shows you the techniques for this particular spell, which requires five fire runes arranged around one cosmic rune - and level 49 Magic - then casting the spell on a crafted ruby necklace of your",
-                      "id": "brf96x"
+                      "id": "sgfEKA"
                     },
                     {
                       "type": "message",
                       "text": "own.  You can make enchanted ruby necklaces.",
                       "styled": "own.  <col=800000>You can make enchanted ruby necklaces.</col>",
-                      "id": "gYiirZ"
+                      "id": "3ESmmR"
                     },
                     {
                       "type": "end"
@@ -1338182,7 +1338605,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "-N9aLG"
+                  "id": "xF21nr"
                 },
                 {
                   "type": "condition",
@@ -1338208,7 +1338631,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ou8xc5"
+                      "id": "JxlWhn"
                     },
                     {
                       "type": "condition",
@@ -1338224,7 +1338647,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "k1mQUy"
+                      "id": "PFwHy4"
                     },
                     {
                       "type": "condition",
@@ -1338240,10 +1338663,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ZUbCxs"
+                      "id": "5O3Rkg"
                     }
                   ],
-                  "id": "TNCu9G"
+                  "id": "AORAiC"
                 },
                 {
                   "type": "condition",
@@ -1338278,7 +1338701,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "0DPjaM"
+                      "id": "cSbKM9"
                     },
                     {
                       "type": "condition",
@@ -1338294,7 +1338717,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "LZcRCv"
+                      "id": "BJhi1z"
                     },
                     {
                       "type": "condition",
@@ -1338310,10 +1338733,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "eAbboO"
+                      "id": "3CNu38"
                     }
                   ],
-                  "id": "sdF_GO"
+                  "id": "xIq3pH"
                 },
                 {
                   "type": "condition",
@@ -1338336,7 +1338759,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "r40m5o"
+                      "id": "fdgx81"
                     },
                     {
                       "type": "condition",
@@ -1338352,7 +1338775,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "qCTZx1"
+                      "id": "BVHji1"
                     },
                     {
                       "type": "condition",
@@ -1338368,10 +1338791,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "7lpNdZ"
+                      "id": "srkDHC"
                     }
                   ],
-                  "id": "aB4x3B"
+                  "id": "KkB9fP"
                 },
                 {
                   "type": "condition",
@@ -1338397,7 +1338820,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "qB2FIm"
+                      "id": "NnXpFp"
                     },
                     {
                       "type": "condition",
@@ -1338413,7 +1338836,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "UwLluJ"
+                      "id": "uws7-I"
                     },
                     {
                       "type": "condition",
@@ -1338429,10 +1338852,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "C1dkcs"
+                      "id": "TSj7kh"
                     }
                   ],
-                  "id": "_usPRS"
+                  "id": "JxV03C"
                 },
                 {
                   "type": "condition",
@@ -1338458,7 +1338881,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "H_Q8Zv"
+                      "id": "3giFeA"
                     },
                     {
                       "type": "condition",
@@ -1338474,7 +1338897,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "yFhFZA"
+                      "id": "z1-wVn"
                     },
                     {
                       "type": "condition",
@@ -1338490,10 +1338913,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ZRWvxW"
+                      "id": "J4xAyH"
                     }
                   ],
-                  "id": "pik31-"
+                  "id": "M8b3bT"
                 },
                 {
                   "type": "condition",
@@ -1338515,7 +1338938,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "dZ9N9F"
+                  "id": "r4wmtW"
                 },
                 {
                   "type": "condition",
@@ -1338536,10 +1338959,10 @@
                     {
                       "type": "message",
                       "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-                      "id": "mYNgEq"
+                      "id": "ojoVDF"
                     }
                   ],
-                  "id": "VxGWsd"
+                  "id": "-rp4ML"
                 },
                 {
                   "type": "condition",
@@ -1338561,7 +1338984,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "TvZGgi"
+                  "id": "YXposV"
                 },
                 {
                   "type": "condition",
@@ -1338574,7 +1338997,7 @@
                       "npc": "Sounds like you never had it, [lad/lass]!"
                     }
                   ],
-                  "id": "9cgqJ8"
+                  "id": "GiOfSM"
                 }
               ]
             },
@@ -1338599,7 +1339022,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338614,7 +1339037,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338629,7 +1339052,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338644,7 +1339067,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338659,7 +1339082,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338674,7 +1339097,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338689,7 +1339112,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338704,7 +1339127,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "5KKnGq"
+              "branch": "m6CeDr"
             }
           ]
         }
@@ -1338719,7 +1339142,7 @@
       ]
     },
     "branches": {
-      "jump-c849aa2cd8bc5640": [
+      "jump-344ea11faa5c09f0": [
         {
           "player": "I found these old necklaces."
         },
@@ -1338732,13 +1339155,13 @@
         {
           "type": "message",
           "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-          "id": "mYNgEq"
+          "id": "ojoVDF"
         }
       ],
-      "5KKnGq": [
+      "m6CeDr": [
         {
           "type": "call",
-          "branch": "jump-c849aa2cd8bc5640"
+          "branch": "jump-344ea11faa5c09f0"
         }
       ]
     }
@@ -1675907,7 +1676330,12 @@
                   "id": "v81Wms"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, how can I help out?",
               "steps": [
@@ -1675928,7 +1676356,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "kHAPyc"
+                  "id": "eEh1eI"
                 },
                 {
                   "type": "condition",
@@ -1675944,7 +1676372,7 @@
                       "npc": "to clean them on. If you find anything interesting, let us know and we'll see if it's good enough to go on display."
                     }
                   ],
-                  "id": "nQwe_V"
+                  "id": "8BUvjf"
                 }
               ]
             },
@@ -1675982,18 +1676410,18 @@
                     {
                       "type": "message",
                       "text": "The archaeologist takes the necklace and turns it over in his hands, studying it closely.",
-                      "id": "D55cbm"
+                      "id": "UbXO54"
                     },
                     {
                       "type": "message",
                       "text": "The archaeologist shows you the techniques for this particular spell, which requires five fire runes arranged around one cosmic rune - and level 49 Magic - then casting the spell on a crafted ruby necklace of your",
-                      "id": "GbIpNl"
+                      "id": "3JnCWk"
                     },
                     {
                       "type": "message",
                       "text": "own.  You can make enchanted ruby necklaces.",
                       "styled": "own.  <col=800000>You can make enchanted ruby necklaces.</col>",
-                      "id": "CSohIC"
+                      "id": "ASXnTZ"
                     },
                     {
                       "type": "end"
@@ -1676008,7 +1676436,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "-rMz6Y"
+                  "id": "2X_bTT"
                 },
                 {
                   "type": "condition",
@@ -1676034,7 +1676462,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "st3LE6"
+                      "id": "8veAeC"
                     },
                     {
                       "type": "condition",
@@ -1676050,7 +1676478,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "dC8g6H"
+                      "id": "Gdt8U8"
                     },
                     {
                       "type": "condition",
@@ -1676066,10 +1676494,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "Fx0Q9k"
+                      "id": "V9FKqW"
                     }
                   ],
-                  "id": "zhWz_p"
+                  "id": "YIFqqV"
                 },
                 {
                   "type": "condition",
@@ -1676104,7 +1676532,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "egtnov"
+                      "id": "JxeNLJ"
                     },
                     {
                       "type": "condition",
@@ -1676120,7 +1676548,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "xKMmfX"
+                      "id": "R3c3t2"
                     },
                     {
                       "type": "condition",
@@ -1676136,10 +1676564,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "m8LwLh"
+                      "id": "9kjjtg"
                     }
                   ],
-                  "id": "CP_0vR"
+                  "id": "oF-Q-L"
                 },
                 {
                   "type": "condition",
@@ -1676162,7 +1676590,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "L-uKSN"
+                      "id": "0uuljA"
                     },
                     {
                       "type": "condition",
@@ -1676178,7 +1676606,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "IEcCJt"
+                      "id": "vBaoK9"
                     },
                     {
                       "type": "condition",
@@ -1676194,10 +1676622,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "dYNzhP"
+                      "id": "PCmMVm"
                     }
                   ],
-                  "id": "sHUPsY"
+                  "id": "6SfBLf"
                 },
                 {
                   "type": "condition",
@@ -1676223,7 +1676651,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "T5xMVM"
+                      "id": "V2A_vX"
                     },
                     {
                       "type": "condition",
@@ -1676239,7 +1676667,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "zR4-G8"
+                      "id": "qxCDVm"
                     },
                     {
                       "type": "condition",
@@ -1676255,10 +1676683,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "FXv36u"
+                      "id": "dNtxOE"
                     }
                   ],
-                  "id": "MLeHOW"
+                  "id": "NHspa7"
                 },
                 {
                   "type": "condition",
@@ -1676284,7 +1676712,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "Y-_b-K"
+                      "id": "I7Xih3"
                     },
                     {
                       "type": "condition",
@@ -1676300,7 +1676728,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "Eh9P8X"
+                      "id": "O76AMO"
                     },
                     {
                       "type": "condition",
@@ -1676316,10 +1676744,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "Ygh2zM"
+                      "id": "vHavTl"
                     }
                   ],
-                  "id": "f3fEQV"
+                  "id": "57IdN-"
                 },
                 {
                   "type": "condition",
@@ -1676341,7 +1676769,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "2vKoE7"
+                  "id": "12O015"
                 },
                 {
                   "type": "condition",
@@ -1676362,10 +1676790,10 @@
                     {
                       "type": "message",
                       "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-                      "id": "7FHZMG"
+                      "id": "gxuYbm"
                     }
                   ],
-                  "id": "BrSXsw"
+                  "id": "Yw7QFP"
                 },
                 {
                   "type": "condition",
@@ -1676387,7 +1676815,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "ICD1qe"
+                  "id": "LdiKKG"
                 },
                 {
                   "type": "condition",
@@ -1676400,7 +1676828,7 @@
                       "npc": "Sounds like you never had it, [lad/lass]!"
                     }
                   ],
-                  "id": "WYeT75"
+                  "id": "bjsqBw"
                 }
               ]
             },
@@ -1676425,7 +1676853,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676440,7 +1676868,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676455,7 +1676883,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676470,7 +1676898,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676485,7 +1676913,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676500,7 +1676928,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676515,7 +1676943,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676530,7 +1676958,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "xzQEqh"
+              "branch": "PJsXOP"
             }
           ]
         }
@@ -1676545,7 +1676973,7 @@
       ]
     },
     "branches": {
-      "jump-0857495462f0a0e9": [
+      "jump-dd41b28b3b444c11": [
         {
           "player": "I found these old necklaces."
         },
@@ -1676558,13 +1676986,13 @@
         {
           "type": "message",
           "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-          "id": "7FHZMG"
+          "id": "gxuYbm"
         }
       ],
-      "xzQEqh": [
+      "PJsXOP": [
         {
           "type": "call",
-          "branch": "jump-0857495462f0a0e9"
+          "branch": "jump-dd41b28b3b444c11"
         }
       ]
     }
@@ -1689177,7 +1689605,12 @@
                   "id": "FOoYYT"
                 }
               ]
-            },
+            }
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
             {
               "text": "Yes, how can I help out?",
               "steps": [
@@ -1689198,7 +1689631,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "ynyc5e"
+                  "id": "nOWJQA"
                 },
                 {
                   "type": "condition",
@@ -1689214,7 +1689647,7 @@
                       "npc": "to clean them on. If you find anything interesting, let us know and we'll see if it's good enough to go on display."
                     }
                   ],
-                  "id": "wZyk4y"
+                  "id": "s9Vaa7"
                 }
               ]
             },
@@ -1689252,18 +1689685,18 @@
                     {
                       "type": "message",
                       "text": "The archaeologist takes the necklace and turns it over in his hands, studying it closely.",
-                      "id": "i5Bm84"
+                      "id": "c0yw9v"
                     },
                     {
                       "type": "message",
                       "text": "The archaeologist shows you the techniques for this particular spell, which requires five fire runes arranged around one cosmic rune - and level 49 Magic - then casting the spell on a crafted ruby necklace of your",
-                      "id": "sucwDM"
+                      "id": "10xhbt"
                     },
                     {
                       "type": "message",
                       "text": "own.  You can make enchanted ruby necklaces.",
                       "styled": "own.  <col=800000>You can make enchanted ruby necklaces.</col>",
-                      "id": "xYsHcz"
+                      "id": "jtWsg6"
                     },
                     {
                       "type": "end"
@@ -1689278,7 +1689711,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "GDxc0k"
+                  "id": "j5MckB"
                 },
                 {
                   "type": "condition",
@@ -1689304,7 +1689737,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "tQwcAZ"
+                      "id": "1lk42J"
                     },
                     {
                       "type": "condition",
@@ -1689320,7 +1689753,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "tBhQtn"
+                      "id": "9_UyVl"
                     },
                     {
                       "type": "condition",
@@ -1689336,10 +1689769,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "6F_a-8"
+                      "id": "nybGze"
                     }
                   ],
-                  "id": "033pUC"
+                  "id": "kgsx6s"
                 },
                 {
                   "type": "condition",
@@ -1689374,7 +1689807,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "HIVuWp"
+                      "id": "d0N9fm"
                     },
                     {
                       "type": "condition",
@@ -1689390,7 +1689823,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "Esn9Sx"
+                      "id": "FFb11i"
                     },
                     {
                       "type": "condition",
@@ -1689406,10 +1689839,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "zuAzw1"
+                      "id": "iy4l9T"
                     }
                   ],
-                  "id": "YlP1D6"
+                  "id": "PpYw2s"
                 },
                 {
                   "type": "condition",
@@ -1689432,7 +1689865,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "rjUgLP"
+                      "id": "FCnMgD"
                     },
                     {
                       "type": "condition",
@@ -1689448,7 +1689881,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "fEl-Fk"
+                      "id": "L80y0-"
                     },
                     {
                       "type": "condition",
@@ -1689464,10 +1689897,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "gH1hJk"
+                      "id": "nAFTJc"
                     }
                   ],
-                  "id": "Ram-70"
+                  "id": "7P5Esj"
                 },
                 {
                   "type": "condition",
@@ -1689493,7 +1689926,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ik-u0d"
+                      "id": "BHj-pN"
                     },
                     {
                       "type": "condition",
@@ -1689509,7 +1689942,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "ndg48F"
+                      "id": "eSwU69"
                     },
                     {
                       "type": "condition",
@@ -1689525,10 +1689958,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "W6w8S-"
+                      "id": "y428Ko"
                     }
                   ],
-                  "id": "BMOE5G"
+                  "id": "gEQ5ID"
                 },
                 {
                   "type": "condition",
@@ -1689554,7 +1689987,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "xd7GcU"
+                      "id": "TE2D9T"
                     },
                     {
                       "type": "condition",
@@ -1689570,7 +1690003,7 @@
                           "type": "end"
                         }
                       ],
-                      "id": "iJ2AxJ"
+                      "id": "mwXDJ5"
                     },
                     {
                       "type": "condition",
@@ -1689586,10 +1690019,10 @@
                           "type": "end"
                         }
                       ],
-                      "id": "yPEUTQ"
+                      "id": "LMSO_h"
                     }
                   ],
-                  "id": "xB40Z7"
+                  "id": "LNn-d3"
                 },
                 {
                   "type": "condition",
@@ -1689611,7 +1690044,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "uvLp_i"
+                  "id": "m6DWhb"
                 },
                 {
                   "type": "condition",
@@ -1689632,10 +1690065,10 @@
                     {
                       "type": "message",
                       "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-                      "id": "K2WA5Z"
+                      "id": "1fI51H"
                     }
                   ],
-                  "id": "vBTeFa"
+                  "id": "KR8G6M"
                 },
                 {
                   "type": "condition",
@@ -1689657,7 +1690090,7 @@
                       "type": "end"
                     }
                   ],
-                  "id": "k_fiNb"
+                  "id": "J1lC3K"
                 },
                 {
                   "type": "condition",
@@ -1689670,7 +1690103,7 @@
                       "npc": "Sounds like you never had it, [lad/lass]!"
                     }
                   ],
-                  "id": "2kdZfz"
+                  "id": "sO_jkO"
                 }
               ]
             },
@@ -1689695,7 +1690128,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689710,7 +1690143,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689725,7 +1690158,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689740,7 +1690173,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689755,7 +1690188,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689770,7 +1690203,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689785,7 +1690218,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689800,7 +1690233,7 @@
           "steps": [
             {
               "type": "call",
-              "branch": "sU9FDP"
+              "branch": "tFM-Cu"
             }
           ]
         }
@@ -1689815,7 +1690248,7 @@
       ]
     },
     "branches": {
-      "jump-73957e25e21f1fec": [
+      "jump-3ce1368e5659faf2": [
         {
           "player": "I found these old necklaces."
         },
@@ -1689828,13 +1690261,13 @@
         {
           "type": "message",
           "text": "The archaeologist gives you [5x] coins... must have been worth a lot in his day!",
-          "id": "K2WA5Z"
+          "id": "1fI51H"
         }
       ],
-      "sU9FDP": [
+      "tFM-Cu": [
         {
           "type": "call",
-          "branch": "jump-73957e25e21f1fec"
+          "branch": "jump-3ce1368e5659faf2"
         }
       ]
     }

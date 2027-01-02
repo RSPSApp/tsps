@@ -1105,8 +1105,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (stepId === "r7_kHr") return attrNumber(player, ATTR_BASE_KG) >= 32;
       if (stepId === "CJoyax") return attrNumber(player, ATTR_BODY_KG) === 0;
       if (stepId === "Fg_7n6") return attrNumber(player, ATTR_BODY_KG) > 0;
-      if (stepId === "OuWhWe") return attrNumber(player, ATTR_BODY_KG) < 20;
-      if (stepId === "PkYWDq") return attrNumber(player, ATTR_BODY_KG) >= 20;
+      if (stepId === "JeAVar") return attrNumber(player, ATTR_BODY_KG) < 20;
+      if (stepId === "LE_nyB") return attrNumber(player, ATTR_BODY_KG) >= 20;
       // Fallen statue limb option guards.
       if (stepId === "M6XzRN") return !has(player, LEFT_ARM) && !hasBit(player, BIT_LEFT_ARM);
       if (stepId === "arsdof") return !has(player, RIGHT_ARM) && !hasBit(player, BIT_RIGHT_ARM);
@@ -1201,30 +1201,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // ==========================================================================
 
   /**
-   * The body hand-in transcript buries the block-size menu inside a 5-option wiki
-   * "random" flavour step, so most talks dead-end on a flavour line with no menu.
-   * Take the Talk-to over and turn that random into the choice it hides.
-   */
-  function takeOverBodyHandIn(event) {
-    const { player } = event;
-    if (quest.getStage(player) !== STAGE_BASE_PLACED || !hasAnySandstone(player)) return false;
-    const request = {
-      player,
-      npc: event.npc,
-      npcId: LAZIM_NPC_ID,
-      variant: "starting-out-talking-to-lazim-while-holding-sandstone-for-the-body",
-      select: bodyHandInSteps,
-      handled: false,
-    };
-    api.emitCustomEvent("npc-dialogue:start", request);
-    return request.handled;
-  }
-
-  /**
    * A dropped block leaves the quest stuck, and the transcript has Lazim hand
    * the block over again: "Here you are, adventurer. Now, use a chisel to craft
    * it into a base for the statue." (the r7_kHr branch) and "That should be
-   * enough to use for the statue's body." (the PkYWDq branch). Those branches
+   * enough to use for the statue's body." (the LE_nyB branch). Those branches
    * are the recovery, so they are the ones that play, and the block comes at
    * their end as it does the first time.
    */
@@ -1277,30 +1257,16 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       return {
         item: SANDSTONE_20KG,
         variant: "starting-out-talking-to-lazim-while-holding-sandstone-for-the-body",
-        conditionId: "PkYWDq",
+        conditionId: "LE_nyB",
       };
     }
     return null;
   }
 
-  /** Lazim's talk: hand a dropped block back, or take over the body hand-in. */
-  function talkToLazim(event) {
-    return takeOverDroppedBlock(event) || takeOverBodyHandIn(event);
-  }
-
-  /** The body hand-in variant's 5-option random is Lazim's three ways to ask, then its Yes/No menu. */
-  function bodyHandInSteps(steps) {
-    return (steps ?? []).flatMap((step) => {
-      if (step.type !== "random" || !(step.options ?? []).some((option) => option.text === "Yes, I have more stone.")) return [step];
-      const asks = step.options.filter((option) => /^Dialogue \d+$/i.test(String(option.text ?? "").trim()));
-      return [{ ...step, options: asks }, { ...step, type: "choice", options: step.options.filter((option) => !asks.includes(option)) }];
-    });
-  }
-
   /** After each block but the last, Lazim asks for more (2810-2817): "Continues above from "I need..."". */
   function askForMore(event, variant) {
     startTranscript(api, event.player, LAZIM_NPC_ID, PAGE, variant,
-      (steps) => stepsFromAsking(bodyHandInSteps(steps)), event.npc);
+      stepsFromAsking, event.npc);
   }
 
   function stepsFromAsking(steps) {
@@ -1451,7 +1417,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       handInSandstone(player, itemForBaseChoice(stepId), true);
       return;
     }
-    if (stepId === "teyOME" || stepId === "kAy4qp" || stepId === "0K-Gyp" || stepId === "pQQspU") {
+    if (stepId === "zoutGP" || stepId === "A3HN6Y" || stepId === "u0CUgt" || stepId === "ZPvGbl") {
       handInSandstone(player, itemForBodyChoice(stepId), false);
       return;
     }
@@ -1534,10 +1500,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
 
   function itemForBodyChoice(stepId) {
     return {
-      teyOME: SANDSTONE_10KG,
-      kAy4qp: SANDSTONE_5KG,
-      "0K-Gyp": SANDSTONE_2KG,
-      pQQspU: SANDSTONE_1KG,
+      zoutGP: SANDSTONE_10KG,
+      A3HN6Y: SANDSTONE_5KG,
+      u0CUgt: SANDSTONE_2KG,
+      ZPvGbl: SANDSTONE_1KG,
     }[stepId];
   }
 
@@ -1614,7 +1580,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (event.npc) boneguards.freeAkthanakos(player, event.npc);
       return;
     }
-    if (stepId === "QK0brG" || stepId === "Uy2MeT") {
+    if (stepId === "QK0brG" || stepId === "vT3sor") {
       event.handled = true;
       event.end = true;
       askForMore(event, `starting-out-talking-to-lazim-while-holding-sandstone-for-the-${stepId === "QK0brG" ? "base" : "body"}`);
@@ -2535,7 +2501,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onItemOnNpc(handleItemOnNpc);
   api.onSpellOnNpc(handleSpellOnNpc);
-  api.onNpcInteraction("Lazim", { "Talk-to": talkToLazim });
+  api.onNpcInteraction("Lazim", { "Talk-to": takeOverDroppedBlock });
   api.onNpcInteraction("Pile of bones", { "Climb-over": boneguards.climbOver });
   api.onObjectInteraction("Pedestal", { "Take-sigil": takeSigil });
   api.onObjectInteraction("Rubble", { "Take-rock": takeRubble });

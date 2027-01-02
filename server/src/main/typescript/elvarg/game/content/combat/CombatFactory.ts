@@ -595,7 +595,7 @@ export class CombatFactory {
      * flag (NPC.teleportInView): clients walk it over the tick, and live lets it be fought on the way (the Abyssal
      * Sire's walks: attacked and hit mid-walk in the rev 243 recording; Wiki, Poll 84: hits on it then are halved), nor
      * one that glides there (NPC.exactMove): live, the burrowed Doom of Mokhaiotl is hit as it runs (rsprox 237/1168: on
-     * 42 of the 75 ticks it moves; 84 of 156 over five recordings), nor one whose telejump leaves its fight going
+     * 42 of the 75 ticks it moves; 84 of 156 over five recordings), nor one whose telejump leaves it in its fight
      * (NPC.telejumpInFight).
      */
     static beingPlaced(target: Mobile): boolean {

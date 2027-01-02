@@ -147,7 +147,7 @@ export class NPC extends Mobile {
     private telejumped = false;
     /** This tick's in-view move was a plain teleport (no jump flag), which clients walk over. */
     private teleportedInView = false;
-    /** This tick's telejump leaves the NPC's fight going (telejumpInFight). */
+    /** This tick's telejump leaves the NPC in its fight (telejumpInFight). */
     private telejumpedInFight = false;
     /** This tick's headbars besides the hitpoints one, sent with the NPC's update and cleared after it. */
     private headbars: NpcHeadbar[] = [];
@@ -1193,11 +1193,15 @@ export class NPC extends Mobile {
     }
 
     /**
-     * A telejump that doesn't interrupt the fight: the NPC keeps its target and goes on facing it, whoever attacks
-     * the NPC keeps attacking, and hits due this tick land. Any other telejump puts the NPC out of reach for the tick,
-     * which ends both sides' combat (CombatFactory.validTarget). For the NPCs recorded doing so: Abyssal demons.
+     * A telejump that leaves the NPC in its fight: it keeps its target and goes on facing it, and hits due this tick
+     * land. Players attacking it stop, until they click it again or retaliate; the NPC stays in reach for the tick, so
+     * one it hits on that tick can. Any other telejump puts the NPC out of reach for the tick, which ends both sides'
+     * combat (CombatFactory.validTarget). For the NPCs recorded doing so: Abyssal demons.
      */
     public telejumpInFight(destination: Location): NPC {
+        World.getPlayers().forEach((player) => {
+            if (player?.getCombat().getTarget() === this) player.getCombat().reset();
+        });
         this.telejump(destination);
         this.telejumpedInFight = true;
         const target = this.getCombat().getTarget();
@@ -1205,7 +1209,7 @@ export class NPC extends Mobile {
         return this;
     }
 
-    /** Whether this tick's telejump leaves the NPC's fight going (telejumpInFight). */
+    /** Whether this tick's telejump leaves the NPC in its fight (telejumpInFight). */
     public isTelejumpingInFight(): boolean {
         return this.telejumpedInFight;
     }

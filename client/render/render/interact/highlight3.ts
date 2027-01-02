@@ -186,6 +186,7 @@ import {
 } from "../../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
+import { rememberCutouts } from "./modelCutouts";
 import { RENDER_CONSTANTS, LocHighlightTarget, NpcHighlightTarget } from "../constants";
 
 export function buildModelTrianglePoints(host: WebGLOsrsRendererHost, 
@@ -235,6 +236,7 @@ export function buildModelTrianglePoints(host: WebGLOsrsRendererHost,
         };
 
         const out: Array<readonly [number, number, number]> = [];
+        const faces: number[] = [];
         for (let i = 0; i < faceCount; i++) {
             if (
                 (model.faceColors3 && model.faceColors3[i] === -2) ||
@@ -273,7 +275,9 @@ export function buildModelTrianglePoints(host: WebGLOsrsRendererHost,
             if (nx * nx + ny * ny + nz * nz <= 1e-10) continue;
 
             out.push([va.x, va.y, va.z], [vb.x, vb.y, vb.z], [vc.x, vc.y, vc.z]);
+            faces.push(i);
         }
+        rememberCutouts(out, model, faces);
 
         return out.length >= 3 ? out : undefined;
     

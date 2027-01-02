@@ -31,21 +31,36 @@ export class EntityOverlayManager {
     private nextChildUid = OVERLAY_UID_BASE + 0x10000;
     private readonly overlays = new Map<number, EntityOverlay>();
     private readonly npcByUid = new Map<number, number>();
+    private readonly playerByIndex = new Map<number, number>();
 
     createNpc(npcUid: number, overlayType: number, widgets?: { registerWidget?(widget: any): void }): number {
-        const existing = this.npcByUid.get(npcUid | 0);
+        return this.create("npc", this.npcByUid, npcUid, overlayType, widgets);
+    }
+
+    createPlayer(index: number, overlayType: number, widgets?: { registerWidget?(widget: any): void }): number {
+        return this.create("player", this.playerByIndex, index, overlayType, widgets);
+    }
+
+    private create(
+        kind: EntityOverlayKind,
+        byTarget: Map<number, number>,
+        target: number,
+        overlayType: number,
+        widgets?: { registerWidget?(widget: any): void },
+    ): number {
+        const existing = byTarget.get(target | 0);
         if (existing !== undefined && this.overlays.has(existing)) return existing;
         const id = this.nextId++;
         const widget = this.makeRoot(id);
         this.overlays.set(id, {
             id,
-            kind: "npc",
-            target: npcUid | 0,
+            kind,
+            target: target | 0,
             overlayType: overlayType | 0,
             widget,
             children: new Map(),
         });
-        this.npcByUid.set(npcUid | 0, id);
+        byTarget.set(target | 0, id);
         widgets?.registerWidget?.(widget);
         return id;
     }
@@ -55,7 +70,15 @@ export class EntityOverlayManager {
     }
 
     deleteNpc(npcUid: number, widgets?: { unregisterWidget?(uid: number): void }): void {
-        const id = this.npcByUid.get(npcUid | 0);
+        this.delete(this.npcByUid, npcUid, widgets);
+    }
+
+    deletePlayer(index: number, widgets?: { unregisterWidget?(uid: number): void }): void {
+        this.delete(this.playerByIndex, index, widgets);
+    }
+
+    private delete(byTarget: Map<number, number>, target: number, widgets?: { unregisterWidget?(uid: number): void }): void {
+        const id = byTarget.get(target | 0);
         if (id === undefined) return;
         this.deleteAll(id, widgets);
         const overlay = this.overlays.get(id);
@@ -63,7 +86,7 @@ export class EntityOverlayManager {
             widgets?.unregisterWidget?.(overlay.widget.uid);
         }
         this.overlays.delete(id);
-        this.npcByUid.delete(npcUid | 0);
+        byTarget.delete(target | 0);
     }
 
     get(id: number): EntityOverlay | undefined {
@@ -154,6 +177,7 @@ export class EntityOverlayManager {
     reset(): void {
         this.overlays.clear();
         this.npcByUid.clear();
+        this.playerByIndex.clear();
         this.nextId = 1;
     }
 

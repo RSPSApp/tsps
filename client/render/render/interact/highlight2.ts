@@ -191,6 +191,7 @@ import {
 } from "../../shaders/Shaders";
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
+import { joinCutouts } from "./modelCutouts";
 import { LocHighlightTarget, NpcHighlightTarget } from "../constants";
 
 type LocModelPoints = ReadonlyArray<readonly [number, number, number]>;
@@ -213,6 +214,7 @@ export function buildLocModelHighlightTriangles(host: WebGLOsrsRendererHost,
         let points = flattenedLocParts.get(parts);
         if (!points) {
             points = parts.flat();
+            joinCutouts(points, parts);
             flattenedLocParts.set(parts, points);
         }
         return points;

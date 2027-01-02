@@ -751,8 +751,27 @@ The rows sit on varp 4503. The cache's own scripts apply them in the client: a c
 - The client marks the clicked tile as the destination by itself, also when the player needn't walk, as to an NPC beside them. So the server answers every click on the world by the end of the player's turn, with the destination the player has or none (`MovementQueue.answerWorldClick`; a click held until an animation ends, once it is acted on), as live sends the empty map flag again after such clicks (rsprox.com 9f1cef51dd15471090135bb3b4e6d9cf, normal world 509, ticks 3652, 3737, 3789, 3830 and 3920). The minimap's flag goes by the same destination.
 - Aboard a boat they aren't drawn on the deck: the player, the mouse and the destination have the deck's own coordinates there, and the highlight layers don't move them to where the boat is drawn.
 - Ours: with no tile, as when the walk has ended or the mouse is over an interface, 5209 and 5197 are started without one, which only takes the last highlight away.
-- The other scripts with a trigger that our client doesn't start yet: 35 (NPCs: fishing spot indicators), 37 (scenery: Agility shortcuts and others), 45 (ground items) and 78-82 (highlight on tap).
+- The other scripts with a trigger that our client doesn't start yet: 35 (NPCs: fishing spot indicators), 37 (scenery: Agility shortcuts and others), 45 (ground items) and 82 (the minimenu, for the tap highlights below).
 - Tests: `client/tests/tile-highlight-settings.test.ts`, `server/tests/walk-destination-after-click.test.cjs`.
+
+## Highlight entities on tap (212)
+
+On the mobile client, an option chosen on something in the scene outlines it for 340 ms. The client starts the cache script for it (`client/render/render/interact/tapHighlight.ts`); the script checks the setting and the client type.
+
+| Trigger | Script | On | The script's colour |
+| --- | --- | --- | --- |
+| 78 | 5957 | scenery | `0x00C0C0` |
+| 79 | 5958 | a ground item | `0xC06030` |
+| 80 | 5956 | an NPC | `0xC0C000` |
+| 81 | 5959 | a player | `0xC0C0C0` |
+
+- Each marks its target in highlight slot 4 and hangs a timer (5962, 5963) on an overlay it makes with op 7203. The timer takes the outline's width from 2 to 4 and back in 17 cycles. Script 5949 sets the style, with flag 512. How that is drawn is measured in a recording of the live mobile client (two taps on an NPC, 2 January 2027, a phone with 3 pixels to a point): solid throughout, whatever opacity the script gives; a hard edge about 4, 5.5 and 7 pixels wide for 2, 3 and 4; and brighter than the script's colour, 220 for 192. A tapped tree is as bright (about 217 to 220 in green and blue, screenshot of the same day). Ours: the same size on screens with other pixel ratios, and the same brightening for ground items and players.
+- What shows through the model is filled with the same colour: live, the see-through parts of a tree's leaves are solid cyan (a screenshot of a tapped tree, 2 January 2027). The outline's mask keeps the model's shape and what its textures cover, cut off as the scene cuts them (`client/render/render/interact/modelCutouts.ts`, WebGL and WebGPU). Ours: that NPCs, ground items and players are filled the same way. Outlines that plugins ask for stay empty inside.
+- Script 5965 picks what a tap shows (`setfeedbacksprite`): sprite 4351 with the setting on, 1625 with it off. Both are a yellow circle that grows from the tap for 20 frames of 20 ms while it fades. Only 1625 has the red one for an action, so with the setting on an action shows the outline alone. On desktop it stays the cross (299).
+- A tap's action is named beside it ("Talk-to Arthur", `setfeedbackshowpopuptext`): whole for 400 ms, then fading to half by 800 ms, and gone (`client/ui/TapLabel.ts`, from the same recording). Ours: where it is next to the finger, and that an option chosen in the minimenu has none.
+- Seen live: NPCs and scenery, tapped. Not recorded: ground items and players, which follow the scripts, and an option chosen in the minimenu, which outlines its target here too.
+- Not done: trigger 82 (script 5960), which highlights the hovered minimenu row's target.
+- Tests: `client/tests/tap-highlight.test.ts`, `client/tests/model-cutouts.test.ts`.
 
 ## Rows saved for the client
 

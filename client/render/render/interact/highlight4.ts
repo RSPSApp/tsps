@@ -189,6 +189,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "../../water/WaterTextureIds";
 import type { WebGLOsrsRendererHost } from "../hostInterface";
 import { resolveItemHighlightTargetFromEntry } from "./highlightItem";
+import { startTapHighlight } from "./tapHighlight";
 import { resolveCosmeticNpcHighlightTarget } from "./highlightCosmeticNpc";
 import { projectDeckToWorld } from "../worldEntityMotion";
 import { RENDER_CONSTANTS, InteractHighlightTarget } from "../constants";
@@ -247,6 +248,8 @@ export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost,
         clickedTile?: { tileX: number; tileY: number; plane?: number },
     ): void {
 
+        startTapHighlight(host, entry, clickedTile);
+
         const config = host.osrsClient.clientPlugins.interactHighlightConfig();
         if (!config?.enabled) {
             host.clearInteractHighlightActiveTarget();
@@ -294,11 +297,11 @@ export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost,
  * interfaces, so the tile clicked plays no part in where it is drawn.
  */
 export function spawnClickCross(
-    _host: WebGLOsrsRendererHost,
+    host: WebGLOsrsRendererHost,
     _tile: { tileX: number; tileY: number; plane?: number } | undefined,
     xy: { sx: number; sy: number },
     color: "red" | "yellow",
 ): void {
     if (!ClientState.showMouseCross || !xy) return;
-    showClickCross(xy.sx, xy.sy, color);
+    showClickCross(xy.sx, xy.sy, color, undefined, host.osrsClient?.clickFeedback);
 }

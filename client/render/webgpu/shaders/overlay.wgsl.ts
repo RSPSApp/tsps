@@ -98,18 +98,43 @@ struct EntityTransform {
 
 @group(1) @binding(0) var<uniform> entity: EntityTransform;
 
+@group(2) @binding(0) var u_textures: texture_2d_array<f32>;
+@group(2) @binding(1) var u_textureMaterials: texture_2d<u32>;
+
+struct MaskOut {
+    @builtin(position) position: vec4<f32>,
+    @location(0) v_texCoord: vec2<f32>,
+    @location(1) @interpolate(flat) v_layer: i32,
+};
+
+// a_cutout: texture U, V and layer; below 0 when what shows through the model isn't filled.
 @vertex
-fn vs_mask(@location(0) a_position: vec3<f32>) -> @builtin(position) vec4<f32> {
+fn vs_mask(@location(0) a_position: vec3<f32>, @location(1) a_cutout: vec3<f32>) -> MaskOut {
     // Mirrors InteractHighlightOverlay's MASK_VERT_SRC: view-space bobbing transform then
     // projection.
     let viewPos = entity.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(a_position, 1.0));
     let clip = scene.u_projectionMatrix * viewPos;
-    return vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+    var out: MaskOut;
+    out.position = vec4<f32>(clip.x, clip.y, (clip.z + clip.w) * 0.5, clip.w);
+    out.v_texCoord = a_cutout.xy;
+    out.v_layer = i32(a_cutout.z);
+    return out;
 }
 
+// 1: the model covers the pixel, as main.frag.wgsl draws it. 0.75: only inside its shape. The highest
+// value of every triangle stays.
 @fragment
-fn fs_mask() -> @location(0) vec4<f32> {
-    return vec4<f32>(1.0);
+fn fs_mask(in: MaskOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    var covered = in.v_layer < 0 || front;
+    if (covered && in.v_layer > 0) {
+        let size = vec2<i32>(textureDimensions(u_textures).xy);
+        let halfTexel = 0.5 / f32(size.x);
+        let uv = vec2<f32>(clamp(in.v_texCoord.x, halfTexel, 1.0 - halfTexel), fract(in.v_texCoord.y));
+        let texel = min(vec2<i32>(uv * vec2<f32>(size)), size - vec2<i32>(1));
+        let cutOff = f32(textureLoad(u_textureMaterials, vec2<i32>(in.v_layer, 0), 0).b & 0xFFu) / 255.0;
+        covered = textureLoad(u_textures, texel, in.v_layer, 0).a >= cutOff;
+    }
+    return vec4<f32>(select(0.75, 1.0, covered), 0.0, 0.0, 1.0);
 }
 `;
 
@@ -183,6 +208,8 @@ fn fs_compose(in: ComposeOut) -> @location(0) vec4<f32> {
         var line = 0.0;
         if (center <= 0.5) {
             line = outlineEdge(in.v_uv);
+        } else if (center < 0.9) {
+            line = 1.0;
         }
         if (line <= 0.0) {
             discard;

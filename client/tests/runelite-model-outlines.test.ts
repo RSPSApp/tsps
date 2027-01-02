@@ -361,7 +361,7 @@ test("WebGPU draws each outline inside its bounds and the scene's", () => {
         createTexture: () => ({ createView: () => ({}), destroy() {} }),
         queue: { writeBuffer: (_b: unknown, _o: number, data: Float32Array) => { if (data.length === 8) written.push([...data.slice(6)]); }, submit() {} },
     }, { get: (own: any, name) => own[name] ?? (() => ({ destroy() {} })) });
-    const layer = new InteractHighlightLayer({ canvas: { width: 800, height: 600 }, getInteractHighlightDrawTargets: targets } as any, device, "bgra8unorm", {}, {});
+    const layer = new InteractHighlightLayer({ canvas: { width: 800, height: 600 }, getInteractHighlightDrawTargets: targets } as any, device, "bgra8unorm", {}, {}, { layerOf: () => 0 } as any);
     layer.init();
     layer.update();
     assert.deepEqual(written.map(([radius, feather]) => [Math.round(radius * 10) / 10, feather]), [[3, 2], [1.9, -1], [1, 0]]);
@@ -382,7 +382,7 @@ test("WebGPU frees the masks nothing needs, and outlines nothing while the UI is
         queue: { writeBuffer() {}, submit() {} },
     }, { get: (own: any, name) => own[name] ?? (() => ({ destroy() {} })) });
     const layer = new InteractHighlightLayer({ canvas: { width: 800, height: 600 },
-        getInteractHighlightDrawTargets: () => Array.from({ length: count }, () => targets()[0]) } as any, device, "bgra8unorm", {}, {});
+        getInteractHighlightDrawTargets: () => Array.from({ length: count }, () => targets()[0]) } as any, device, "bgra8unorm", {}, {}, { layerOf: () => 0 } as any);
     layer.init();
     const draws = () => {
         let draws = 0;

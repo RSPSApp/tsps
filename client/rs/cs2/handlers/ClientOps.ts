@@ -743,15 +743,13 @@ export function registerClientOps(handlers: HandlerMap): void {
     });
 
     // Mobile feedback sprite configuration
-    // setfeedbacksprite(graphic, transparency) - sets click feedback sprite
+    // setfeedbacksprite(graphic, circle): what a click shows. Desktop passes the cross, 299 and -1;
+    // mobile passes a circle and 1 (script 5965).
     handlers.set(Opcodes.SETFEEDBACKSPRITE, (ctx) => {
-        const showRipple = ctx.intStack[--ctx.intStackSize] === 1;
-        ctx.intStackSize--; // graphic
-        // Store the feedback sprite settings
+        const circle = ctx.popInt() === 1;
+        const sprite = ctx.popInt();
         const osrsClient = (ctx.widgetManager as any).osrsClient;
-        if (osrsClient) {
-            osrsClient.feedbackShowRipple = showRipple;
-        }
+        if (osrsClient) osrsClient.clickFeedback = { sprite, circle };
     });
 
     // setfeedbackshowpopuptext(enabled) - enables/disables popup text on feedback (mobile)
@@ -899,25 +897,8 @@ export function registerClientOps(handlers: HandlerMap): void {
     const consumeHighlightSetup = (ctx: any) => {
         ctx.intStackSize -= 5;
     };
-    const consumeHighlightInt1 = (ctx: any) => {
-        ctx.intStackSize--;
-    };
     const consumeHighlightInt2 = (ctx: any) => {
         ctx.intStackSize -= 2;
-    };
-    const consumeHighlightInt3 = (ctx: any) => {
-        ctx.intStackSize -= 3;
-    };
-    const consumeHighlightInt4 = (ctx: any) => {
-        ctx.intStackSize -= 4;
-    };
-    const consumeHighlightStringInt = (ctx: any) => {
-        ctx.intStackSize--;
-        ctx.stringStackSize--;
-    };
-    const consumeHighlightStringIntGet = (ctx: any) => {
-        consumeHighlightStringInt(ctx);
-        ctx.pushInt(0);
     };
 
     const npcHighlights = (ctx: HandlerContext) =>
@@ -947,6 +928,7 @@ export function registerClientOps(handlers: HandlerMap): void {
         ["npcType", Opcodes.HIGHLIGHT_NPCTYPE_SETUP, Opcodes.HIGHLIGHT_NPCTYPE_ON, Opcodes.HIGHLIGHT_NPCTYPE_OFF, Opcodes.HIGHLIGHT_NPCTYPE_GET, Opcodes.HIGHLIGHT_NPCTYPE_CLEAR],
         ["loc", Opcodes.HIGHLIGHT_LOC_SETUP, Opcodes.HIGHLIGHT_LOC_ON, Opcodes.HIGHLIGHT_LOC_OFF, Opcodes.HIGHLIGHT_LOC_GET, Opcodes.HIGHLIGHT_LOC_CLEAR],
         ["locType", Opcodes.HIGHLIGHT_LOCTYPE_SETUP, Opcodes.HIGHLIGHT_LOCTYPE_ON, Opcodes.HIGHLIGHT_LOCTYPE_OFF, Opcodes.HIGHLIGHT_LOCTYPE_GET, Opcodes.HIGHLIGHT_LOCTYPE_CLEAR],
+        ["obj", Opcodes.HIGHLIGHT_OBJ_SETUP, Opcodes.HIGHLIGHT_OBJ_ON, Opcodes.HIGHLIGHT_OBJ_OFF, Opcodes.HIGHLIGHT_OBJ_GET, Opcodes.HIGHLIGHT_OBJ_CLEAR],
     ] as const;
     for (const [kind, setup, on, off, get, clear] of modelHighlightOps) {
         const highlights = (ctx: HandlerContext) =>
@@ -962,11 +944,12 @@ export function registerClientOps(handlers: HandlerMap): void {
 
         for (const op of [on, off, get]) {
             handlers.set(op, (ctx) => {
-                const group = kind === "loc" ? ctx.popInt() : 0;
+                const placed = kind === "loc" || kind === "obj";
+                const group = placed ? ctx.popInt() : 0;
                 const slot = ctx.popInt();
-                const coord = kind === "loc" ? ctx.popInt() : -1;
+                const coord = placed ? ctx.popInt() : -1;
                 const id = ctx.popInt();
-                const target = kind === "loc" ? locHighlightKey(id, coord) : id;
+                const target = placed ? locHighlightKey(id, coord) : id;
                 const store = highlights(ctx);
                 if (op === get) ctx.pushInt(store?.has(slot, target, group) ? 1 : 0);
                 else store?.set(slot, target, group, op === on);
@@ -978,13 +961,6 @@ export function registerClientOps(handlers: HandlerMap): void {
         });
     }
 
-    handlers.set(Opcodes.HIGHLIGHT_OBJ_SETUP, consumeHighlightSetup);
-    handlers.set(Opcodes.HIGHLIGHT_OBJ_ON, consumeHighlightInt4);
-    handlers.set(Opcodes.HIGHLIGHT_OBJ_OFF, consumeHighlightInt4);
-    handlers.set(Opcodes.HIGHLIGHT_OBJ_GET, (ctx) => {
-        consumeHighlightInt4(ctx);
-        ctx.pushInt(0);
-    });
     handlers.set(Opcodes.HIGHLIGHT_OBJTYPE_SETUP, consumeHighlightSetup);
     handlers.set(Opcodes.HIGHLIGHT_OBJTYPE_ON, consumeHighlightInt2);
     handlers.set(Opcodes.HIGHLIGHT_OBJTYPE_OFF, consumeHighlightInt2);
@@ -992,11 +968,30 @@ export function registerClientOps(handlers: HandlerMap): void {
         consumeHighlightInt2(ctx);
         ctx.pushInt(0);
     });
-    handlers.set(Opcodes.HIGHLIGHT_PLAYER_SETUP, consumeHighlightSetup);
-    handlers.set(Opcodes.HIGHLIGHT_PLAYER_ON, consumeHighlightStringInt);
-    handlers.set(Opcodes.HIGHLIGHT_PLAYER_OFF, consumeHighlightStringInt);
-    handlers.set(Opcodes.HIGHLIGHT_PLAYER_GET, consumeHighlightStringIntGet);
+    const playerHighlights = (ctx: HandlerContext) =>
+        (ctx.widgetManager?.osrsClient?.modelHighlightManager as ModelHighlightManager | undefined)?.player;
+    handlers.set(Opcodes.HIGHLIGHT_PLAYER_SETUP, (ctx) => {
+        const flags = ctx.popInt();
+        const alpha = ctx.popInt();
+        const width = ctx.popInt();
+        const color = ctx.popInt();
+        const slot = ctx.popInt();
+        playerHighlights(ctx)?.configure(slot, color, width, alpha, flags);
+    });
+    for (const op of [Opcodes.HIGHLIGHT_PLAYER_ON, Opcodes.HIGHLIGHT_PLAYER_OFF, Opcodes.HIGHLIGHT_PLAYER_GET]) {
+        handlers.set(op, (ctx) => {
+            const slot = ctx.popInt();
+            const name = String(ctx.popString() ?? "");
+            const store = playerHighlights(ctx);
+            if (op === Opcodes.HIGHLIGHT_PLAYER_GET) ctx.pushInt(store?.has(slot, name, 0) ? 1 : 0);
+            else store?.set(slot, name, 0, op === Opcodes.HIGHLIGHT_PLAYER_ON);
+        });
+    }
 
+    handlers.set(Opcodes.HIGHLIGHT_PLAYER_CLEAR, (ctx) => {
+        const slot = ctx.popInt();
+        playerHighlights(ctx)?.clear(slot);
+    });
     handlers.set(Opcodes.HIGHLIGHT_TILE_SETUP, (ctx) => {
         const flags = ctx.popInt();
         const alphaPercent = ctx.popInt();
@@ -1067,6 +1062,8 @@ export function registerClientOps(handlers: HandlerMap): void {
                 createNpc(uid: number, overlayType: number, widgets?: any): number;
                 getNpc(uid: number): number;
                 deleteNpc(uid: number, widgets?: any): void;
+                createPlayer(index: number, overlayType: number, widgets?: any): number;
+                deletePlayer(index: number, widgets?: any): void;
             }
             | undefined;
     handlers.set(7200, (ctx) => {
@@ -1085,6 +1082,19 @@ export function registerClientOps(handlers: HandlerMap): void {
     handlers.set(7210, (ctx) => {
         entityOverlays(ctx)?.deleteNpc(ctx.popInt(), ctx.widgetManager);
     });
+    // entityoverlay_create_player and _delete_player: the tap scripts hang their timer on the first one.
+    handlers.set(7203, (ctx) => {
+        ctx.popInt();
+        ctx.popInt();
+        ctx.popInt();
+        const overlayType = ctx.popInt();
+        const index = ctx.popInt();
+        ctx.pushInt(entityOverlays(ctx)?.createPlayer(index, overlayType, ctx.widgetManager) ?? -1);
+    });
+    handlers.set(7213, (ctx) => {
+        const index = ctx.popInt();
+        entityOverlays(ctx)?.deletePlayer(index, ctx.widgetManager);
+    });
 
     const currentNpcTarget = () => clientOwnedOps.npcTarget;
     handlers.set(Opcodes.CLIENTOP_TARGET_NPC_NAME, (ctx) => {
@@ -1099,6 +1109,11 @@ export function registerClientOps(handlers: HandlerMap): void {
     handlers.set(Opcodes.CLIENTOP_TARGET_NPC_TYPE, (ctx) => {
         ctx.pushInt(currentNpcTarget()?.typeId ?? -1);
     });
+    handlers.set(Opcodes.CLIENTOP_TARGET_LOC_COORD, (ctx) => ctx.pushInt(clientOwnedOps.locTarget?.packed ?? -1));
+    handlers.set(Opcodes.CLIENTOP_TARGET_LOC_TYPE, (ctx) => ctx.pushInt(clientOwnedOps.locTarget?.typeId ?? -1));
+    handlers.set(Opcodes.CLIENTOP_TARGET_OBJ_COORD, (ctx) => ctx.pushInt(clientOwnedOps.objTarget?.packed ?? -1));
+    handlers.set(Opcodes.CLIENTOP_TARGET_OBJ_TYPE, (ctx) => ctx.pushInt(clientOwnedOps.objTarget?.typeId ?? -1));
+    handlers.set(Opcodes.PLAYER_NAME, (ctx) => ctx.pushString(clientOwnedOps.playerTarget?.name ?? ""));
     handlers.set(Opcodes.CLIENTOP_TARGET_TILE_COORD, (ctx) => {
         ctx.pushInt(clientOwnedOps.tileTarget?.packed ?? -1);
     });

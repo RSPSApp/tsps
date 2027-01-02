@@ -7,6 +7,10 @@ import type { WidgetOverlay, WidgetOverlayDrawContext } from "../game/plugins/Cl
  * put while the camera turns and is never hidden behind a panel.
  *
  * Four frames of 100 ms each (natively 20 per 20 ms cycle up to 400, frame = cycle / 100).
+ *
+ * On mobile the cache (script 5965, setfeedbacksprite) asks for a circle instead: 20 frames over
+ * the same 400 ms, growing from the press while it fades out. With "Highlight entities on tap" on,
+ * its sprite has no action frames, so only a walk shows one.
  */
 export type ClickCrossColour = "yellow" | "red";
 
@@ -18,30 +22,42 @@ export const CLICK_CROSS_FRAMES = 4;
 const CROSS_OFFSET = 8;
 const CROSS_SIZE = 16;
 
-type ActiveCross = { x: number; y: number; colour: ClickCrossColour; start: number };
+export const TAP_CIRCLE_FRAME_MS = 20;
+export const TAP_CIRCLE_FRAMES = 20;
+const CIRCLE_SIZE = 64;
+
+/** What the cache set for a click: the cross, or a circle with that sprite. */
+export type ClickFeedback = { sprite: number; circle: boolean };
+const CROSS: ClickFeedback = { sprite: CLICK_CROSS_SPRITE, circle: false };
+
+type ActiveCross = { x: number; y: number; colour: ClickCrossColour; start: number; feedback: ClickFeedback };
+type ShownCross = { x: number; y: number; frame: number; circle?: { sprite: number; alpha: number } };
 
 let active: ActiveCross | undefined;
 
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 /** Starts a cross at a press position (input coordinates); it replaces the one showing. */
-export function showClickCross(x: number, y: number, colour: ClickCrossColour, time: number = now()): void {
-    active = { x: x | 0, y: y | 0, colour, start: time };
+export function showClickCross(x: number, y: number, colour: ClickCrossColour, time: number = now(), feedback: ClickFeedback = CROSS): void {
+    active = { x: x | 0, y: y | 0, colour, start: time, feedback };
 }
 
 export function clearClickCross(): void {
     active = undefined;
 }
 
-/** The cross to draw at `time`: its press position and sprite frame (0-7), or nothing. */
-export function currentClickCross(time: number = now()): { x: number; y: number; frame: number } | undefined {
+/** The cross or circle to draw at `time`: its press position and sprite frame, the red ones last, or nothing. */
+export function currentClickCross(time: number = now()): ShownCross | undefined {
     if (!active) return undefined;
-    const step = Math.floor((time - active.start) / CLICK_CROSS_FRAME_MS);
-    if (step < 0 || step >= CLICK_CROSS_FRAMES) {
+    const { x, y, colour, start, feedback: { circle, sprite } } = active;
+    const frames = circle ? TAP_CIRCLE_FRAMES : CLICK_CROSS_FRAMES;
+    const step = Math.floor((time - start) / (circle ? TAP_CIRCLE_FRAME_MS : CLICK_CROSS_FRAME_MS));
+    if (step < 0 || step >= frames) {
         active = undefined;
         return undefined;
     }
-    return { x: active.x, y: active.y, frame: step + (active.colour === "red" ? CLICK_CROSS_FRAMES : 0) };
+    const shown = { x, y, frame: step + (colour === "red" ? frames : 0) };
+    return circle ? { ...shown, circle: { sprite, alpha: 1 - step / frames } } : shown;
 }
 
 type Scale = { x: number; y: number };
@@ -62,6 +78,14 @@ export function clickCrossRect(
     };
 }
 
+/** A circle is centred on the press. */
+function shownRect(cross: ShownCross, width?: number, height?: number): { x: number; y: number; w: number; h: number } {
+    const { input, ui } = lastScales;
+    if (!cross.circle) return clickCrossRect(cross, input, ui, width, height);
+    const w = Math.round((width ?? CIRCLE_SIZE) * ui.x), h = Math.round((height ?? CIRCLE_SIZE) * ui.y);
+    return { x: Math.round(cross.x * input.x - w / 2), y: Math.round(cross.y * input.y - h / 2), w, h };
+}
+
 const ONE: Scale = { x: 1, y: 1 };
 let lastScales: { input: Scale; ui: Scale } = { input: ONE, ui: ONE };
 
@@ -70,10 +94,11 @@ function draw(context: WidgetOverlayDrawContext): { x: number; y: number; w: num
     const cross = currentClickCross();
     if (!cross) return [];
     const textures = (context.renderer.canvas as any)?.__textureCache;
-    const sprite = textures?.getSpriteByArchiveFrame?.(CLICK_CROSS_SPRITE, cross.frame);
-    if (!sprite) return [];
-    const rect = clickCrossRect(cross, lastScales.input, lastScales.ui, sprite.w, sprite.h);
-    context.renderer.drawTexture(sprite, rect.x, rect.y, rect.w, rect.h);
+    const sprite = textures?.getSpriteByArchiveFrame?.(cross.circle?.sprite ?? CLICK_CROSS_SPRITE, cross.frame);
+    if (!sprite?.w || !sprite.h) return [];
+    const rect = shownRect(cross, sprite.w, sprite.h);
+    if (cross.circle) context.renderer.drawTexture(sprite, rect.x, rect.y, rect.w, rect.h, 1, 1, 0, undefined, false, false, cross.circle.alpha);
+    else context.renderer.drawTexture(sprite, rect.x, rect.y, rect.w, rect.h);
     return [rect];
 }
 
@@ -86,7 +111,7 @@ export const clickCrossOverlay: WidgetOverlay = {
     },
     coverage: () => {
         const cross = currentClickCross();
-        return cross ? [clickCrossRect(cross, lastScales.input, lastScales.ui)] : [];
+        return cross ? [shownRect(cross)] : [];
     },
     draw,
 };

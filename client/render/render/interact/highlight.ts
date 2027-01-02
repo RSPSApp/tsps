@@ -200,16 +200,24 @@ import {
 } from "./highlightItem";
 
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
-import { locHighlightKey } from "../../../game/highlights/ModelHighlightManager";
+import { HIGHLIGHT_FLAG_TAPPED, highlightOutlineWidth, locHighlightKey, type ModelHighlightStyle } from "../../../game/highlights/ModelHighlightManager";
 import { locMap } from "./highlight2";
+import { cutoutsOf } from "./modelCutouts";
 import { buildCosmeticNpcModelHighlightTriangles, isCosmeticNpcHighlightTargetStillPresent } from "./highlightCosmeticNpc";
 import type { LocOutline, NpcOutline } from "../../../game/plugins/ClientPluginManager";
-import { packWorldMapCoord } from "../../../rs/map/WorldMapArea";
+import { packWorldMapCoord, unpackWorldMapCoord } from "../../../rs/map/WorldMapArea";
 
 const nativeLocOutlines = new WeakMap<Int32Array, {
     revision: string;
-    outlines: LocOutline[];
+    locs: { loc: LocOutline["loc"]; key: string }[];
 }>();
+
+/** A cache script's highlight with the width it is drawn at on this canvas. */
+function drawnStyle(host: WebGLOsrsRendererHost, style: ModelHighlightStyle): ModelHighlightStyle {
+    if (!(style.flags & HIGHLIGHT_FLAG_TAPPED)) return style;
+    const { width } = getCanvasCssSize(host.canvas);
+    return { ...style, width: highlightOutlineWidth(style, width > 0 ? host.app.width / width : 1) };
+}
 
 function modelLocOutlines(host: WebGLOsrsRendererHost): LocOutline[] {
     const { loc, locType } = host.osrsClient.modelHighlightManager;
@@ -226,7 +234,7 @@ function modelLocOutlines(host: WebGLOsrsRendererHost): LocOutline[] {
 
         let cached = nativeLocOutlines.get(ids);
         if (!cached || cached.revision !== revision) {
-            const outlines: LocOutline[] = [];
+            const locs: { loc: LocOutline["loc"]; key: string }[] = [];
             const baseX = map.getRenderBaseTileX();
             const baseY = map.getRenderBaseTileY();
             const span = map.getLocalTileSpan();
@@ -237,20 +245,21 @@ function modelLocOutlines(host: WebGLOsrsRendererHost): LocOutline[] {
                 const coord = packWorldMapCoord({ x: tileX, y: tileY, plane });
                 for (let index = offsets[tile]; index < offsets[tile + 1]; index++) {
                     const id = ids[index];
-                    const style = loc.styleFor(locHighlightKey(id, coord)) ?? locType.styleFor(id);
-                    if (!style) continue;
-                    outlines.push({
+                    const key = locHighlightKey(id, coord);
+                    if (!loc.styleFor(key) && !locType.styleFor(id)) continue;
+                    locs.push({
                         loc: { id, tileX, tileY, plane, shape: rotations[index] & 0x3f, rotation: rotations[index] >> 6 },
-                        ...style,
+                        key,
                     });
                 }
             }
-            cached = { revision, outlines };
+            cached = { revision, locs };
             nativeLocOutlines.set(ids, cached);
         }
-        for (const outline of cached.outlines) {
-            if (host.getPreferredMapForWorldTile(outline.loc.tileX, outline.loc.tileY) === map) {
-                out.push(outline);
+        for (const { loc: placed, key } of cached.locs) {
+            const style = loc.styleFor(key) ?? locType.styleFor(placed.id);
+            if (style && host.getPreferredMapForWorldTile(placed.tileX, placed.tileY) === map) {
+                out.push({ loc: placed, ...drawnStyle(host, style) });
             }
         }
     }
@@ -275,9 +284,39 @@ function modelNpcOutlines(host: WebGLOsrsRendererHost): NpcOutline[] {
         const groupKey = npcHighlightGroupKey(type, varManager);
         const style = npcHighlightStyleFor(host.osrsClient, serverId, typeId, groupKey);
         if (style && highlightDrawsOutline(style)) {
-            out.push({ ecsId, serverId, color: style.color, alpha: style.alpha, width: style.width });
+            const { color, alpha, width, feather, fillGaps } = drawnStyle(host, style);
+            out.push({ ecsId, serverId, color, alpha, width, feather, fillGaps });
         }
     });
+    return out;
+}
+
+/** Players and ground items a cache script highlights. */
+function modelPlayerAndItemTargets(host: WebGLOsrsRendererHost): InteractHighlightDrawTarget[] {
+    const { modelHighlightManager: { player, obj }, playerEcs } = host.osrsClient;
+    const out: InteractHighlightDrawTarget[] = [];
+    const add = (points: Points | undefined, style: ModelHighlightStyle, worldEntityTransform?: Float32Array) => {
+        const look = points && points.length >= 3 ? outlineLook(host, drawnStyle(host, style), points, worldEntityTransform) : undefined;
+        if (look) out.push({ trianglePoints: points, color: style.color, alpha: style.alpha, ...look, cutouts: style.fillGaps ? cutoutsOf(points!) : undefined, worldEntityTransform });
+    };
+    if (player.active) {
+        const styles = new Map(player.styled());
+        for (const pid of playerEcs.getAllActiveIndices()) {
+            const style = styles.get(playerEcs.getName(pid) ?? "");
+            if (!style || !highlightDrawsOutline(style)) continue;
+            const wvId = playerEcs.getWorldViewId(pid);
+            add(host.buildPlayerModelHighlightTriangles(pid), style, wvId >= 0 ? host.worldEntityAnimator?.getTransform(wvId) : undefined);
+        }
+    }
+    if (obj.active) {
+        for (const [key, style] of obj.styled()) {
+            if (!highlightDrawsOutline(style)) continue;
+            const [itemId, coord] = String(key).split(":").map(Number);
+            const { x: tileX, y: tileY, plane } = unpackWorldMapCoord(coord);
+            const target = { kind: "item" as const, itemId, quantity: 1, tileX, tileY, plane };
+            if (isItemHighlightTargetStillPresent(host, target)) add(buildItemModelHighlightTriangles(host, target), style);
+        }
+    }
     return out;
 }
 
@@ -363,6 +402,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 color: outline.color,
                 alpha: outline.alpha,
                 ...look,
+                cutouts: outline.fillGaps ? cutoutsOf(trianglePoints) : undefined,
                 worldEntityTransform,
             });
         }
@@ -386,6 +426,7 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 color: outline.color,
                 alpha: outline.alpha,
                 ...look,
+                cutouts: outline.fillGaps ? cutoutsOf(trianglePoints) : undefined,
                 worldEntityTransform,
             });
         }
@@ -404,6 +445,8 @@ export function getInteractHighlightDrawTargets(host: WebGLOsrsRendererHost, ): 
                 worldEntityTransform: wvId >= 0 ? host.worldEntityAnimator?.getTransform(wvId) : undefined,
             });
         }
+
+        out.push(...modelPlayerAndItemTargets(host));
 
         const config = host.osrsClient.clientPlugins.interactHighlightConfig();
         if (!config?.enabled) return out;

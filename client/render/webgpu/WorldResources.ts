@@ -602,6 +602,7 @@ export class WorldResources {
             extension,
             sceneBindGroup,
             worldTextureBindGroup,
+            worldTexturesLayout,
             createExtensionBindGroup: extendedGroup,
             extensionTextureBindGroup,
             extensionTexturesLayout,
@@ -655,6 +656,7 @@ export class WorldResources {
     readonly sceneBindGroup: GPUBindGroup;
     /** Base group(1) bind group, also used by the base actor pipelines. */
     readonly worldTextureBindGroup: GPUBindGroup;
+    readonly worldTexturesLayout: GPUBindGroupLayout;
     /** The exact group(0) layout `sceneBindGroup` was created with; reuse it in any pipeline
      *  layout that binds the scene bind group (WebGPU requires layout identity). */
     readonly sceneUniformsLayout: GPUBindGroupLayout;
@@ -695,6 +697,7 @@ export class WorldResources {
         extension?: WebGPUSceneExtension;
         sceneBindGroup: GPUBindGroup;
         worldTextureBindGroup: GPUBindGroup;
+        worldTexturesLayout: GPUBindGroupLayout;
         createExtensionBindGroup: (label: string, entries: GPUBindGroupEntry[]) => GPUBindGroup;
         extensionTextureBindGroup?: GPUBindGroup;
         extensionTexturesLayout?: GPUBindGroupLayout;
@@ -723,6 +726,7 @@ export class WorldResources {
         this.extension = parts.extension;
         this.sceneBindGroup = parts.sceneBindGroup;
         this.worldTextureBindGroup = parts.worldTextureBindGroup;
+        this.worldTexturesLayout = parts.worldTexturesLayout;
         this.createExtensionBindGroup = parts.createExtensionBindGroup;
         this.mapWorldTextureBindGroup = parts.worldTextureBindGroup;
         this.extensionTextureBindGroup = parts.extensionTextureBindGroup;
@@ -759,6 +763,12 @@ export class WorldResources {
             recorder?.add("uploadBytes", pixels.byteLength);
             this.loadedTextureIds.add(id);
         }
+    }
+
+    /** A texture's layer in the array, 0 (white) when it has none. */
+    textureLayerOf(textureId: number): number {
+        const layer = this.textureIdIndexMap.get(textureId) ?? 0;
+        return layer < this.textureLayerCount ? layer : 0;
     }
 
     flushSceneUniforms(): void {

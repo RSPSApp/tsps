@@ -24,6 +24,7 @@ async function main(): Promise<void> {
 
     const { overlayFontsVersion } = await import("../runelite/client/ui/overlay/OverlayFonts");
     const { clickCrossOverlay } = await import("../ui/ClickCross");
+    const { tapLabelOverlay } = await import("../ui/TapLabel");
     const { RenderPhase } = await import("../ui/devoverlay/Overlay");
     const { WidgetsOverlay } = await import("../ui/devoverlay/WidgetsOverlay");
 
@@ -61,8 +62,9 @@ async function main(): Promise<void> {
         drawMouseOverText() {},
     });
     overlay.rootSetChanged = false;
-    overlay.lastWidgetOverlays = [clickCrossOverlay];
+    overlay.lastWidgetOverlays = [clickCrossOverlay, tapLabelOverlay];
     overlay.lastOverlaySignatures.set(clickCrossOverlay, clickCrossOverlay.signature());
+    overlay.lastOverlaySignatures.set(tapLabelOverlay, tapLabelOverlay.signature());
     overlay.lastOverlayFontsVersion = overlayFontsVersion();
     overlay.lastMenuVisualSignature = overlay.getMenuVisualState(canvas.__ui).signature;
     overlay.lastTradeAmountOverlaySignature = overlay.getTradeAmountOverlaySignature(widgetManager);

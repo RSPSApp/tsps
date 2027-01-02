@@ -29,6 +29,9 @@ export type ClientOpTileTarget = {
     packed: number;
 };
 
+/** A loc or ground item, by its type and packed tile. */
+export type ClientOpPlacedTarget = { typeId: number; packed: number };
+
 const KINDS: ClientOpKind[] = ["npc", "loc", "obj", "player", "tile"];
 
 class ClientOwnedOpStore {
@@ -41,6 +44,9 @@ class ClientOwnedOpStore {
     };
     npcTarget: ClientOpNpcTarget | undefined;
     tileTarget: ClientOpTileTarget | undefined;
+    locTarget: ClientOpPlacedTarget | undefined;
+    objTarget: ClientOpPlacedTarget | undefined;
+    playerTarget: { name: string } | undefined;
 
     set(kind: ClientOpKind, slot: number, label: string, scriptId: number): void {
         this.ops[kind].set(slot | 0, {
@@ -62,6 +68,9 @@ class ClientOwnedOpStore {
         for (const kind of KINDS) this.ops[kind].clear();
         this.npcTarget = undefined;
         this.tileTarget = undefined;
+        this.locTarget = undefined;
+        this.objTarget = undefined;
+        this.playerTarget = undefined;
     }
 }
 
@@ -83,7 +92,7 @@ export function npcOpName(npcType: NpcType | undefined, opIndex: number, vars?: 
     return getNpcMenuActions(npcType, vars)[(opIndex | 0) - 1] ?? "";
 }
 
-type ClientOpHost = {
+export type ClientOpHost = {
     osrsClient: {
         runClientScriptWithInts?(scriptId: number, args: number[]): void;
         runClientScriptWhenReady?(scriptId: number, args: number[], done?: () => void): void;
@@ -98,7 +107,7 @@ type ClientOpHost = {
     };
 };
 
-function runClientOpScript(host: ClientOpHost, scriptId: number, args: number[], done?: () => void): void {
+export function runClientOpScript(host: ClientOpHost, scriptId: number, args: number[], done?: () => void): void {
     if (host.osrsClient.runClientScriptWhenReady) {
         host.osrsClient.runClientScriptWhenReady(scriptId, args, done);
         return;

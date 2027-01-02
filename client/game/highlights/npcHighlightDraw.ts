@@ -128,7 +128,9 @@ export function collectNpcHighlightTileEntries(client: HighlightClient): TileHig
         let type = client.npcTypeLoader?.load(typeId);
         if (type?.transforms) type = type.transform?.(client.varManager, client.npcTypeLoader) ?? type;
         const groupKey = npcHighlightGroupKey(type as any, client.varManager);
-        const style = npcHighlightStyleFor(client, serverId, typeId, groupKey);
+        // The tag's own style: a tap's outline, in another slot, has no tile.
+        const tags = highlights.npc.has(NPC_HIGHLIGHT_SLOT, serverId, 0) ? highlights.npc : highlights.group;
+        const style: ModelHighlightStyle | undefined = tags.slotStyle(NPC_HIGHLIGHT_SLOT);
         if (!style || !highlightDrawsTile(style) || !npcIsTagged(client, serverId, groupKey)) return;
         const size = npcFootprint(client, ecsId, typeId);
         const origin = npcSouthwestWorldTile(ne, ecsId, size);

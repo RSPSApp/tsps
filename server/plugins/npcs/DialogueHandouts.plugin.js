@@ -88,8 +88,8 @@ const PUBS = new Map([
   ["Raqueel", { price: 5, drinks: { beer: "BEER" }, anyVariant: true }],
   // The waterskin is paid for on its "You buy a full waterskin" line, before and after Spirits of the Elid.
   ["Ali the Carter", { price: 1000, drinks: {}, messages: { "you buy a full waterskin for 1000 coins!": "WATERSKIN_4_" } }],
-  // Slepe, after Carl has fled (Wiki: Roy).
-  ["Roy", { price: 99, drinks: {}, messages: { "you buy a bloody bracer.": "BLOODY_BRACER" } }],
+  // Slepe, after Carl has fled (Wiki: Roy). Coins, bracer and its item box come together (rsprox 392, rev 231, tick 1559).
+  ["Roy", { price: 99, drinks: {}, messages: { "you buy a bloody bracer.": "BLOODY_BRACER" }, box: true }],
 ]);
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3 };
@@ -181,8 +181,22 @@ const canBuy = (key, price) => (p) => coins(p) >= price && hasRoom(p, ids()[key]
 
 const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 
-/** Chathead animations: chatquiz1, chatcon1, chatneu1, chatshifty1 and chatsad1. */
-const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, SHIFTY_1: 592, SAD_1: 610 });
+/** Chathead animations: chatquiz1, chathap1, chatcon1, chatneu1, chatshifty1, chatsad1 and chatsad2. */
+const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, HAPPY_1: 567, CONFUSED_1: 575, NEUTRAL_1: 588, SHIFTY_1: 592, SAD_1: 610, SAD_2: 611 });
+
+/**
+ * Keldagrim mines: more dwarven helmets at 60,000 coins each. The Wiki marks the sale itself as missing; it follows
+ * rsprox 3243 (rev 233, world 367, ticks 1982-2182): the player's line, the menu, then coins, helmets and his thanks at once.
+ */
+const RUPERT = "Rupert the Beard";
+const RUPERT_PRICE = 60000;
+const RUPERT_MENU_STEP = "rupert:how-many";
+const RUPERT_SALE = [
+  { player: "Okay, that sounds fair." },
+  { type: "action", id: RUPERT_MENU_STEP },
+  { npc: "There you are! I hope my helmets serve you well enough, old cabbage.", expression: CHAT_HEAD.SAD_2 },
+  { player: "Thanks, Rupert!", expression: CHAT_HEAD.HAPPY_1 },
+];
 
 /**
  * Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour, gone as she first answers:
@@ -224,9 +238,6 @@ const SCRIPTED = new Map([
     conditions: { f8mJhp: coinsAtLeast(2), "13HCow": coinsBelow(2), pMw6wc: coinsAtLeast(3), "4lSDFL": coinsBelow(3) },
     steps: { eEkQ65: { pay: 2, give: [["SILK", 1]] }, GZnaVK: { pay: 3, give: [["SILK", 1]] } },
   }],
-  // Keldagrim mines: another dwarven helmet for 60,000 coins, however many the player has (Wiki: Rupert the Beard). The
-  // page lacks what he says as he hands it over.
-  ["Rupert the Beard", { conditions: {}, steps: { FiabQj: { pay: 60000, give: [["DWARVEN_HELMET", 1]] } } }],
   // Morytania legs 2 and up stand in for the amulet his page names (Wiki: Ghostspeak amulet).
   ["Scout (Ghorrock Dungeon)", { conditions: { i6bAsw: understandsGhosts, "k-Sa4y": (p) => !understandsGhosts(p) }, steps: {} }],
   // Ver Sinhaza: after Sins of the Father too, both of his "After completing" answers about Drakan hold, and the later one is meant.
@@ -464,7 +475,7 @@ const SCRIPTED = new Map([
   ["Daga", {
     offer: { "Do you have any Dragon Scimitars in stock?": (p) => hasQuest(p, "Monkey Madness I") },
     conditions: { txjf6x: coinsAtLeast(100000), q_qAFn: coinsBelow(100000) },
-    steps: { US69Fa: { pay: 100000, give: [["DRAGON_SCIMITAR", 1]] } },
+    steps: { US69Fa: { pay: 100000, give: [["DRAGON_SCIMITAR", 1]], box: ["DRAGON_SCIMITAR"] } },
   }],
   // Ranging Guild: a free flyer to anyone not carrying one.
   ["Shield master", {
@@ -480,7 +491,7 @@ const SCRIPTED = new Map([
       EDNaWZ: (p) => !wears("BUILDERS_BOOTS", "CARPENTERS_BOOTS")(p), rc4KdU: wears("BUILDERS_BOOTS", "CARPENTERS_BOOTS"),
       "9lHYJ-": (p) => !wears("HARD_HAT", "CARPENTERS_HELMET")(p), "FN2l-O": wears("HARD_HAT", "CARPENTERS_HELMET"),
     },
-    steps: { "v-518e": { give: [["CUP_OF_TEA_2", 1]] } },
+    steps: { "v-518e": { give: [["CUP_OF_TEA_2", 1]], box: ["CUP_OF_TEA_2"] } },
   }],
   // Mage Training Arena: the Arena book for 200 coins, to anyone without one.
   ["Rewards Guardian (Mage Training Arena)", {
@@ -498,7 +509,7 @@ const SCRIPTED = new Map([
   // Sophanem, after Beneath Cursed Sands: another circlet, uncharged, for 10,000 coins (Wiki: Circlet of water).
   ["High Priest (Sophanem)", {
     conditions: { g8laVG: coinsBelow(10000), "5VDa96": coinsAtLeast(10000) },
-    steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]] } },
+    steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]], box: ["CIRCLET_OF_WATER_UNCHARGED_"] } },
   }],
   // His stew is a Trailblazer Reloaded League option.
   ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],
@@ -597,6 +608,7 @@ function onPubStep(event, pub) {
     const spec = pub.messages?.[text];
     // A refused sale ends the talk: the transcript's thanks are for a drink the player did not get.
     if (spec && !sell(player, spec, pub.price)) event.handled = event.end = true;
+    else if (spec && pub.box) event.box = { items: [ids()[spec]] };
     return;
   }
   if (pub.glasses && step?.type === "action" && !step.action) {
@@ -663,6 +675,40 @@ function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }
   return true;
 }
 
+/**
+ * The most helmets the player can take and pay for. The recorded menu stopped at the nine free slots, with coins for 15;
+ * stopping at the coins too is ours.
+ */
+function mostHelmets(player) {
+  const free = player.getInventory().getFreeSlots();
+  // Paying with every coin frees their slot.
+  const room = coins(player) === RUPERT_PRICE * (free + 1) ? free + 1 : free;
+  return Math.min(room, Math.floor(coins(player) / RUPERT_PRICE));
+}
+
+/** Rupert's "how many" menu. The talk waits for the answer, and goes on to his closing lines once the helmets are sold. */
+function askHowManyHelmets(event) {
+  const { player } = event;
+  const most = mostHelmets(player);
+  event.handled = true;
+  if (most < 1) {
+    if (coins(player) < RUPERT_PRICE) player.sendMessage("You don't have enough coins.");
+    else noRoom(player);
+    event.end = true;
+    return;
+  }
+  const helmet = ids().DWARVEN_HELMET;
+  event.wait = (resume) => player.getPacketSender().sendCreationMenu(new (core().CreationMenu)("Dwarven helmet: 60,000 coins each", [helmet], {
+    execute: (_item, chosen) => {
+      const amount = Math.min(chosen, mostHelmets(player));
+      if (amount < 1 || !stillTalking(player)) return player.getDialogueManager().reset();
+      player.getInventory().deleteNumber(ids().COINS, RUPERT_PRICE * amount);
+      give(player, helmet, amount);
+      resume();
+    },
+  }, { mode: 20, maxAmount: most, lastAmount: 1 }));
+}
+
 /** Leaves out the menu entries this player isn't offered (`offer`). */
 function onMenu(notice) {
   const { player, definition } = notice;
@@ -707,6 +753,11 @@ function onAction(event) {
       }
     }
     if (step.type === "action") event.handled = true;
+    return;
+  }
+  if (page === RUPERT) {
+    if (step.id === "FiabQj") event.steps = RUPERT_SALE;
+    else if (step.id === RUPERT_MENU_STEP) askHowManyHelmets(event);
     return;
   }
   const scripted = SCRIPTED.get(page)?.steps[step.id];

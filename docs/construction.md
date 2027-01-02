@@ -924,7 +924,8 @@ client's home. Each home's hotspots show, per player, broken (Repair: a plank, o
 for a sink, range or bath), repaired, old (Remove), empty (Build: the Wiki's planks) or the new piece.
 The client pays the tier's experience and Carpenter points and restores run energy (the Carpenter's
 outfit adds to the experience, see below). Last-tier contract repeats the last tier; Amy's Rewards, and
-"Could I see the reward shop?" in her Talk-to, open the shop (673) with the Wiki's prices; the supply crate rolls the Wiki's table.
+"Could I see the reward shop?" in her Talk-to, open the shop (673) with the Wiki's prices; the supply crate rolls the Wiki's table. A crate is kept while the
+pack holds a stack of its possible loot with no room for more (the Wiki's [Stackable items](https://oldschool.runescape.wiki/w/Stackable_items?oldid=15326148): a full stack acts as a full pack; asking for every roll and the line are ours, as the loot containers of `OpenableItems`). Open spends the clicked crate.
 
 **rsprox captures** (the user's own rev 241/242 runs in `rsprox/mahogany-homes/`: 42 sessions,
 143 completed contracts at every tier but Expert, all twelve clients; cited by recording id and tick):

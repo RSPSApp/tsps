@@ -1,5 +1,5 @@
-// Run after `yarn build`: node --test tests/second-mahogany-homes-house-work.test.cjs
-// Second look at 41c1336de6. Each test fails on that head; the controls pass. Real map, packets and ticks.
+// Run after `yarn build`: node --test tests/mahogany-homes-teleport-question-and-saw.test.cjs
+// A teleport's question stays up through work in a client's house, and the crystal saw's boost counts for a Build there. Real map, packets and ticks.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

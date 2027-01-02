@@ -11,6 +11,8 @@
  * and each quest's NPC gives back the ones lost unused (Replacements.QuestRewardLamps.js). The line is
  * Shield of Arrav's recorded one (revision 243 capture ShieldOfArrav-BlackArmGang tick 1474).
  */
+const { rewardSlot } = require("../interface/RewardItem");
+
 const LAMP_IDS = Object.freeze({
   BLACK_KNIGHTS_FORTRESS: 34748,
   DEMON_SLAYER: 34749,
@@ -47,7 +49,7 @@ function rub({ player, item, itemId, slot }) {
     player.sendMessage("Nothing interesting happens.");
     return true;
   }
-  const request = { item, slot, lamp, itemId };
+  const request = { item, lamp, itemId };
   pending.set(player, request);
   pluginApi.emitCustomEvent("xpreward:open", {
     player, skills: lamp.skills, onConfirm: (skill, name) => grant(player, request, skill, name),
@@ -61,7 +63,8 @@ function grant(player, request, skill, name = skill.getName()) {
   pending.delete(player);
   if (request.lamp.skills && !request.lamp.skills.includes(skill)) return null;
   const inventory = player.getInventory();
-  if (inventory.get(request.slot) !== request.item) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   const before = manager.getExperience(skill);
   manager.addExperience(skill, request.lamp.xp, true);
@@ -69,7 +72,7 @@ function grant(player, request, skill, name = skill.getName()) {
     player.sendMessage("You cannot gain experience in that skill right now.");
     return null;
   }
-  inventory.deleteAtSlot(request.slot, 1);
+  inventory.deleteAtSlot(slot, 1);
   pluginApi.emitCustomEvent("quest-lamps:used", { player, itemId: request.itemId });
   return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded ${request.lamp.xp.toLocaleString("en-GB")} ${name} experience!`;
 }

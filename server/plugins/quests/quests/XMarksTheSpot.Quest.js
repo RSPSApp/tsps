@@ -3,6 +3,8 @@
  * docs/f2p-coastal-parity.md (rsprox 20260815T221841 rev 240, 20261016T092607 and
  * 20261022T184907 rev 241).
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerXMarksTheSpotQuest(api) {
   const { giveReward } = require("../QuestRuntime");
   const { Animation, ItemIdentifiers, NpcIdentifiers, WorldDefinition, ItemStatementDialogue, DialogueChainBuilder, Sound, Sounds } = api.core;
@@ -633,22 +635,23 @@ module.exports = function registerXMarksTheSpotQuest(api) {
   /** The quest lamp (23072) rubs through the shared xpreward interface. */
   function handleLampRub(event) {
     if (event.itemId !== ANTIQUE_LAMP) return false;
-    const { player, item, slot } = event;
+    const { player, item } = event;
     if (!held(player, ANTIQUE_LAMP) || player.getAttribute(LAMP_USED_ATTRIBUTE)) return false;
-    lampPending.set(player, { item, slot });
+    lampPending.set(player, item);
     api.emitCustomEvent("xpreward:open", {
       player,
       title: "Choose the stat you wish to be advanced!",
-      onConfirm: (skill, name) => confirmLamp(player, item, slot, skill, name),
+      onConfirm: (skill, name) => confirmLamp(player, item, skill, name),
     });
     return true;
   }
 
-  function confirmLamp(player, item, slot, skill, name) {
-    if (lampPending.get(player)?.item !== item) return null;
+  function confirmLamp(player, item, skill, name) {
+    if (lampPending.get(player) !== item) return null;
     lampPending.delete(player);
     const inventory = player.getInventory();
-    if (inventory.get(slot) !== item) return null;
+    const slot = rewardSlot(player, item, ANTIQUE_LAMP);
+    if (slot < 0) return null;
     const manager = player.getSkillManager();
     const before = manager.getExperience(skill);
     manager.addExperience(skill, LAMP_XP, true);

@@ -6,6 +6,8 @@
 // 980 Runecraft XP!". The Book of Knowledge uses the same flow at 15 x level, with its own lines:
 // "Your brain power serves you well!<br>You have been awarded 1,275 Agility experience!".
 // The xpreward plugin copies the box to chat.
+const { rewardSlot } = require("../../interface/RewardItem");
+
 const pending = new WeakMap();
 
 function openReward(api, { player, item, itemId, slot }, expected, multiplier) {
@@ -37,9 +39,8 @@ function grant(api, player, request, skill, name = skill.getName()) {
   pending.delete(player);
   if (!player.isRegistered()) return null;
   const inventory = player.getInventory();
-  // The pack can be rearranged while the chooser is open: spend the copy that was rubbed, wherever it is now.
-  const slot = inventory.getItems().indexOf(request.item);
-  if (slot < 0 || request.item.getId() !== request.itemId) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   const before = manager.getExperience(skill);
   const xp = manager.getMaxLevel(skill) * request.multiplier;

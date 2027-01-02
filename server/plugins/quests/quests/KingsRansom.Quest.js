@@ -10,6 +10,8 @@
  * Behaviour is recording local 1003265 (revision 243) where it shows it, else the Wiki; docs/quests/kings-ransom/README.md
  * lists what is neither.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerKingsRansomQuest(api) {
   const { registerQuest, refreshQuestList, questStartMessage, questDefenceWaived } = require("../QuestRuntime");
   const { createState, varbitValue, STAGE, VARBIT, VARP_STAGE, ATTRIBUTE } = require("../kingsransom/State.KingsRansom");
@@ -74,20 +76,21 @@ module.exports = function registerKingsRansomQuest(api) {
     if (itemId !== I.ANTIQUE_LAMP_12 || option !== "Rub") return false;
     event.handled = true;
     const inventory = player.getInventory();
-    // The lamp rubbed, still in its slot at Confirm (moving or dropping it cancels).
+    // The lamp rubbed: dropping it cancels.
     const rubbed = item ?? inventory.get(slot);
     api.emitCustomEvent("xpreward:open", {
       player,
       minLevel: LAMP_MIN_LEVEL,
       title: "Choose the stat you wish to be advanced!",
       onConfirm: (skill, name) => {
-        if (!rubbed || inventory.get(slot) !== rubbed || rubbed.getId() !== I.ANTIQUE_LAMP_12) return null;
+        const now = rewardSlot(player, rubbed, I.ANTIQUE_LAMP_12);
+        if (now < 0) return null;
         // Spent only when the XP lands: an XP lock or an area's gate keeps the lamp.
         const skills = player.getSkillManager();
         const before = skills.getExperience(skill);
         skills.addExperience(skill, LAMP_XP, true);
         if (skills.getExperience(skill) === before) return null;
-        inventory.deleteAtSlot(slot, 1);
+        inventory.deleteAtSlot(now, 1);
         return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded 5,000 ${name} experience!`; // t3832
       },
     });

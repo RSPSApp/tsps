@@ -88,6 +88,8 @@
  *    transcript, cache loc 11398) gives the Read text, so Read does nothing.
  *  - The vial/potion handovers use plain game messages.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerDreamMentorQuest(api) {
   const {
     Animation,
@@ -1704,7 +1706,7 @@ module.exports = function registerDreamMentorQuest(api) {
   const DREAMY_LAMP_SKILLS = [Skill.STRENGTH, Skill.RANGED, Skill.MAGIC, Skill.HITPOINTS, Skill.DEFENCE];
 
   function rubDreamyLamp(event) {
-    const { player, slot } = event;
+    const { player, item } = event;
     if (event.itemId !== DREAMY_LAMP_ITEM_ID) return false;
     event.handled = true;
     api.emitCustomEvent("xpreward:open", {
@@ -1713,8 +1715,8 @@ module.exports = function registerDreamMentorQuest(api) {
       title: "Choose the stat you wish to be advanced!",
       onConfirm: (skill, name) => {
         const inventory = player.getInventory();
-        // The lamp the wish was opened with, still in its slot (not dropped or moved meanwhile).
-        if (inventory.get(slot)?.getId() !== DREAMY_LAMP_ITEM_ID) return null;
+        const slot = rewardSlot(player, item, DREAMY_LAMP_ITEM_ID);
+        if (slot < 0) return null;
         // XP can be refused (an XP lock, a minigame, max XP): the lamp is kept, as A Kingdom Divided's lamps do.
         const skills = player.getSkillManager();
         const before = skills.getExperience(skill);

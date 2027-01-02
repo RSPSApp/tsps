@@ -12,7 +12,7 @@
  *   the journal is corsaircurse/Journal.CorsairCurse.js.
  */
 
-const { died } = require("../../world/Landing");
+const { aboard, died } = require("../../world/Landing");
 
 module.exports = function registerCorsairCurseQuest(api) {
   const {
@@ -639,6 +639,8 @@ module.exports = function registerCorsairCurseQuest(api) {
     if (voyages.has(player) || !talkMaySetOff(event)) return;
     const voyage = { generation: player.getMovementQueue().setBlockMovement(true).reset().getBlockMovementGeneration() };
     voyages.set(player, voyage);
+    // A server stop that is called off ends a death early: the respawned player is alive, and no longer on the ship.
+    const stillAboard = aboard(player);
     if (landing === COVE_LANDING) advance(player, STAGE_ARRIVED);
     event.box = { statement: true, holdTicks: 5, advance: true };
     Scenes.voyageFadeOut(player);
@@ -646,7 +648,7 @@ module.exports = function registerCorsairCurseQuest(api) {
     player.getPacketSender().sendJingle(JINGLE_SAIL, JINGLE_SAIL_MS, { silenceFirst: true });
     player.getSession().holdAreaMusicForWindow();
     later(voyage, 3, () => {
-      if (!player.isDyingReturn()) moveTo(player, landing);
+      if (stillAboard()) moveTo(player, landing);
     });
     later(voyage, 4, () => {
       Scenes.voyageFadeIn(player);

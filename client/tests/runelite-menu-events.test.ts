@@ -21,6 +21,7 @@ import { minMenuSnapshot } from "../rs/cs2/minimenu";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { MenuEventSource } from "../runelite/impl/MenuEventSource";
 import { widgetEntriesToSimple, worldEntriesToSimple } from "../ui/menu/MenuBridge";
+import { setMenuTransform } from "../ui/menu/menuTransforms";
 import { chooseDefaultMenuEntry, shouldLeftClickOpenMenu, type SimpleMenuEntry } from "../ui/menu/MenuEngine";
 import { MenuState } from "../ui/menu/MenuState";
 import { clickMenuEntry, dispatchMenuAction, menuClickListeners, type MenuActionData, openPluginMenu, setMenuEventHooks } from "../ui/menu/menuEvents";
@@ -601,11 +602,14 @@ test("an item op's submenu is there before the menu is opened, and a copy of its
     try {
         withPlugin({
             onPostMenuSort() {
-                const sub = source.getMenu().getMenuEntries().find((entry) => entry.getOption() === "Rub")!.getSubMenu()!.getMenuEntries();
+                const rub = source.getMenu().getMenuEntries().find((entry) => entry.getOption() === "Rub")!;
+                const sub = rub.getSubMenu()!.getMenuEntries();
                 assert.deepEqual(sub.map((entry) => [entry.getOption(), entry.getIdentifier(), entry.getType(), entry.getParam0(), entry.getParam1(), entry.getItemId()]),
                     [["Karamja", (3 << 16) | 4, MenuAction.CC_OP, 3, BACKPACK, 1205], ["Edgeville", (1 << 16) | 4, MenuAction.CC_OP, 3, BACKPACK, 1205]]);
                 assert.equal(source.getMenu().getMenuEntries()[0].getSubMenu(), null, "Cancel has none");
                 cloneToTop(sub[0]);
+                rub.deleteSubMenu();
+                assert.equal(rub.getSubMenu(), null);
             },
         }, () => clickMenuEntry(primary(glory).entry, () => assert.fail("Rub itself must not run")));
     } finally {
@@ -641,10 +645,17 @@ test("an object op's submenu rows are that op with their number, and a copy of o
         const top = chooseDefaultMenuEntry(list)!;
         assert.equal(top.option, "AJR");
         menuState.invoke(top.menuStateIndex!, 1, 1, {} as any);
+        // An older plugin hook copies the row itself, with its handler.
+        setMenuTransform((list) => [{ ...list.find((row) => row.subEntries)!.subEntries![1] }, ...list]);
+        const copied = worldEntriesToSimple(rows(), { menuState, registerWithState: true });
+        menuState.invoke(copied[0].menuStateIndex!, 1, 1, {} as any);
     } finally {
+        setMenuTransform(undefined);
         state.socket = socket;
     }
-    assert.deepEqual(sent, [[29495, { x: ClientState.baseX + 4, y: ClientState.baseY + 5 }, undefined, "AJR", 4, 3]]);
+    assert.equal(sent.length, 2, "once each");
+    assert.deepEqual(sent[1], sent[0]);
+    assert.deepEqual(sent.slice(1), [[29495, { x: ClientState.baseX + 4, y: ClientState.baseY + 5 }, undefined, "AJR", 4, 3]]);
     assert.equal(packets.mock.callCount(), 0, "not the op itself too");
     assert.deepEqual(ran, ["handler"]);
 });

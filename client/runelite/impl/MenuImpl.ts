@@ -245,6 +245,7 @@ export class MenuEntryImpl implements MenuEntry {
     deleteSubMenu(): void {
         this.subMenu = undefined;
         this.row.subEntries = undefined;
+        this.row.subOptions = undefined;
     }
 
     private writeSubMenu(): void {

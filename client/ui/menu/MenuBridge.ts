@@ -257,10 +257,15 @@ export function worldEntriesToSimple(
                     ? e.playerServerId
                     : ((e.spellCast?.playerServerId as number | undefined) ?? undefined),
             // A loc's cache sub-ops (a fairy ring's favourites) open a nested menu.
-            subEntries: e.subEntries?.map((sub) => ({
-                ...toSimple(sub),
-                ...(sub.subOp !== undefined && { opcode, identifier: (sub.subOp << 24) | (sub.targetId ?? 0) }),
-            })),
+            subEntries: e.subEntries?.map((sub) => {
+                const row = toSimple(sub);
+                if (sub.subOp === undefined) return row;
+                return {
+                    ...row, opcode, identifier: (sub.subOp << 24) | (sub.targetId ?? 0),
+                    // At the top of the menu (an older plugin hook's copy), menuAction sends the click.
+                    onClick: (gx, gy, ctx) => void (ctx?.worldMenuStateDispatch || row.onClick?.(gx, gy, ctx)),
+                };
+            }),
             subOp: typeof e.subOp === "number" ? e.subOp : undefined,
             onClick: (gx?: number, gy?: number, ctx?: MenuClickContext) => {
                 const evt = typeof toEvt === "function" ? toEvt(gx, gy) : undefined;

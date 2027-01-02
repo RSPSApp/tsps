@@ -117,7 +117,7 @@ function isOpenAt(type, player, location) {
   return isOpen(type, player, location.getX(), location.getY());
 }
 
-/** By league type: the surface as { minX, minY, size, area } blocks that each belong to one area. */
+/** By league type: the surface as { minX, minY, size, area } blocks that each belong to one area; ground open to everyone has none. */
 const blocksByLeague = new Map();
 
 /** The block as it is when all its tiles are one area's, else its quarters, down to single tiles. */
@@ -141,8 +141,12 @@ function blocksFor(type) {
   for (const square of new Set([...indexFor(type).keys(), ...mixed.keys()])) {
     if ((square & 0xff) >= UNDERGROUND_ROWS) continue;
     const minX = (square >> 8) * 64, minY = (square & 0xff) * 64;
-    if (mixed.has(square)) pushBlocks(type, minX, minY, 64, blocks);
-    else blocks.push({ minX, minY, size: 64, area: areaAt(type, minX, minY) });
+    if (mixed.has(square)) {
+      pushBlocks(type, minX, minY, 64, blocks);
+      continue;
+    }
+    const area = areaAt(type, minX, minY);
+    if (area !== null) blocks.push({ minX, minY, size: 64, area });
   }
   blocksByLeague.set(type, blocks);
   return blocks;

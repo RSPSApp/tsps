@@ -243,6 +243,13 @@ const AGGIE = {
   steps: {},
 };
 
+/** A page that sells one food for 10 coins as its "has enough money" branch starts. */
+const tenCoinFood = (key, enough, poor) => ({
+  conditions: { [enough]: coinsAtLeast(10), [poor]: coinsBelow(10) },
+  chosen: { [enough]: { pay: 10, give: [[key, 1]] } },
+  steps: {},
+});
+
 const GOLRIE_STEPS = {
   "Vxh-OJ": { give: [["CADARN_LINEAGE", 1]], box: ["CADARN_LINEAGE"] },
   "8I7WUW": { give: [["GLARIALS_PEBBLE", 1]], box: ["GLARIALS_PEBBLE"] },
@@ -441,6 +448,21 @@ const SCRIPTED = new Map([
   ["Roavar", {
     conditions: { iriTQ3: coinsBelow(5), TuPrCF: coinsAtLeast(5) },
     steps: { NOxZw7: { pay: 5, give: [["MOONLIGHT_MEAD", 1]] } },
+  }],
+  // Dorgesh-Kaan's other food sellers, 10 coins each: the pages write the sale only as "There you go."
+  // Coins and food change with that line (rsprox 232/03189 tick 178 Durgok, 03192 tick 1771 Gundik, 03193 ticks 1035 Zenkog,
+  // 1347 Turgok and 1596 Markog).
+  ["Durgok", tenCoinFood("FROGBURGER", "IQDdv-", "lENjYd")],
+  ["Gundik", tenCoinFood("BAT_SHISH", "AUhff2", "rB1UVK")],
+  ["Markog", tenCoinFood("FROGSPAWN_GUMBO", "HjqUQE", "FFSTvN")],
+  ["Turgok", tenCoinFood("GREEN_GLOOP_SOUP", "cYMWFo", "JZzZ-V")],
+  ["Zenkog", tenCoinFood("FINGERS", "9hVFrY", "opDPNT")],
+  // The Lady of the Waves' ticket for 25 coins, which Captain Shanks takes (LadyOfTheWaves.plugin.js); both change
+  // with her line (rsprox 242/1002282 tick 5997).
+  ["Seravel", {
+    conditions: { fY6dec: coinsBelow(25), zrWjOA: coinsAtLeast(25), "5DV2Fy": coinsBelow(25), WGfa75: coinsAtLeast(25) },
+    chosen: { zrWjOA: { pay: 25, give: [["SHIP_TICKET", 1]] }, WGfa75: { pay: 25, give: [["SHIP_TICKET", 1]] } },
+    steps: {},
   }],
   // Coated frogs' legs for 10 coins; each refusal has its own branch.
   ["Tindar", {
@@ -829,7 +851,8 @@ function onLine(event) {
 /** A condition's branch starts: its first line shows next. */
 function onChosen(event) {
   const scripted = SCRIPTED.get(pageOf(event))?.chosen?.[event.stepId];
-  if (scripted && event.player) runScripted(event.player, scripted);
+  // Refused (no room): the talk stops before "There you go."
+  if (scripted && event.player && !runScripted(event.player, scripted)) event.end = true;
 }
 
 function onAction(event) {

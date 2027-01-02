@@ -28,6 +28,8 @@ const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 
 const NPC = { SCAVENGERS: [7548, 7549] };
+/** Stinkhorn, endarkened juice and cicely, with the Wiki's quantities. */
+const SECONDARIES = [[20910, 3, 11], [20911, 5, 14], [20912, 3, 6]];
 const OBJECT = { SAPLING: 29736, STUMP: 29737, ROCKS: 29738, RUBBLE: 29739, BOULDER: 29740 };
 const SHORTCUT_TILES = [{ x: 3272, y: 5222 }, { x: 3314, y: 5238 }, { x: 3353, y: 5224 }];
 const SHORTCUTS = [
@@ -40,6 +42,7 @@ const SHORTCUTS = [
 const RESPAWN_TICKS = 2;
 const RESPAWN_RANGE = 3;
 const MINING_XP = 5.3;
+const KILL = { POINTS: 3, FULL: 10, LAST: 20 };
 
 function scavengerCount(raiders) {
   return raiders <= 1 ? 1 : 2;
@@ -76,10 +79,6 @@ class ScavengerRoom extends Raid.Room {
     return true;
   }
 
-  combatPoints() {
-    return Math.floor(5 * this.beasts.reduce((sum, beast) => sum + beast.getMaxHitpoints(), 0) * 1.05);
-  }
-
   /** A free 2x2 near a tile, or the tile itself. */
   respawnTile(near) {
     const { Location } = Shared.core();
@@ -88,6 +87,24 @@ class ScavengerRoom extends Raid.Room {
       if (this.freeSquare(tile)) return tile;
     }
     return near;
+  }
+
+  /**
+   * Live captures (40 solo kills in four raids): 3 points a kill, in full for 10, then less in a straight line to none
+   * after 20, rounded down but at least 1. Ours: the count is the whole raid's, and goes by its scale.
+   */
+  beforeNpcDeath(npc) {
+    const killer = this.beasts.includes(npc) ? npc.getCombat().getKiller(false) : null;
+    if (killer) this.payKill(killer);
+    return false;
+  }
+
+  payKill(killer) {
+    const { raid } = this;
+    const before = raid.scavengersKilled ?? 0;
+    raid.scavengersKilled = before + 1;
+    const share = Raid.taperedShare(before, KILL.FULL * raid.scale, KILL.LAST * raid.scale);
+    if (share > 0) Shared.later(raid, 1, () => raid.addPoints(killer, Math.max(1, Math.floor(KILL.POINTS * share + 1e-9))));
   }
 
   /** rsprox captures: another takes a dead one's place near it, 4 ticks after it starts dying. */
@@ -255,12 +272,27 @@ function crossObject(event) {
   return true;
 }
 
+/**
+ * Wiki (Chambers of Xeric): "whenever any potion secondary would be dropped, scavengers now drop 3-11 stinkhorn
+ * mushrooms, 3-6 cicely and 5-14 endarkened juice" (rsprox 3389: a kill's cave worms and all three herbs). The drop
+ * table lists the three apart, so a roll of one brings the other two.
+ */
+function dropSecondariesTogether({ npcId, drops }) {
+  if (!NPC.SCAVENGERS.includes(npcId)) return;
+  for (const drop of drops.filter((row) => SECONDARIES.some(([id]) => id === row.itemId))) {
+    for (const [id, min, max] of SECONDARIES) {
+      if (id !== drop.itemId) drops.push({ itemId: id, amount: Shared.random(min, max), noted: false });
+    }
+  }
+}
+
 module.exports = function registerCoxScavengers(api) {
   Shared.bind(api);
   Shared.onObjectIds(api, [OBJECT.ROCKS], mineRocks);
   Shared.onObjectIds(api, [OBJECT.SAPLING], chopSapling);
   Shared.onObjectIds(api, [OBJECT.BOULDER], pushBoulder);
   Shared.onObjectIds(api, [OBJECT.RUBBLE, OBJECT.STUMP], crossObject);
+  api.onCustomEvent("npc-drops:add", dropSecondariesTogether);
 };
 
-Object.assign(module.exports, { ScavengerRoom, scavengerCount });
+Object.assign(module.exports, { ScavengerRoom, scavengerCount, dropSecondariesTogether });

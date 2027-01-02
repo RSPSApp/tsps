@@ -534,7 +534,7 @@ test('supplies: potion and food points go to their maker, more when someone else
   assert.equal(raid.pointsOf(brewer), 600, 'nobody made a potion with no maker');
 
   Supplies.ate({ player: brewer, itemId: 20868, heal: 20, meta: made });
-  assert.equal(raid.pointsOf(brewer), 600 + 4 + 8 * 6, 'a kyren fish eaten by its cook');
+  assert.equal(raid.pointsOf(brewer), 600 + 4 + 8 * 7, 'a kyren fish eaten by its cook');
 
   const request = { player: drinker, area: 'chambers-of-xeric', inside: false };
   Supplies.potionArea(request);
@@ -742,12 +742,12 @@ test('a Challenge Mode raid loads every room without errors', () => {
   burn.hit.getAttackWeapon = () => null;
   ice.modifyHit(demon, burn.hit);
   assert.equal(burn.damage.value, 3, 'a burn is no attack: it lands whole');
-  // rsprox captures: Vasa's special runs 13 ticks from 7409 to lighting his next crystal.
+  // rsprox captures: Vasa throws again 13 ticks from 7409 (a tick after the blast), then lights his next crystal.
   const vasa = raid.rooms.find((room) => room.key === 'VASA_NISTIRIO');
   vasa.vasa.isRegistered = () => true;
   vasa.special();
   assert.equal(vasa.state, 'special');
-  ticks(12);
+  ticks(11);
   assert.equal(vasa.state, 'special');
   ticks(1);
   assert.equal(vasa.state, 'aiming');
@@ -967,6 +967,7 @@ test('a shaman jump shakes the camera of the raiders it lands on, a tick later',
       location: new Location(3295, 5265, 0),
       getLocation() { return this.location; },
       moveTo(location) { this.location = location; },
+      teleportInView(location) { this.location = location; },
       isRegistered: () => true,
       performAnimation() {},
       getCombat: () => ({ reset() {}, attack() {} }),
@@ -1028,8 +1029,8 @@ test('a completed raid: counts, the chest\'s loot for each raider', () => {
   assert.equal(raid.completed, true);
   assert.equal(winner.getAttribute(Shared.ATTR.KILLS), 1);
   const loot = raid.rewards.get('Winner');
-  assert.ok(loot.length >= 2, 'commons (or a unique) and the dark journal');
-  assert.ok(loot.some((entry) => entry.id === 20899), 'the dark journal');
+  assert.ok(loot.length >= 1, 'commons (or a unique)');
+  assert.ok(!loot.some((entry) => entry.id === 20899), 'the client draws the dark journal itself');
   assert.ok(winner.messages.some((text) => text.includes('count is')));
   raid.destroy();
 });

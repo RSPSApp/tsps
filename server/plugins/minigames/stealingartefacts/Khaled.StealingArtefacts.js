@@ -31,6 +31,7 @@ function onDialogueVariant(context) {
 }
 
 const { staying } = require("../../world/Landing");
+const { onNextLine } = require("../../world/NextLine");
 const { stillTalking } = require("../../npcs/StillTalking");
 const CHATBOX_TARGET = (162 << 16) | 568;
 const OPTIONS_GROUP = 219;
@@ -89,7 +90,7 @@ function checkReply(input) {
   // MultiChatboxPrompt consumes menu clicks before interface action hooks.
   // A queued Continue must not answer a line or menu opened by an earlier packet.
   if (talk && group >= 0 && group === player.getPacketSender().getChatboxGroupId()
-      && current(talk) && clickedMount !== undefined && clickedMount !== talk.mount) {
+      && current(talk) && !onNextLine(input) && clickedMount !== undefined && clickedMount !== talk.mount) {
     input.handled = true;
     return;
   }

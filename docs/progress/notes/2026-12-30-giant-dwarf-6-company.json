@@ -1,0 +1,149 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-30, The Giant Dwarf: the companies pay coins for each delivery (the value and 10% more for ore, 15% more for bars: rsprox.com 8017ab22 t2314-t3772, and all 54 deliveries of the nine recordings), a secretary's words change with the third delivery as in all nine, not the first, the option to join is in the menu after bars are handed in, and the support is promised as the player says it. The director's tasks for coins after the quest are still not built. Verified by server/tests/giant-dwarf-recorded.test.cjs. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/tests/giant-dwarf-recorded.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-30"
+        },
+        "notes": "The 54 recorded deliveries fit a 10% premium on ore and 15% on bars, rounded down.",
+        "removeUncovered": [
+          "Not built: the coins for each delivery (t2314-t3772, and 54 of 54 in the nine recordings)."
+        ],
+        "uncovered": [],
+        "rsprox": [
+          {
+            "id": "rsprox.com:8017ab2242fd47ef8478bff7deebbb86",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The climb for the book (t1032-t1040), the book handed over (t1116-t1119), the fuel (t1145-t1147), the lighting (t1150-t1170), the machine at work and the clothes on the Continue (t1204-t1267), Dromund's round (t1394-t1493), the left boot (t1457) and the pair's box (t1493), the axe (t1635), the sapphires (t1638), the pie's boxes (t1787-t1796), the repair (t1857-t1862), the way back (t1877-t1883), Riki (t1885-t1903), the half-built statue (t1948-t1970), four ores and two bars with their pay (t2314-t3772)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8017ab2242fd47ef8478bff7deebbb86/?from=1028&to=3782"
+          },
+          {
+            "id": "rsprox.com:598f5cc8f41148bda65c723b8fa1995b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 338",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The climb (t6728-t6736), the book (t6843-t6846), the fuel (t6901-t6903), the clothes (t6967-t6984), the left boot (t7240) and the right (t7269), the axe (t7485), the sapphires (t7493), the pie (t7599-t7608), the repair (t7683-t7688), and four ores and two bars (t8065-t8779)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/598f5cc8f41148bda65c723b8fa1995b/?from=6725&to=8790"
+          },
+          {
+            "id": "rsprox.com:7328ec504b94480ca2a57879f7893d18",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-05",
+            "worldActivity": "normal world 599",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The left boot (t12723), a grab Dromund spots as he turns west (t12757), and one he does not (t12819); the pie (t13233-t13242) and the deliveries' pay (t13767-t14593)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/7328ec504b94480ca2a57879f7893d18/?from=12160&to=14600"
+          },
+          {
+            "id": "rsprox.com:458c9b602c4a40a78af79014de361bfd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 472",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The book (t5854), the left boot as he walks north past it (t7815), the right one (t7850), the pie, the repair and Riki (t8149-t8271), and the deliveries' pay (t8652-t9913)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/458c9b602c4a40a78af79014de361bfd/?from=5850&to=9920"
+          },
+          {
+            "id": "rsprox.com:17c53fd92ff8439d89be07ff03723de3",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 484",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Both boots (t4584, t4615), and four ores and two bars with their pay (t5300-t5909)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/17c53fd92ff8439d89be07ff03723de3/?from=4560&to=5920"
+          },
+          {
+            "id": "rsprox.com:46c438244f5e4101a402e0849d6d4e1b",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-28",
+            "worldActivity": "normal world 532",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Both boots (t4052, t4085), and the deliveries' pay (t5115-t5877)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/46c438244f5e4101a402e0849d6d4e1b/?from=4030&to=5890"
+          },
+          {
+            "id": "rsprox.com:34775a8adc6b410e81677eeb1086bce5",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 368",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The right boot (t3229), and the deliveries' pay (t4267-t4963)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=3175&to=4970"
+          },
+          {
+            "id": "rsprox.com:427c83f211a04194b3cae35d09f47d63",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-16",
+            "worldActivity": "normal world 307",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Both boots (t2963, t2994), and the deliveries' pay (t3927-t4633)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/427c83f211a04194b3cae35d09f47d63/?from=2940&to=4640"
+          },
+          {
+            "id": "rsprox.com:8a54f86615a24bcf81fb50b5c166d7af",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-13",
+            "worldActivity": "normal world 441",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Both boots (t19113, t19145), the talk broken off once Vermundi has the book (t18760), the pie and the repair (t19433-t19520), and the deliveries' pay (t19882-t20558)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8a54f86615a24bcf81fb50b5c166d7af/?from=18640&to=20560"
+          }
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-30"
+        },
+        "notes": "The third ore delivery changes the greeting. The menu after the bars includes the invitation to join.",
+        "removeUncovered": [
+          "Not built: a company's words change with the third ore delivery in all nine recordings (8017ab22 t2887); here they change with the first. The option to join after bars are handed in (t3485) and the secretary's menu coming back (t3251) are missing too."
+        ],
+        "uncovered": [
+          "A company's words change with the third ore delivery in all nine recordings (40 points: not yet; 60: yes). A score between the two, after a refused task or with the H.A.M. bonus, is on none; it keeps the words for some tasks."
+        ]
+      }
+    ]
+  }
+}

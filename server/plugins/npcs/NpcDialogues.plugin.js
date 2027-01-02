@@ -1714,6 +1714,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
                 presentOwned(() => message.box.statement === true
                   ? api.core.StatementDialogue.send(player, text, false)
                   : ItemStatementDialogue.send(player, first, text, false));
+                presented(message);
                 api.core.TaskManager.submit(new api.core.CountdownTask(player, holdTicks, () => {
                   if (manager.getCurrent?.() === held) manager.advance();
                 }));

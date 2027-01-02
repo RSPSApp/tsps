@@ -2,6 +2,7 @@
 
 const { gone } = require("../../world/ScopedTalks");
 const { isThere, tileOf } = require("../../world/LastClick");
+const { onNextLine } = require("../../world/NextLine");
 
 const CHAT = (162 << 16) | 568;
 const NPC = 231, PLAYER = 217, STATEMENT = 229, ITEM = 193;
@@ -109,7 +110,8 @@ function input(event) {
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
     if (!lines.has(group)) return;
     const mount = player.getPacketSender().getSubInterfaceAt(CHAT);
-    if (clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount)
+    const next = onNextLine(event);
+    if (!next && clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount)
         || (mounts.has(mount) && mount.groupId === group))) event.handled = true;
     if (talk && !current(player, talk)) {
       if (talk.mount === mount && mount?.groupId === group) event.handled = true;

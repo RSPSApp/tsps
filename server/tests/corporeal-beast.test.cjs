@@ -23,7 +23,7 @@ const Shields = require('../plugins/bosses/corporealbeast/SpiritShields.Corporea
 const Commands = require('../plugins/bosses/corporealbeast/Commands.CorporealBeast');
 const { withRolls } = require('./helpers/roll-hit.cjs');
 
-const hooks = { objects: {}, zones: [], prompts: [], startup: [], methods: {}, hitModify: [], death: [] };
+const hooks = { objects: {}, zones: [], prompts: [], startup: [], methods: {}, hitModify: [], playerHitModify: [], beforeDeath: [], death: [] };
 let modeApi;
 
 function fakeApi() {
@@ -37,6 +37,8 @@ function fakeApi() {
     onServerStartup: (handler) => hooks.startup.push(handler),
     registerNpcCombatMethodProvider: (ids, Method) => { for (const id of ids) hooks.methods[id] = Method; },
     onNpcHitModify: (handler) => hooks.hitModify.push(handler),
+    onPlayerHitModify: (handler) => hooks.playerHitModify.push(handler),
+    onNpcBeforeDeath: (handler) => hooks.beforeDeath.push(handler),
     onNpcDeath: (handler) => hooks.death.push(handler),
     spawnNpc: ({ id, x, y, z }) => fakeNpc(id, x, y, z),
     removeNpc: (npc) => { npc.registered = false; },
@@ -60,19 +62,25 @@ function fakeNpc(id, x, y, z = 2) {
     performAnimation(animation) { npc.anims.push(animation.getId?.() ?? animation.id); },
     setFlag(flag) { npc.flags.add(flag); },
     setStatRestoreTicks(ticks) { npc.statRestore = ticks; },
+    levels: new Map(),
+    setCurrentLevels(skill, level) { npc.levels.set(skill, level); },
+    getMaxLevel: () => 310,
+    getCurrentLevel: (skill) => npc.levels.get(skill) ?? 310,
     setHealthBar(bar) { npc.healthBar = bar; },
     isPoisoned: () => npc.poisoned === true,
     getMovementQueue: () => ({ setBlockMovement() {} }),
-    getCombat: () => ({ setAttackDelay(ticks) { npc.delay = ticks; } }),
+    getCombat: () => ({ setAttackDelay(ticks) { npc.delay = ticks; }, clearDamageMap() { npc.clears = (npc.clears ?? 0) + 1; } }),
   };
   return npc;
 }
 
-function fakePlayer({ x, y, z = 2 } = Shared.LOBBY) {
+let fakeNames = 0;
+function fakePlayer({ x, y, z = 2, username = `fake${++fakeNames}` } = Shared.LOBBY) {
   const p = {
     hp: 99, damage: [], skills: new Map(),
     getHitpoints: () => p.hp,
     isPlayer: () => true,
+    getUsername: () => username,
     getSkillManager: () => ({ decreaseCurrentLevel: (skill, amount) => p.skills.set(skill.getIndex(), amount) }),
     location: new Location(x, y, z), messages: [], attributes: new Map(), subs: [], varbits: new Map(),
     getLocation: () => p.location,
@@ -467,6 +475,79 @@ test('the Imcando hammer attaches a sigil (Wiki: Imcando hammer)', () => {
     Shields.attach({ player, itemId: 12819 });
     assert.equal(player.xp, 1800);
   }
+});
+
+test('ironman room: a second player damaging the Beast invalidates the starter\'s kill credit', () => {
+  const { CombatType, HitDamage, HitMask } = PluginManager.getCoreApi();
+  const corp = fakeNpc(319, 2994, 4381);
+  const starter = fakePlayer({ x: 2990, y: 4383 });
+  const second = fakePlayer({ x: 2992, y: 4383 });
+  const hitBy = (player) => {
+    const parts = [new HitDamage(20, HitMask.RED)];
+    return withRolls({ getAttacker: () => player, getCombatType: () => CombatType.MAGIC, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].getDamage() });
+  };
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit: hitBy(starter) }));
+  assert.equal(Beast.stateOf(corp).starter, starter.getUsername(), 'the first damager started the fight (by username)');
+  assert.equal(Beast.stateOf(corp).invalidated, false);
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit: hitBy(second) }));
+  assert.equal(Beast.stateOf(corp).invalidated, true, 'Wiki: damage by another player after the start invalidates credit for all');
+  assert.ok(corp.clears >= 1, 'the engine damage record is cleared, so no killer/loot settles');
+  // The killing hit lands after invalidation and is recorded by the engine; before-death clears it again.
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit: hitBy(starter) }));
+  const clears = corp.clears;
+  hooks.beforeDeath.forEach((handler) => handler({ npc: corp }));
+  assert.ok(corp.clears > clears, 'before death the record is cleared again, so the starter gets no kill credit or loot');
+  assert.equal(starter.varbits.get(999), 0, 'the damage overlay resets');
+  assert.equal(Beast.stateOf(corp).starter, null);
+  assert.equal(Beast.stateOf(corp).invalidated, false);
+});
+
+test('ironman room: the Beast attacking a second player also invalidates; the normal room is unchanged', () => {
+  const { CombatType, HitDamage, HitMask } = PluginManager.getCoreApi();
+  const corp = fakeNpc(319, 2994, 4381);
+  const starter = fakePlayer({ x: 2990, y: 4383 });
+  const second = fakePlayer({ x: 2992, y: 4383 });
+  const parts = [new HitDamage(20, HitMask.RED)];
+  const hit = withRolls({ getAttacker: () => starter, getCombatType: () => CombatType.MAGIC, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].getDamage() });
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit }));
+  hooks.playerHitModify.forEach((handler) => handler({ player: starter, hit: { getAttacker: () => corp } }));
+  assert.equal(Beast.stateOf(corp).invalidated, false, 'the starter being attacked is the fight working as intended');
+  hooks.playerHitModify.forEach((handler) => handler({ player: second, hit: { getAttacker: () => corp } }));
+  assert.equal(Beast.stateOf(corp).invalidated, true, 'Wiki: being attacked by the boss after another started it invalidates credit for all');
+
+  const normal = fakeNpc(319, 2994, 4253);
+  const hit2 = withRolls({ getAttacker: () => starter, getCombatType: () => CombatType.MAGIC, getHits: () => [new HitDamage(20, HitMask.RED)], updateTotalDamage() {}, getTotalDamage: () => 20 });
+  hooks.hitModify.forEach((handler) => handler({ npc: normal, hit: hit2 }));
+  hooks.hitModify.forEach((handler) => handler({ npc: normal, hit: withRolls({ getAttacker: () => second, getCombatType: () => CombatType.MAGIC, getHits: () => [new HitDamage(20, HitMask.RED)], updateTotalDamage() {}, getTotalDamage: () => 20 }) }));
+  hooks.playerHitModify.forEach((handler) => handler({ player: second, hit: { getAttacker: () => normal } }));
+  assert.equal(Beast.stateOf(normal).invalidated, false, 'the normal room keeps shared kill credit');
+  assert.equal(Beast.stateOf(normal).starter, null);
+});
+
+test('ironman room: a relogged starter is still the starter; an empty room keeps the fight for three minutes without an attack', () => {
+  const { CombatType, HitDamage, HitMask, Skill } = PluginManager.getCoreApi();
+  const corp = fakeNpc(319, 2994, 4381);
+  const starter = fakePlayer({ x: 2990, y: 4383, username: 'corpstarter' });
+  const hitBy = (player) => withRolls({ getAttacker: () => player, getCombatType: () => CombatType.MAGIC, getHits: () => [new HitDamage(20, HitMask.RED)], updateTotalDamage() {}, getTotalDamage: () => 20 });
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit: hitBy(starter) }));
+  const state = Beast.stateOf(corp);
+  Beast.regenerate(corp, state, []);
+  assert.equal(state.starter, 'corpstarter', 'an empty room does not wipe the starter');
+  const relogged = fakePlayer({ x: 2990, y: 4383, username: 'corpstarter' });
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit: hitBy(relogged) }));
+  assert.equal(state.invalidated, false, 'the relogged starter is the same player');
+  hooks.hitModify.forEach((handler) => handler({ npc: corp, hit: hitBy(fakePlayer({ x: 2992, y: 4383 })) }));
+  assert.equal(state.invalidated, true);
+  Beast.regenerate(corp, state, []);
+  assert.equal(state.invalidated, true, 'invalidation also survives an empty room');
+  corp.setCurrentLevels(Skill.DEFENCE, 39);
+  corp.hp = 997;
+  state.ticks = state.lastAttack + 300;
+  Beast.tickBeast(corp);
+  assert.equal(state.starter, null, 'three minutes without an attack resets the fight, occupied or not');
+  assert.equal(state.invalidated, false);
+  assert.equal(corp.levels.get(Skill.DEFENCE), 310, 'and the drained stats are restored with it');
+  assert.equal(corp.hp, 2000, 'and it fully heals, as the Wiki says');
 });
 
 test('::corpkill finishes the Beast in your room, credited to you', () => {

@@ -1,0 +1,53 @@
+{
+  "item": "Minigames/Brimhaven Agility Arena",
+  "note": "2027-01-01, branch fix/brimhaven-arena-izzy-fee: Cap'n Izzy's \"I'd like to use the Agility Arena, please.\" takes the 200-coin fee from a player with 200 coins or more. It had refused everyone with fewer than 99,000, the price of the Agility cape he also sells. A tag's count line reads \"Your Agility Arena Total Ticket count is:\", as recorded. A player who has already paid is not charged again in the talk: Izzy goes on to \"May the wind be in ye sails!\", as his Pay option does (inferred). Verified by server/tests/brimhaven-agility-arena-fee.test.cjs and server/tests/brimhaven-izzy-fee-once.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-and-arena-rules",
+        "notes": "Cap'n Izzy's transcript names a fee of 200 coins; his talk takes it from a player who carries at least that. The recording pays with his Pay option; his talk about the fee is not recorded.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ece29d84565740dc8d14a3412fb67f25",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t313-314: Pay on Cap'n Izzy with 5,000 coins carried leaves 4,800, sets agilityarena_canenter (5964) and opens the coins' item box."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Cap'n Izzy's talk about the fee: no public recording plays it, so what he says to a player who has already paid is not known."
+        ]
+      },
+      {
+        "id": "tag-state-machine",
+        "notes": "The count line, the ticket's spam line and its item box come on one tick, in the recorded order. The number counts tags: the recording shows a first tag only, so whether a double award counts as two is not known.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:ece29d84565740dc8d14a3412fb67f25",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t475-477: the dispenser at (2783,9546) is clicked and tagged: \"Your Agility Arena Total Ticket count is: 1.\" as a game message, then the ticket's line as spam and the item box (193)."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Whether a double award counts as two.",
+          "At tick 477 the collection log's and the diary's lines come before the count; the server sends the count first."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/brimhaven-agility-arena-fee.test.cjs",
+    "server/tests/brimhaven-izzy-fee-once.test.cjs"
+  ]
+}

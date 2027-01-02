@@ -120,8 +120,8 @@ const DARTS_SUCCESS = { low: 131, high: 255 };
 const BLADES_SUCCESS = { low: 153, high: 255 };
 
 const RECEIVED_MESSAGE = "You have received an Agility Arena Ticket and Brimhaven Voucher!";
-/** Every tag first sends the count line, worded like the courses' lap counts (rsprox 75, 1738, 1863). */
-const LAP_MESSAGE = (laps) => `Your Agility Arena lap count is: <col=ff0000>${laps}</col>.`;
+/** Every tag sends the count line before the ticket's (rsprox ece29d84 tick 477, rev 243). */
+const LAP_MESSAGE = (laps) => `Your Agility Arena Total Ticket count is: <col=ff0000>${laps}</col>.`;
 const LAPS_ATTRIBUTE = "brimhaven-agility-arena:laps";
 /** The tag's item box shows the old ticket (2996) at zoom 400, with jingle 71 (rsprox 75, 1863). */
 const TAG_BOX_ITEM = 2996;

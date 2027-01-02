@@ -121,8 +121,8 @@ fn vs_mask(@location(0) a_position: vec3<f32>, @location(1) a_cutout: vec3<f32>)
     return out;
 }
 
-// Red: inside the model's shape. Green: the model covers the pixel, as main.frag.wgsl draws it. The
-// highest value of every triangle stays.
+// 1: the model covers the pixel, as main.frag.wgsl draws it. 0.75: only inside its shape. The highest
+// value of every triangle stays.
 @fragment
 fn fs_mask(in: MaskOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var covered = in.v_layer < 0 || front;
@@ -134,7 +134,7 @@ fn fs_mask(in: MaskOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         let cutOff = f32(textureLoad(u_textureMaterials, vec2<i32>(in.v_layer, 0), 0).b & 0xFFu) / 255.0;
         covered = textureLoad(u_textures, texel, in.v_layer, 0).a >= cutOff;
     }
-    return vec4<f32>(1.0, select(0.0, 1.0, covered), 0.0, 1.0);
+    return vec4<f32>(select(0.75, 1.0, covered), 0.0, 0.0, 1.0);
 }
 `;
 
@@ -203,13 +203,12 @@ fn outlineEdge(uv: vec2<f32>) -> f32 {
 
 @fragment
 fn fs_compose(in: ComposeOut) -> @location(0) vec4<f32> {
-    let mask = textureSample(u_mask, u_maskSampler, in.v_uv);
-    let center = mask.r;
+    let center = textureSample(u_mask, u_maskSampler, in.v_uv).r;
     if (compose.u_feather >= 0.0) {
         var line = 0.0;
         if (center <= 0.5) {
             line = outlineEdge(in.v_uv);
-        } else if (mask.g <= 0.5) {
+        } else if (center < 0.9) {
             line = 1.0;
         }
         if (line <= 0.0) {

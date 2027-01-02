@@ -7,8 +7,8 @@ const SHADER_STAGES = GPU_SHADER_STAGE.VERTEX | GPU_SHADER_STAGE.FRAGMENT;
 const DEFAULT_OUTLINE_RADIUS = 1.9;
 /** The shader's `u_feather` for the soft glow. */
 const GLOW = -1;
-/** The model's shape and what it covers: every outlined model keeps a mask the size of the canvas. */
-const MASK_FORMAT = "rg8unorm";
+/** One channel: every outlined model keeps a mask the size of the canvas. */
+const MASK_FORMAT = "r8unorm";
 /** Position, then texture U, V and layer. */
 const MASK_VERTEX_FLOATS = 6;
 const KEEP_HIGHEST: GPUBlendComponent = { operation: "max", srcFactor: "one", dstFactor: "one" };

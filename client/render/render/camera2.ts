@@ -136,6 +136,7 @@ import {
 import type { TileMarkersPluginConfig } from "../../game/plugins/tilemarkers/types";
 import { computeRoofPlaneLimit } from "../../game/roof/RoofVisibility";
 import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { placeWithoutFreeCamera } from "../../game/camera/FreeCamera";
 import { playerFootprint } from "../../game/scene/ActorFootprint";
 import {
     BridgePlaneStrategy,
@@ -271,21 +272,24 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
         const targetZ = focalSubZ / 128;
 
         const camera = host.osrsClient.camera;
+        // A plugin's camera goes first, and the free one ends.
+        const player = (free && placeWithoutFreeCamera(host.osrsClient, host.mapManager, playerEcsIndex)) || { x: playerX, z: playerZ, plane: basePlane, ground: playerHeightSample };
         if (
-            !free && host.osrsClient.clientPlugins.handleCameraFollow({
+            host.osrsClient.clientPlugins.handleCameraFollow({
                 camera,
-                playerX,
-                playerY: playerHeightSample.valid ? playerHeightSample.height : undefined,
-                playerZ,
-                plane: basePlane,
+                playerX: player.x,
+                playerY: player.ground.valid ? player.ground.height : undefined,
+                playerZ: player.z,
+                plane: player.plane,
                 groundHeightAt: (x, z) => {
-                    const sample = sampleBridgeHeightForWorldTile(host.mapManager, x, z, basePlane,
+                    const sample = sampleBridgeHeightForWorldTile(host.mapManager, x, z, player.plane,
                         BridgePlaneStrategy.RENDER);
                     return sample.valid ? sample.height : undefined;
                 },
                 collisionFlagAt: (plane, tileX, tileY) => host.osrsClient.renderer.getCollisionFlagAt(plane, tileX, tileY),
             })
         ) {
+            if (free) host.osrsClient.freeCamera.setActive(false);
             return;
         }
         camera.nearClip = NATIVE_NEAR_CLIP;

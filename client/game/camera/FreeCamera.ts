@@ -1,7 +1,9 @@
 import { ClientState } from "../ClientState";
 import type { InputManager } from "../InputManager";
 import type { OsrsClient } from "../OsrsClient";
-import { sampleActorHeightOnPlane } from "../scene/BridgeHeightSampler";
+import type { MapManager } from "../MapManager";
+import { playerFootprint } from "../scene/ActorFootprint";
+import { sampleActorHeightOnPlane, sampleActorStandingHeightForWorldTile } from "../scene/BridgeHeightSampler";
 import { clientDisplayState } from "../../rs/cs2/ClientDisplayState";
 
 const UNITS = 128;
@@ -20,6 +22,14 @@ export interface FreeCameraPlace {
     y: number;
     level: number;
     height: number;
+}
+
+/** Where a plugin's camera has the player while the free one is on, in tiles. */
+export function placeWithoutFreeCamera(client: OsrsClient, maps: MapManager<any>, playerIndex: number) {
+    const at = client.getFollowedPosition();
+    if (!at) return undefined;
+    const x = at.x / UNITS, z = at.y / UNITS, footprint = client.getSpectatedPosition() ? 0 : playerFootprint(client.playerEcs, playerIndex);
+    return { x, z, plane: at.level, ground: sampleActorStandingHeightForWorldTile(maps, x, z, at.level, footprint) };
 }
 
 type Keys = Pick<InputManager, "isKeyDown" | "isShiftDown">;

@@ -1,6 +1,6 @@
 {
   "item": "Quests/Watchtower",
-  "note": "2027-01-01: Chat heads. 189 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 172 of them. A line no recording shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01: Chat heads. 189 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 172 of them. A line no public recording shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/watchtower/ChatHeads.Watchtower.js",
     "server/tests/watchtower-chat-heads.test.cjs"
@@ -65,7 +65,7 @@
             "worldActivity": "normal world 404",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t455-2425: the same heads, from the city guard's riddle to the lever, and the mad skavid's \"Gor nod...\" (t1101)."
+              "t447-2425: the same heads, from the jump back over the gap to the lever, and the mad skavid's \"Gor nod...\" (t1101)."
             ]
           },
           {

@@ -65,7 +65,7 @@ const TALKS = [
   // t5776 / t16555
   ["out of Toban's tunnel", open(2811, [2500, 2988, 0], [2499, 2989]), 2, [], [571]],
   // t6451-6459 / t17128-17133
-  ["the north-west guard, no relic", talkTo(4370, [2504, 3062, 0]), 3, [], [616, 567]],
+  ["the north-west guard's refusal (recorded with the relic carried)", talkTo(4370, [2504, 3062, 0]), 3, [], [616, 567]],
   // t6463-6485 / t17136-17145
   ["the north-west guard and the relic", talkTo(4370, [2504, 3062, 0]), 3, [], [567, 554, 567, 568], { items: ["OGRE_RELIC"] }],
   // t6581-6600 / t17237-17254
@@ -175,7 +175,7 @@ test("the talks above play every recorded line", () => {
   assert.deepEqual(recorded.filter((line) => !played.has(line)), []);
 });
 
-test("the heads stay on the quest's page, and a line no recording has keeps the default", async (t) => {
+test("the heads stay on the quest's page, and a line no public recording has keeps the default", async (t) => {
   const at = [2548, 3113, 2], f = actor(t, 0, at), npc = h.spawn(f, WIZARD, [2549, 3113, 2]);
   const [text, recorded] = Object.entries(HEADS["Watchtower Wizard"])[0];
   const head = (page) => {

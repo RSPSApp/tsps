@@ -1,0 +1,64 @@
+{
+  "Islwyn": {
+    "Eluned": {
+      "Maybe this human isn't as bad as you think Islwyn.": { "head": 588 }
+    },
+    "Islwyn": {
+      "Maybe...": { "head": 575 },
+      "Very well human, we will take you to Arianwyn. But first, there is something you must do. If my grandmother has been moved, then her new tomb must be consecrated. Do this, and you will earn my trust.": { "head": 591 },
+      "I don't know the consecration process myself. You should speak to Eluned. She is wise in the ways of the ritual.": { "head": 590, "words": "I don't know the consecration process myself. You should speak with Eluned. She is wise in the ways of the ritual." },
+      "You have returned! Is it done?": { "head": 554 },
+      "Thank you, I admit I was wrong about you. You have showed care and compassion that I didn't think possible for a human. As promised, we will take you to Arianwyn. But first, a reward for you.": { "head": 570 },
+      "We elves use equipment formed out of crystal itself, far superior to your human weapons. However, the crystal does degrade with use and will eventually revert to seed.": { "head": 570 },
+      "Both the shield and bow I am carrying have been used, so are not at their full potential. They should still be quite useful though.": { "head": 569, "words": "Both the shield and the bow I am carrying have been used, so are not at their full potential. They should still be quite useful though." },
+      "All elven crystal starts as a seed. It can then be sung into various shapes through the power of the voice. Eventually, it reverts back to seed, ready for the next song.": { "head": 570 },
+      "Keep an eye out for an elf named Ilfeen as you wander the forest. She can chant crystal seeds into new items for you.": { "head": 569 },
+      "Anyway, I'm sure you will learn more about crystal seeds as you spend time with our kind. For now though, which one of these creations would you like?": { "head": 569 },
+      "All right. If you ever need a replacement I can sell you another. Remember, the better the condition of crystal equipment, the more potential it has.": { "head": 590, "words": "Alright. If you ever need a replacement, I can sell you another. Remember, the better the condition of crystal equipment, the more potential it has." },
+      "Now, let us know when you are ready to be taken to Arianwyn.": { "head": 589 },
+      "You, you're the human that killed Tyras. Arianwyn told us about you.": { "head": 589 },
+      "Why should we? All you human do is take and destroy with no care for others. We don't need your help. You've done enough damage.": { "head": 616, "words": "Why should we? All you humans do is take and destroy with no care for others. We don't need your help. You've done enough damage." },
+      "Maybe, but it's not a risk worth taking. It was the acts of humans that led my grandmother's death. You will bring similar ruin to us.": { "head": 616, "words": "Maybe, but it's not a risk worth taking. It was the acts of humans that led to my grandmother's death. You will bring similar ruin to us." },
+      "Glarial, wife to King Baxtorian. At one time my grandparents ruled over a great elven kingdom. But your kind put an end to that.": { "head": 590 },
+      "You... you moved her into the waterfall? That... that's the perfect place for her to be.": { "head": 555 },
+      "Hello there. Are you ready to be taken to Arianwyn?": { "head": 567 },
+      "Very well. Arianwyn will be in Lletya, Eluned can take you there.": { "head": 568 }
+    },
+    "player": {
+      "Deal, what do I need to do?": { "head": 567 },
+      "Will do.": { "head": 588 },
+      "Hello Islwyn.": { "head": 588 },
+      "It is, your grandmother's resting place has been consecrated.": { "head": 589 },
+      "Fascinating. What do you mean by 'revert to seed'?": { "head": 554 },
+      "I will, thanks.": { "head": 567 },
+      "Shields are for wimps! Give me the bow!": { "head": 588 },
+      "Hello there.": { "head": 588 },
+      "That's me. Could you take me to Arianwyn?": { "head": 554 },
+      "Well I admit that I've made a few mistakes, but my intentions were good, I swear.": { "head": 589 },
+      "Your grandmother?": { "head": 554 },
+      "Glarial? I know that name, I visited her tomb. I moved her remains to Baxtorian Falls, I thought that was where she would want to be.": { "head": 590 },
+      "Hello again.": { "head": 588 },
+      "I'm ready.": { "head": 588 }
+    }
+  },
+  "Eluned": {
+    "player": {
+      "Hey there, Islwyn said you might be able to help me. He told me you'd know how to consecrate ground for an elven burial. I need to consecrate Glarial's new resting place.": { "head": 591 },
+      "That's okay, I've been there before. It's just south east of Baxtorian Falls.": { "head": 568 },
+      "Okay, I'll be back as soon as I have it.": { "head": 588 },
+      "Hello.": { "head": 588 },
+      "Yes I have it here.": { "head": 588, "words": "Yes, I have it here." },
+      "How odd. I can see her lips moving... But there's no sound.": { "head": 589, "words": "How odd. I can see her lips moving.... But there's no sound." },
+      "Okay, will do.": { "head": 588 }
+    },
+    "Eluned": {
+      "That I do. It is elvish tradition to plant a specially enchanted crystal seed at the graves of our ancestors. The seed will create guardians to protect the area.": { "head": 590 },
+      "Unfortunately, the crystal seed must be tuned to the person it's protecting, a new seed won't do. But you should be able to recover the seed from her old tomb.": { "head": 590 },
+      "I'm not very familiar with the lands to the east so I couldn't tell you where her old tomb is I'm afraid.": { "head": 555 },
+      "Excellent. Now, the tomb's guardians will be protecting the seed, you'll need to defeat one of them to get it. Once you have it, return to me and I will re-enchant it.": { "head": 591 },
+      "Hello, any luck finding the consecration seed?": { "head": 588 },
+      "": { "head": 1637, "words": "    " },
+      "Plant this seed in Glarial's new tomb, close to her remains. With it in place, she will rest in peace.": { "head": 589 }
+    }
+  }
+}

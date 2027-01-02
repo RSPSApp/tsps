@@ -25,6 +25,7 @@ const Rewards = require('../plugins/bosses/doom/Rewards.DoomOfMokhaiotl');
 const Scoreboard = require('../plugins/bosses/doom/Scoreboard.DoomOfMokhaiotl');
 const Loot = require('../plugins/bosses/doom/Loot.DoomOfMokhaiotl');
 const Records = require('../plugins/bosses/doom/Records.DoomOfMokhaiotl');
+Records.resetWorld();
 const Burrow = require('../plugins/bosses/doom/Burrow.DoomOfMokhaiotl');
 const { chargeTicks } = require('../plugins/bosses/doom/Shield.DoomOfMokhaiotl');
 
@@ -1690,7 +1691,7 @@ test('a larva reaching the Doom hurts the player at most 12, 20 from delve 8, 30
   run.end('exit');
 });
 
-test('larvae path around rocks to the Doom\'s centre, and crawl straight on when walled in', () => {
+test('larvae path around rocks to the Doom\'s centre, and stay put then despawn when walled in (Wiki)', () => {
   const { player, run } = surfacedRun();
   player.location = new Location(1311, 9565, 0);
   run.hazards.spawnLarva();
@@ -1713,6 +1714,16 @@ test('larvae path around rocks to the Doom\'s centre, and crawl straight on when
   larva.location = new Location(1302, 9566, 0);
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) run.hazards.addRock({ x: 1302 + dx, y: 9566 + dy });
   assert.equal(run.hazards.larvaStep(larva, centre), null);
+  // Walled in: it does not crawl through the rocks, and after about 20 seconds it gives up.
+  const { LARVA } = require('../plugins/bosses/doom/Hazards.DoomOfMokhaiotl');
+  larva.__doomLarva.movedAt = run.ticks - 10;
+  ticks(2);
+  assert.ok(run.hazards.larvae.has(larva), 'still there within its 20 seconds');
+  assert.deepEqual([larva.location.getX(), larva.location.getY()], [1302, 9566], 'has not crawled through the rocks');
+  larva.__doomLarva.born = run.ticks - LARVA.lifetime - 1;
+  larva.__doomLarva.movedAt = run.ticks - 10;
+  ticks(2);
+  assert.ok(!run.hazards.larvae.has(larva), 'despawned after about 20 seconds walled in');
   run.end('exit');
 });
 

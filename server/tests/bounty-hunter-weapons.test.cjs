@@ -61,6 +61,12 @@ test("Zuriel's staff (bh) is restricted like the other imbued weapons; the ordin
   assert.equal(canAttack(attacker, target), null, "the Fight Pit, one of the Wiki's listed areas, allows it");
 });
 
+test("Vesta's spear and Statius's warhammer (bh) are restricted like the others; the ordinary ones are not", () => {
+  const I = core.ItemIdentifiers;
+  for (const id of [I.VESTAS_SPEAR_BH_, I.STATIUSS_WARHAMMER_BH_]) assert.equal(canAttack(player(id)), false, `${id}`);
+  for (const id of [I.VESTAS_SPEAR, I.STATIUSS_WARHAMMER]) assert.equal(canAttack(player(id)), null, `ordinary ${id}`);
+});
+
 test("Morrigan's javelin and throwing axe (bh) are restricted like the others; the ordinary ones are not", () => {
   const I = core.ItemIdentifiers;
   for (const id of [I.MORRIGANS_JAVELIN_BH_, I.MORRIGANS_THROWING_AXE_BH_]) {

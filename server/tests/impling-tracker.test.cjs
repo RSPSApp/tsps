@@ -3,6 +3,7 @@
 // (rsprox 20261111T231757-5ab63b4: script 2524, interface 180, then 1327 with the surface and Puro-Puro lists and
 // the tabs' components). Catches are counted from hunter:impling-caught. Every plugin is loaded and the click
 // goes through the real inventory dispatch.
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");

@@ -45,7 +45,7 @@ test("every layout enables the side tabs' right-click options on its own stones"
   }
 });
 
-test("the optional summary is a discovered plugin with real world-switch semantics", t => {
+test("the optional summary is installed separately with real world-switch semantics", t => {
   const path = require("node:path");
   const { PluginManager } = require("../dist/plugins/PluginManager");
   const WorldDefinition = require("../dist/game/definition/WorldDefinition");
@@ -54,10 +54,8 @@ test("the optional summary is a discovered plugin with real world-switch semanti
     .filter(file => ["SideJournalDefaults.plugin.js", "CustomCharacterSummary.plugin.js"].includes(path.basename(file)));
   const candidates = PluginManager.collectPluginLoadCandidates(files);
   assert.ok(candidates.some(candidate => candidate.pluginName === "SideJournalDefaults"));
-  const custom = candidates.find(candidate => candidate.pluginName === "CustomCharacterSummary");
-  assert.ok(custom, "the configured feature is a real discovered plugin, not an unknown plugin-map key");
-  assert.equal(custom.plugin.enabled, false);
-  assert.deepEqual(custom.plugin.dependsOn, ["SideJournalDefaults"]);
+  assert.ok(!candidates.some(candidate => candidate.pluginName === "CustomCharacterSummary"));
+  assert.deepEqual(require("../plugins/interface/CustomCharacterSummary.entry").dependsOn, ["SideJournalDefaults"]);
   let world = {};
   t.mock.method(WorldDefinition, "readWorldConfig", () => world);
   const warnings = [];
@@ -74,6 +72,4 @@ test("the optional summary is a discovered plugin with real world-switch semanti
   assert.equal(config.defaultEnabled, true, "legacy mode can still load a default-off plugin");
   assert.equal(config.switches.has("customcharactersummary"), false);
   assert.ok(warnings.some(message => message.includes("deprecated")));
-  // The separate summary fixture registers the actual discovered wrapper even in legacy mode,
-  // proving its internal explicit-true guard leaves native UI/XP active in that composition.
 });

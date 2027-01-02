@@ -36,8 +36,6 @@ const OVERRIDES_FILE = "npc-drop-overrides.json";
 const CUSTOM_FILE = "npc-drops-custom.json";
 const MAX_STACK = 2147483647;
 const CURRENCY_IDS = new Set([995, 6529, 21555]);
-/** loottracker_add_loot (npc, key, obj, count); cache script 7192. */
-const LOOT_TRACKER_SCRIPT = 7192;
 /**
  * A monster's drop lasts 200 ticks, tradeable (rsprox_transcripts/224/01463.txt tick 3491: fiendish ashes and a bolt)
  * or not (242/920003.txt tick 14620: a mossy key; 242/920024.txt ticks 4153 and 6073: a hard clue's scroll box and an
@@ -1637,24 +1635,10 @@ function validDrop(drop) {
   return Number.isInteger(drop?.itemId) && drop.itemId >= 0 && Number.isSafeInteger(drop.amount) && drop.amount > 0;
 }
 
-/**
- * Tells the killer's client what the kill dropped: live runs loottracker_add_loot (script 7192)
- * once per item with the NPC, the kill's key, the item and its amount, and RuneLite's loot
- * tracker counts NPC loot only from that script.
- */
+/** One kill is one tracker entry, including noted drops as they landed. */
 function reportLoot(player, npcId, drops) {
-  const sender = player.getPacketSender?.();
-  if (!sender) return;
-  // The player's one loot tracker count, shared with pickpockets, stalls, laps and Forestry as live's is
-  // (241/1001683.txt: 7192 key 8531, then 7197 key 8536, then 7192 key 8594).
-  const request = { player, key: undefined };
-  pluginApi?.emitCustomEvent("loot-tracker:next-key", request);
-  if (!Number.isInteger(request.key)) return;
-  const key = request.key;
-  for (const drop of drops) {
-    if (!validDrop(drop)) continue;
-    sender.sendClientScript(LOOT_TRACKER_SCRIPT, npcId, key, droppedItemId(drop), drop.amount);
-  }
+  const items = drops.filter(validDrop).map(drop => [droppedItemId(drop), drop.amount]);
+  if (items.length) pluginApi?.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items });
 }
 
 /** The item a drop lands as: its note when the table drops it noted and a note exists. */

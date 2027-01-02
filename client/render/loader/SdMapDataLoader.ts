@@ -29,6 +29,7 @@ import { Scene } from "../../rs/scene/Scene";
 import { collectObjSurfaceHeights } from "../../rs/scene/ObjSurfaceHeights";
 import { LocLoadType } from "../../rs/scene/SceneBuilder";
 import { preparedLocSequence } from "../../rs/scene/LocPacketAnimation";
+import { locLooks } from "../../rs/scene/LocLooks";
 import { SceneTile } from "../../rs/scene/SceneTile";
 import type { SceneTileModel } from "../../rs/scene/SceneTileModel";
 import { getIdFromTag } from "../../rs/scene/entity/EntityTag";
@@ -1185,6 +1186,28 @@ function smoothedFrameRuns(
     return runs;
 }
 
+/** An object's baked ranges with the 117 HD routes they use. */
+function animationFrames(frames: AnimationDrawRange[], framesAlpha: AnimationDrawRange[]): AnimationFrames {
+    const opaqueRoutes = new Set<number>();
+    const alphaRoutes = new Set<number>();
+    for (const frame of frames) if (frame.hdParts) {
+        for (const key of Object.keys(frame.hdParts.byRoute)) {
+            const route = Number(key);
+            opaqueRoutes.add(route);
+            if (hdBlendSlotForRoute(route)) alphaRoutes.add(route);
+        }
+    }
+    for (const frame of framesAlpha) if (frame.hdParts) {
+        for (const key of Object.keys(frame.hdParts.byRoute)) alphaRoutes.add(Number(key));
+    }
+    return {
+        frames,
+        framesAlpha: framesAlpha.some((range) => range[1] > 0) ? framesAlpha : undefined,
+        hdRoutes: opaqueRoutes.size || alphaRoutes.size
+            ? { opaque: Array.from(opaqueRoutes), alpha: Array.from(alphaRoutes) } : undefined,
+    };
+}
+
 function addLocAnimationFrames(
     locModelLoader: LocModelLoader,
     sceneBuf: SceneBuffer,
@@ -1223,7 +1246,6 @@ function addLocAnimationFrames(
     const doubleSided = isRoofLocModelType(entity.type);
     const frames = new Array<AnimationDrawRange>(frameCount);
     const framesAlpha = new Array<AnimationDrawRange>(frameCount);
-    let alphaFrameCount = 0;
     for (let i = 0; i < frameCount; i++) {
         const model = locModelLoader.getModelAnimated(
             locType,
@@ -1238,9 +1260,6 @@ function addLocAnimationFrames(
         if (model) {
             frames[i] = sceneBuf.addModelAnimFrame(model, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
             framesAlpha[i] = sceneBuf.addModelAnimFrame(model, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
-            if (framesAlpha[i][1] > 0) {
-                alphaFrameCount++;
-            }
         } else {
             frames[i] = NULL_DRAW_RANGE;
             framesAlpha[i] = NULL_DRAW_RANGE;
@@ -1253,32 +1272,11 @@ function addLocAnimationFrames(
         if (model) {
             baseFrame = frames.length;
             frames.push(sceneBuf.addModelAnimFrame(model, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile));
-            const alpha = sceneBuf.addModelAnimFrame(model, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
-            framesAlpha.push(alpha);
-            if (alpha[1] > 0) alphaFrameCount++;
+            framesAlpha.push(sceneBuf.addModelAnimFrame(model, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile));
         }
     }
 
-    const opaqueRoutes = new Set<number>();
-    const alphaRoutes = new Set<number>();
-    for (const frame of frames) if (frame.hdParts) {
-        for (const key of Object.keys(frame.hdParts.byRoute)) {
-            const route = Number(key);
-            opaqueRoutes.add(route);
-            if (hdBlendSlotForRoute(route)) alphaRoutes.add(route);
-        }
-    }
-    for (const frame of framesAlpha) if (frame.hdParts) {
-        for (const key of Object.keys(frame.hdParts.byRoute)) alphaRoutes.add(Number(key));
-    }
-    return {
-        frames,
-        framesAlpha: alphaFrameCount > 0 ? framesAlpha : undefined,
-        hdRoutes: opaqueRoutes.size || alphaRoutes.size
-            ? { opaque: Array.from(opaqueRoutes), alpha: Array.from(alphaRoutes) } : undefined,
-        frameStarts,
-        baseFrame,
-    };
+    return { ...animationFrames(frames, framesAlpha), frameStarts, baseFrame };
 }
 
 export function addLocEntities(
@@ -1519,6 +1517,59 @@ export function addLocEntities(
     }
 
     return locAnimatedGroupMap.values();
+}
+
+/**
+ * Takes the floor tiles with looks (LocLooks) out of an instance's merged scenery. Each keeps the
+ * model the scene lit, as the look it has now, with its other looks baked beside it.
+ */
+export function takeLocLooks(
+    locModelLoader: LocModelLoader,
+    scene: Scene,
+    sceneModels: SceneModel[],
+    sceneBuf: SceneBuffer,
+    faceProfileAt?: (id: number, x: number, y: number, plane: number) => number,
+): LocAnimatedGroup[] {
+    const groups: LocAnimatedGroup[] = [];
+    const baked = new Map<string, [AnimationDrawRange, AnimationDrawRange]>();
+    let kept = 0;
+    for (const sceneModel of sceneModels) {
+        const id = sceneModel.interactId, level = sceneModel.level;
+        const tileX = sceneModel.sceneX >> 7, tileY = sceneModel.sceneZ >> 7;
+        const looks = locLooks(id);
+        const sceneLoc = looks && scene.tiles[level]?.[tileX]?.[tileY]?.floorDecoration;
+        if (!looks || !sceneLoc) {
+            sceneModels[kept++] = sceneModel;
+            continue;
+        }
+        const rotation = (sceneLoc.flags >> 6) & 3;
+        const bake = (model: Model, look: number, profile?: number): [AnimationDrawRange, AnimationDrawRange] => [
+            sceneBuf.addModelAnimFrame(model, false, undefined, false, look, "loc", undefined, profile),
+            sceneBuf.addModelAnimFrame(model, true, undefined, false, look, "loc", undefined, profile),
+        ];
+        const ranges = looks.map((look) => {
+            if (look === id) return bake(sceneModel.model, look, sceneModel.hdFaceProfile);
+            const profile = faceProfileAt?.(look, tileX, tileY, level);
+            const key = `${look},${rotation},${profile ?? ""}`;
+            let range = baked.get(key);
+            if (!range) {
+                const model = locModelLoader.getModelAnimated(
+                    locModelLoader.locTypeLoader.load(look), LocModelType.FLOOR_DECORATION, rotation, -1, -1);
+                baked.set(key, range = model ? bake(model, look, profile) : [NULL_DRAW_RANGE, NULL_DRAW_RANGE]);
+            }
+            return range;
+        });
+        groups.push({
+            anim: { ...animationFrames(ranges.map(([opaque]) => opaque), ranges.map(([, alpha]) => alpha)), looks },
+            locs: [{
+                ...sceneModel,
+                sceneLoc,
+                entity: new LocEntity(id, LocModelType.FLOOR_DECORATION, rotation, level, tileX, tileY, -1, false),
+            }],
+        });
+    }
+    sceneModels.length = kept;
+    return groups;
 }
 
 function addNpcAnimationFrames(
@@ -2136,6 +2187,8 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             faceProfileAt,
             waterBearingLocs,
         );
+        const locLookGroups = isInstance && !farOnly && !shouldLoadDoorOnly && !overrideRenderPos
+            ? takeLocLooks(locModelLoader, scene, sceneModels, locSceneBuf, faceProfileAt) : [];
 
         // Npcs
 
@@ -2226,10 +2279,10 @@ export class SdMapDataLoader implements RenderDataLoader<SdMapLoaderInput, SdMap
             }
         }
 
-        // Animated locs
+        // Animated locs. The floor tiles go first: the alpha pass writes depth, so the barriers would hide them.
         const locsAnimated = shouldLoadDoorOnly
             ? []
-            : locSceneBuf.addLocAnimatedGroups(locAnimatedGroups);
+            : locSceneBuf.addLocAnimatedGroups([...locLookGroups, ...locAnimatedGroups]);
         if (mapProfileEnabled) console.log(`animated locs: ${locsAnimated.length}`);
 
         // Build per-level CSR mappings of loc IDs per interior tile (64x64 region) at tile origin.

@@ -293,7 +293,7 @@ harness, each keeping its contents. The kit's bank op ("Use") empties it into th
 is ours, as neither the Wiki nor a capture shows it.
 
 The Lumberjack and Forestry outfits and the Woodcutting cape are also in enum 817, but only
-with the clothes or cape pouch installed (Wiki). The clothes pouch is made from its blueprint,
+with the clothes or cape pouch installed (Wiki). The clothes pouch is made from its blueprint (leather used on it, or its Craft option),
 leather and a needle (with thread, or a costume needle) at Crafting and Woodcutting 50, 47 XP and
 3 ticks; the cape pouch comes from the Forestry Shop. Using a pouch on a carried Forestry kit or
 basket installs it for that player's kit store, irreversibly; the cape pouch needs 99 Woodcutting.

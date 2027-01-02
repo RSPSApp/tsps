@@ -13,6 +13,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+require("../plugins/bosses/doom/Records.DoomOfMokhaiotl").resetWorld();
 
 const GAP = [1313, 9555];
 const SUN_KISSED_BONES = 29378;

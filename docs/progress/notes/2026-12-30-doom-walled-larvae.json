@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/Doom of Mokhaiotl",
+  "note": "2026-12-30, branch fix/gaps20-yama: a larva walled in by rocks no longer crawls through them, and despawns after about 20 seconds like one left behind when the Doom burrows (Wiki, Doom of Mokhaiotl/Strategies). Verified by server/tests/doom.test.cjs. Task statuses unchanged (all done)."
+}

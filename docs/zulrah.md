@@ -238,7 +238,7 @@ Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and
   - tables can have `rolls`;
   - the `npc-drops:location` event lets a plugin move where loot lands;
   - Zulrah's two rolls are set in its Wiki corrections.
-- `plugins/interface/TeleportInterface.plugin.js`: Zulrah under Bosses.
+- `plugins/interface/TeleportInterface.entry.js`: Zulrah under Bosses.
 
 ## Developer commands
 

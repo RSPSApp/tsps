@@ -111,6 +111,7 @@ Primary Wiki raw pages inspected for this work:
   750 **stored** shards, immediate 60-second timer, fixed-position changing-colour
   barriers, 1–5 simple/2–3 elaborate/all three ornate boxes, return to entrance,
   teleport refusal, energy restoration only on success, and loss only of this run's loot.
+  The [Vault Door](https://oldschool.runescape.wiki/w/Vault_Door?action=raw) asks before it takes the shards; the wording is ours.
 - [Simple](https://oldschool.runescape.wiki/w/Simple_lockbox?action=raw),
   [Elaborate](https://oldschool.runescape.wiki/w/Elaborate_lockbox?action=raw),
   [Ornate](https://oldschool.runescape.wiki/w/Ornate_lockbox?action=raw) lockboxes:

@@ -218,6 +218,7 @@ const PLACES = [
     const Camdozaal = require("../plugins/minigames/camdozaal/Shared.Camdozaal");
     Camdozaal.setStored(p, 750);
     clickLoc(p, core.CacheDefinitions.getLocId("camdozaal_vault_door"));
+    core.MultiChatboxPrompt.handleInterfaceActionClick({ player: p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, action: 1, slot: 1 });
   }, [2970, 5823, 0]],
   ["Temple Trekking", [3436, 3485], (p) => trek(p, "ramble"), [3436, 3485, 0]],
   ["Temple Trekking, from Burgh de Rott", [3477, 3235], (p) => trek(p, "temple"), [3477, 3235, 0]],

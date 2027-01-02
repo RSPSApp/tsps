@@ -110,7 +110,11 @@ export class PluginManager {
         for (const entry of this.getPluginClasses()) {
             if (!entry.hubId || !(previous?.required.includes(entry.hubId) || this.requiredBy(entry))) continue;
             // Recompute against the current personal profile, including a saved removal.
-            if (!this.switching) void this.applyEnabled(entry, this.readEnabled(entry), false);
+            if (this.switching) continue;
+            void this.applyEnabled(entry, this.readEnabled(entry), false);
+            // One another plugin stopped is still switched on, so that did nothing for it.
+            const plugin = this.plugins.get(entry);
+            if (plugin && !this.loading.has(entry) && this.requiredBy(entry)) void this.startPlugin(plugin);
         }
         this.notify();
     }

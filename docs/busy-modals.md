@@ -10,6 +10,9 @@ The bank deposit box (192) sends busy too on revision 239 and later: it goes up 
 opens and down as it closes (239/4254 t135-149, 239/4283 t96-99, bf7398a5 t2829-2839). Revisions 224-231
 do not send it there. Here the box sends the varbit only, as the bank does. It is not a busy modal for
 the server (`isBusyModal()` stays false), so questions that can be asked over it stay up.
+The two bond windows (`bond_main`, 861, and `bond_management`, 863) send the varbit only too: rsprox.com
+6298958ffe9e4a2f8feb9f0efce9b73f t6-59, revision 242, a normal world. Gathering goes on behind them.
+No recording shows gathering there.
 
 While one is open, a repeating gathering action waits. After the modal closes it starts over
 without a re-click: its start message and animation come again, then the same first-roll delay

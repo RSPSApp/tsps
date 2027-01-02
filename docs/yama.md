@@ -65,7 +65,7 @@ The throne NPC (123) shows Yama (124: Talk-to, Challenge) while varbit `yama_thr
 | Signed, after a fight | After battle: victorious, defeated or escaped, once. |
 | Signed | "Welcome, [name]. Have you come to challenge me?" |
 
-The contract is offered once Yama says "Sign right here.", signed when he answers the second "Yes." ("Excellent... Challenge me when you are ready"). Challenge before signing plays the "right-click Challenge" variant. Challenge after a fight: now and then (6 of 9 captured clicks) the throne says a line of the Wiki's after-battle list for how it ended, as an overhead and a chat head with no continue button, and the fight starts the tick after (captured; the lists are the Wiki's, but a death draws from the escaped list, as live did after a death in a rev 243 recording and in a private sample: "Back for more? Well, you can always escape again I suppose."). "Do you keep any record of our fights?" ends without the hiscores interface (not in tsps).
+The contract is offered once Yama says "Sign right here.", signed when he answers the second "Yes." ("Excellent... Challenge me when you are ready"). Challenge before signing plays the "right-click Challenge" variant. Challenge after a fight: now and then (6 of 9 captured clicks) the throne says a line of the Wiki's after-battle list for how it ended, as an overhead and a chat head with no continue button, and the fight starts the tick after (captured; the lists are the Wiki's, but a death draws from the escaped list, as live did after a death in a rev 243 recording and in a private sample: "Back for more? Well, you can always escape again I suppose."). "Do you keep any record of our fights?" opens his hiscores (`yama_scoreboard`, 913: personal killcount, deaths and best time, and the world's, kept in `data/saves/yama-scoreboard.json`; Wiki transcript, cache interface).
 
 ## The fight
 
@@ -124,7 +124,7 @@ In phases 1 and 2 a pair is one fire and one shadow. Live tells them apart befor
 
 ### The Judge of Yama
 
-At his next attack after 66.6% (1,666) and then 33.3% (833):
+At his next attack after 66.6% (1,666) and then 33.3% (833). Between crossing a threshold and that teleport he takes half damage (Wiki, Yama#Fight overview: 50% resistance to any attacks). In local 1003258 (rev 243, normal world) the hits in the three windows are 24 and 13 (ticks 510, 514), 27 (tick 1260) and 18 (tick 2987), against up to 64 before the threshold in the same recording. The halving covers thrall hits and a missed Hammer Blow's guaranteed damage too.
 
 | Tick | What happens | Source |
 | --- | --- | --- |
@@ -248,7 +248,6 @@ Not in, as there are no duo fights: one player's food or potion losing No toppin
 - Duo fights, with Yama's changing-aggro lines ("Your strike lacks bite." / "A change of pace.", in the data) and the one for picking up another player's stashed item under a solo contract.
 - Contract rules the Wiki lists that are not in: under the acquisition contracts, Shadow Crash through the whole fight (here in phase 3 only) and more frequent waves and streaks; Oathplate's and Harmony's shadow pool left by the centre fireball; Shard's stronger incantations; Glyphic's disabled ruby and diamond bolt effects; Divine's continuous flares counting as specials for the next glyph attack; the sigil contracts' faster glyphs; Familiar's doubled energy for Death Charge and surge potions, and its phase 2 hazards a phase ahead; Forfeit's doubled phase 2 hazards; more frequent phase 3 flares under the acquisition contracts; the custom contract started with 100 noted pineapple pizzas. Each needs a recording of its timing first.
 - Chat heads' expressions (the dialogue plays with the calm head).
-- The hiscores interface from "Do you keep any record of our fights?".
 
 ## The sigils in the Chasm
 
@@ -277,7 +276,7 @@ has met the Voice and signed the contract, so it goes straight in. It plays no c
 
 ## Testing
 
-`node --test tests/yama.test.cjs tests/yama-contracts.test.cjs tests/yama-lockbox-overflow.test.cjs tests/yama-parity.test.cjs tests/yama-combat-achievements.test.cjs tests/yama-sigils.test.cjs`
+`node --test tests/yama.test.cjs tests/yama-contracts.test.cjs tests/yama-lockbox-overflow.test.cjs tests/yama-parity.test.cjs tests/yama-combat-achievements.test.cjs tests/yama-sigils.test.cjs tests/yama-hiscores.test.cjs`
 
 Developer commands: `::yamahp <hitpoints>` (1666 or 833 reach a phase change at his next attack), `::yamakill` (a hit of his remaining hitpoints from the player, in phase 3), `::yamajudgehp <hitpoints>`, `::yamajudgekill`, `::yamacontract <divine|bloodied|glyphic|forfeit|sensory|oathplate|shard|catalyst|worm|harmony|familiar>` (hands the contract over; use it on Yama).
 

@@ -24,14 +24,14 @@ in `server/plugins/minigames/lms/`, and its data in
 | Introduction | Nine pages, ending "Now that you know more, ...": varbit `br_tutorial` 1 and varp `br_rank` 500 on that line |
 | I'd like to play. | "Which mode would you like to play?": `<str>High Stakes (500,000 coins)</str>` / Competitive (free entry) / Casual / Cancel; Competitive moves the player into its waiting area, varbit `br_mode_selected` 1, and the load-out varbits are sent |
 | Competitive barrier (`br_competitive_entrance`) | In from (x, 3639) to (x, 3640); out: "Forfeit - Are you sure?" Yes. / No. to (x, 3638); before the introduction a messagebox: "You haven't completed the Last Man Standing introduction, please talk to Lisa before entering a game." |
-| Lobby overlay `br_lobbyoverlay` (333) on overlay_hud | Rank "Novice (500)", coffer "Empty"/"500K", "(13/24)" per mode, refreshed every 5 ticks; the mode the player waits for recoloured 992, others 32767 |
+| Lobby overlay `br_lobbyoverlay` (333) on overlay_hud | Rank "Novice (500)", coffer "Empty"/"500K", "(13/24)" per mode, refreshed every 5 ticks; the mode the player waits for recoloured 992, others 32767. Up only inside the building, on all three floors: it opens the tick after the step over the door (3141, 3632) and closes the tick after the step out. Not before Lisa's introduction: it opens on the tick `br_tutorial` goes 0 to 1 (rev 241 recording t47) |
 | Game start | As the last player a mode needs arrives |
-| Wizard (`br_wizard_competitive`) | "Come on, we need 5 more competitive participants!" |
+| Wizard (`br_wizard_competitive`) | "Come on, we need 5 more competitive participants!"; for the last one "Come on, we need another competitive participant!" (rev 241 recording t753, t3378, t3773, t4263; also on the [Wiki](https://oldschool.runescape.wiki/w/Transcript:Lisa)) |
 | Settings (`br_settings`, 476) | Opened from the overlay's settings button; `br_settings:stats` sub 0-2 sets varbit `br_preferred_build` |
 | Supply chest (`br_loadout_customiser`, 646) | See below |
 | Scoreboard (`br_scoreboard`, 395 in the chatbox) | "Wins: 1", "Kills: 5", "Games played: 8" |
 | Reward chest | "You have nothing to claim." |
-| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
+| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)" |
 
 ## Modes
 
@@ -42,7 +42,7 @@ in `server/plugins/minigames/lms/`, and its data in
 | High Stakes | Second floor, barrier `br_highstake_entrance` at y 3639 | 24 | Rank and points; 7,500,000 and 2,500,000 to the reward chest for 1st and 2nd, a free next game for 3rd-5th (Wiki) |
 
 - Each mode has its own wizard calling for players ("Come on, we need 24 more High Stakes
-  participants!" captured; the casual line is inferred).
+  participants!" captured, also on the [Wiki](https://oldschool.runescape.wiki/w/Transcript:Lisa); the casual line is inferred).
 - Wiki entry rules for Competitive and High Stakes: a total level of 750 and 30 quest points, or
   1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day
   (logging out or a Desert Island rowboat, `br_boat_forfeit`) bar both for the rest of the day.
@@ -50,7 +50,10 @@ in `server/plugins/minigames/lms/`, and its data in
 - High Stakes costs 500,000 from the coffer, taken as the game starts (a free entry first). It
   runs only with world config `LastManStanding:highStakes` (the captured world showed it struck
   through in Lisa's menu, as it is with the config off).
-- *Inferred:* the refusal lines (requirements, members, Ironmen, the fee, forfeits, High Stakes
+- Without the fee in the coffer, a box (Wiki): "You do not have enough money in your coffer."
+- *Ours:* the fee is taken only once enough waiting players can pay it, from all of them or from nobody. One who
+  no longer can is told so once, in the chat, and keeps waiting; the wizard calls for the number still needed.
+- *Inferred:* the other refusal lines (requirements, members, Ironmen, forfeits, High Stakes
   closed), the reward chest's claim and prize lines, the rowboat's question (the barrier's), and the
   upstairs waiting areas' extent.
 
@@ -149,7 +152,8 @@ tradeable rewards requires a win. This clarifies the recorded line, which mislea
 "Before I show you the rewards". Points are the existing
 `shop-currency:Last Man Standing Points`. Wiki: tradeable rewards need a win, or
 [Pete Kayer's final challenge](pete-kayers-challenges.md) completed; his vouchers used on Justine
-are worth a point each.
+are worth a point each, answered with a box (Wiki): "You hand in your voucher and now have 30 points to
+spend in Justine's store."
 
 ## The bot
 
@@ -173,6 +177,9 @@ In the competitive one all 23 deaths were kills by another player, and 13 player
 
 ## Not done yet
 
+- The coffer before Lisa's introduction. The [Wiki](https://oldschool.runescape.wiki/w/Transcript:Coffer_(Last_Man_Standing)) has
+  "You must talk to Lisa before using the coffer." for any use of it; here it works. Coins put in before would need a
+  way out on worlds where Lisa is closed (permanent Deadman).
 - The Trinity Outpost safe zone: it was broadcast in one game, but its markers were never in view,
   so its centre is unknown. Desert Island uses the Mountain only.
 - Captured responses not reproduced exactly: the arrival's full sidebar refresh, and the moment the

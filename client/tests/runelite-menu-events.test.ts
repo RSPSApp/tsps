@@ -123,6 +123,36 @@ test("a deprioritized entry sorts below Walk here", () => {
     assert.equal(chooseDefaultMenuEntry(rows, {})?.option, "Walk here");
 });
 
+test("a plugin's low priority entry below Walk here isn't the left click", () => {
+    const mark = (event: MenuEntryAdded) => {
+        if (event.getType() !== MenuAction.WALK) return;
+        source.getMenu().createMenuEntry(-1).setOption("Mark").setType(MenuAction.RUNELITE);
+    };
+    const ground = world().filter((row) => row.targetType === MenuTargetType.NONE);
+    const rows = withPlugin({ onMenuEntryAdded: mark }, () => worldEntriesToSimple(ground));
+    assert.deepEqual(options(rows), ["Walk here", "Mark", "Cancel"]);
+    assert.equal(chooseDefaultMenuEntry(rows, {})?.option, "Walk here");
+    assert.equal((rows[1].menuEntry as MenuEntry).getType(), MenuAction.RUNELITE);
+
+    // Nor one of a higher type that a plugin puts under it.
+    const under = withPlugin({
+        onPostMenuSort: () => void source.getMenu().createMenuEntry(-2).setOption("Mark").setType(MenuAction.RUNELITE_HIGH_PRIORITY),
+    }, () => worldEntriesToSimple(ground));
+    assert.deepEqual(options(under), ["Walk here", "Mark", "Cancel"]);
+    assert.equal(chooseDefaultMenuEntry(under, {})?.option, "Walk here");
+
+    // Moved to the top, it is.
+    const moved = withPlugin({
+        onMenuEntryAdded: mark,
+        onPostMenuSort() {
+            const menu = source.getMenu();
+            menu.setMenuEntries([...menu.getMenuEntries()].sort((a, b) => Number(a.getOption() === "Mark") - Number(b.getOption() === "Mark")));
+        },
+    }, () => worldEntriesToSimple(ground));
+    assert.deepEqual(options(moved), ["Mark", "Walk here", "Cancel"]);
+    assert.equal(chooseDefaultMenuEntry(moved, {})?.option, "Mark");
+});
+
 test("the entry a plugin puts last is the left click", () => {
     const rows = withPlugin({
         onPostMenuSort() {
@@ -587,6 +617,19 @@ test("the mouseover text and getMenu follow a plugin's order at once", () => {
         assert.equal(source.getMenu().getMenuEntries().at(-1)?.getOption(), "Drop");
         assert.equal(primary(item).option, "Drop");
     });
+    hoverTarget = undefined;
+});
+
+test("the mouseover text names the left click, not a plugin's option under it", () => {
+    const actions = item.actions, verb = item.targetVerb;
+    Object.assign(item, { actions: actions.map((action) => action === "Examine" ? action : null), targetVerb: "" });
+    hoverTarget = { id: `widget:${SLOT}`, widgetUid: SLOT, primaryOption: { option: "Examine", target: "Bronze dagger" }, menuOptionsCount: 2 };
+    withPlugin({ onPostMenuSort: () => void source.getMenu().createMenuEntry(-2).setOption("Mark") }, () => {
+        source.clientTick();
+        assert.deepEqual(names(source.getMenu().getMenuEntries()).reverse(), ["Examine", "Mark", "Cancel"]);
+        assert.equal(minMenuSnapshot(client).option, "Examine");
+    });
+    Object.assign(item, { actions, targetVerb: verb });
     hoverTarget = undefined;
 });
 

@@ -221,6 +221,7 @@ The client draws everything from varbits; the server keeps them right.
 **Hand-in** (recording 101)
 - Kovac: "Hmm... sword look good. Hand over.". On continuing:
   - "Kovac deposits 46,020 coins into your bank as payment.";
+  - Ours: what the bank has no room for goes into the inventory (where an Ultimate Ironman is paid, Wiki), and what does not fit there lies at the player's feet: "You don't have enough inventory space, so the rest of your payment has been placed on the ground.", or "your payment" when none of it found room;
   - varp 3436 rises;
   - the preform and commission varbits clear and the preform leaves the weapon slot;
   - jingle 293 plays and the HUD closes. The finished-sword jingle lasts 5,000 ms ([normal world 662, tick 3299](https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/?from=3298&to=3300#t3299)). The earlier payment at tick 1155 has no jingle on that tick. What controls that difference is unknown.
@@ -260,9 +261,9 @@ List, dropdown and Buy actions belong to the current shop mount. The Foundry als
   - "You open the pack and find 30 ores.";
   - 30 noted ores, each rolled with the Wiki's rates: coal 81.64%, iron 10.11%, mithril 6.45%, adamantite 1.52%, runite 0.28%;
   - "You will need another free inventory space to open the pack." when there is no room (recording 96).
-- Kovac's grog (Wiki):
+- Kovac's grog (Wiki; the lines and sound from recording 1659, tick 139):
   - heals 1, Smithing +4, Attack, Ranged and Magic −2;
-  - "You drink Kovac's grog. It tastes like giants' feet.";
+  - "You drink Kovac's grog." and "It tastes like giants' feet.", both as spam lines, with sound 2401;
   - leaves a beer glass.
 - Using items on Kovac (Wiki transcript):
   - He buys back the uniform, the double ammo mould, the catalyst and the ore pack for 80%: "Ore pack: Kovac will give you 160 Foundry Reputation for this." then Accept/Decline.

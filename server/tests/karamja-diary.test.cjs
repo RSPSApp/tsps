@@ -46,7 +46,7 @@ before(async () => {
 function playerAt(x, y, z = 0, { cape = null, privateArea = null } = {}) {
   const attributes = new Map();
   const messages = [];
-  const sender = { sendVarbit() { return sender; } };
+  const sender = { sendVarbit() { return sender; }, sendSoundEffect() { return sender; } };
   return {
     attributes,
     messages,
@@ -326,7 +326,7 @@ test("an easy, medium or hard Karamja tier finishes a tick after its last task: 
   const finish = (tier) => {
     const player = playerAt(2413, 5117);
     const log = [];
-    const sender = { sendVarbit(id, value) { log.push(`varbit ${id}=${value}`); return sender; } };
+    const sender = { sendVarbit(id, value) { log.push(`varbit ${id}=${value}`); return sender; }, sendSoundEffect() { return sender; } };
     player.getPacketSender = () => sender;
     player.sendMessage = (text) => log.push(text);
     player.getDialogueManager = () => ({ isActive: () => false, startDialogues: () => log.push("box") });

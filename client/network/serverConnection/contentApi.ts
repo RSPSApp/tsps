@@ -1,3 +1,4 @@
+import { prefetchInterfaces, preloadedInterface } from "../../widgets/custom/InterfacePreload";
 import { state } from "./state";
 import { WebRtcGameSocket } from "./connection/WebRtcGameSocket";
 import { resolveServerTransport } from "./outgoing/connectionInfo";
@@ -50,30 +51,42 @@ export function readClientProfile(profile: any): WorldClientProfile | undefined 
 }
 
 /** Login art is available from the selected world before an authenticated game session. */
-type LoginScreenAppearance = { assetPacks?: unknown; hideWorldList?: boolean; clientProfile?: unknown; jpg?: string; showFlames?: boolean; showLogo?: boolean };
+type LoginScreenAppearance = { interfacePack?: string; assetPacks?: unknown; hideWorldList?: boolean; clientProfile?: unknown; jpg?: string; showFlames?: boolean; showLogo?: boolean };
 
 export async function fetchLoginScreenAppearance(signal: AbortSignal): Promise<LoginScreenAppearance | undefined> {
     const path = "/api/login-screen";
     if (!await resolveServerTransport() || signal.aborted) return;
     if (state.webRtcConfig) {
         const socket = new WebRtcGameSocket(state.webRtcConfig);
-        const close = () => socket.close();
+        const close = () => {
+            signal.removeEventListener("abort", close);
+            socket.close();
+        };
         signal.addEventListener("abort", close, { once: true });
         try {
-            return await socket.fetchContent(path) as LoginScreenAppearance;
-        } finally {
-            signal.removeEventListener("abort", close);
+            const appearance = await socket.fetchContent(path) as LoginScreenAppearance;
+            const pending = !signal.aborted && prefetchInterfaces(appearance?.interfacePack, url => socket.fetchContent(url));
+            if (pending) void pending.finally(close);
+            else close();
+            return appearance;
+        } catch (error) {
             close();
+            throw error;
         }
     }
     const base = getContentApiBase();
     if (!base) return;
     const response = await fetch(base + path, { signal, cache: "no-cache" });
-    if (response.ok) return response.json();
+    if (!response.ok) return;
+    const appearance = await response.json();
+    if (!signal.aborted) prefetchInterfaces(appearance?.interfacePack, base);
+    return appearance;
 }
 
 /** Prefer the connected world's definition; static files support older browser hosts. */
 export async function fetchInterfaceDefinition(groupId: number): Promise<any | undefined> {
+    const loaded = preloadedInterface(groupId);
+    if (loaded) return loaded;
     try {
         return await fetchContent(`/api/interfaces/${groupId | 0}`);
     } catch (error) {

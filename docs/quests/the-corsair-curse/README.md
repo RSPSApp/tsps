@@ -16,7 +16,7 @@ travel: travel_to
 A fresh account played the whole quest headless on 2026-12-08 (below), every varbit step agreeing with the
 capture's, the final varp 15356 included. The scenes, the dig,
 the fire, Ithoi's fight and the journal are now aligned with a whole run of the quest on live: rsprox
-capture **local 1001340** (the same session as rsprox-database recording 105344; revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
+capture **local 1001340** (our own, private: nobody else can read it; the same session as rsprox-database recording 105344; revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
 that recording's. Bug thread: issue #2410.
 
 ## Capture facts the plugin relies on
@@ -42,7 +42,24 @@ the fire); two ticks later `fov_clamp`, `cutscene_status`, `minimap_state` 2, `g
 `option_areasounds_override` (the player's own area-sound volume, 71 in this run), `areasounds_override`
 1 and `draw_distance_max_override` go on, the side tabs close, the five camera-shake axes are cleared and
 the player is in a copy of the map; then it fades back in (`[0, 0, 0, 255, 50]`). The end reverses it with
-`cam_reset`. Between a click and the next line live shows an empty, unclickable messagebox.
+`cam_reset`, and the last fade closes with the box after it (rsprox.com 686bde6dca1749eb871457f362ea2dda t11266,
+8cba3165d6734bbf9e73618d277d208e t18065). Between a click and the next line live shows an empty, unclickable messagebox.
+
+From the normal-world recordings of rsprox.com (04d3b813fcad449aaa8d0dda5b20a015, bc1858006aba4dcb92468ca530f87749,
+ce4595f312fe4428ad750f582d2e728c, 740386f2a846423d833afd9b29f8860b, 3cad7d2c973b4454b5d045260b62e063,
+22ca1fc5b92f44f1bb2ba42a6dd6a7cd, 8cba3165d6734bbf9e73618d277d208e):
+
+- The player is an invisible NPC (716) in Tock's, Colin's and Gnocci's scenes and in the hut half of the fire, and
+  themselves again on the real map. In Gnocci's story they show for their own line, "'obby-lobby' - what?". The telescope
+  does not hide them.
+- Song 147 (silence, fade-out speed 50) goes out on the first tick of Colin's, Gnocci's and the telescope's scenes, and the
+  area's song comes back as the chat after the scene closes. The ship and the fire send no silence.
+- The side tabs, minimap, camera and cutscene varbits come back with the last fade in. Live waits for the client to say that
+  the map is loaded (`map_build_complete`) and goes on with that message or a tick after it. That is one tick after the real
+  map in 12 of the 25 scene ends read (740386f2, 3cad7d2c and 8cba3165) and two in 13 (the other five): it goes by the
+  recording, not by the scene or the place. The server does not read that message. Ours: one tick, always.
+- A line's ticks count from the empty box. The box comes on the click's tick or the next one, by the connection, so the ticks
+  below that count from the click can be one too many.
 
 ### Tock's ship (4382-4405)
 
@@ -57,17 +74,17 @@ continue at +23.
 the player at 2528,2841,1; night tint `[0, 0, 54, 150, 60]`. Each line's tick after the click on the one
 before: "What lands lie..." +2 (Colin steps east), "Eh?" +3 (seq 2171), "What was that?" +1 (seq 857),
 "Is that what I think it is?" +3 (seq 7825, Colin becomes 7966), "It's so dark..." +1, "... yes, it's a
-mermaid!" +2 (seq 7827, back to 7965, jingle 103), "Hello?" +2 (wave 863), "Can you hear me?" +2 (864),
+mermaid!" +2 (seq 7827, back to 7965, jingle 103), "Hello?" +1 (wave 863), "Can you hear me?" +2 (864),
 "You're the most lovely..." +2 (cheer 862, jingle 165), "I can see you moving your arms..." +5, "*kiss*" +6
-(1374, sound 1854), "Hello?" +4, "Oh, no..." +6 (7966 again), the last two at once (tint out, jingle 265).
+(1374, sound 1854), "Hello?" +4, "Oh, no..." +5 (7966 again), the last two at once (tint out, jingle 265).
 The last click: back at the player's tile a tick later, `corscurs_cabinboy` 1 with "Perhaps you can find the
 mermaid..." (head 7965) at +3. No mermaid NPC is ever shown.
 
 ### Gnocci's doll (5314-5418; instance from chunk 311,352)
 
 "I was fishing..." is held five ticks. Gnocci fishing (7971) on 2505,2836, the player on 2500,2840; both
-play human_lobster (619) every four ticks. "C'mon little lobsters, come to Gnocci!" +5, "Obby-lobby..." +0,
-the player's "'obby-lobby' - what?" +2 over a quick fade out, "It's a traditional..." +0, "C'mon little
+play human_lobster (619) every four ticks. "C'mon little lobsters, come to Gnocci!" +4, "Obby-lobby..." +0,
+the player's "'obby-lobby' - what?" +1 over a quick fade out, "It's a traditional..." +0, "C'mon little
 lobsters. We don't want..." +1 with the fade back, "Ooh, what's this?" +2 (the player's seq 4185, Gnocci
 becomes 7970), "Looks more like a child's toy" +2, "Is it moving?" and "She's moving! SHE'S POSSESSED!
 HELP!" at once; the scream is held eight ticks, with seq 4280, jingle 243 and sound 941 (7 loops) at +1 and
@@ -88,17 +105,19 @@ with `corscurs_cabinboy` 2 at +23. Observed again later: "I've seen enough of th
 Dig by the tree: the player's "Okay, he said he buried the possessed doll in the sand..." and the menu. On
 "Search for the possessed doll...": seq 830 and sound 1470; +1 `corscurs_cook` 2 and the doll
 (`corscurs_doll_multi`, 7993) on 2505,2839, which moves a tile a tick (sound 941 each) to 2509,2838 and back
-a step; the player's "That's not possessed..." held at +4; at +11 the doll is gone (sound 2496) and the line
-continues.
+a step; the player's "That's not possessed..." held at +4; at +11 the doll is gone (splash 68 on 2509,2838, sound 2496) and the
+line continues. From +2 to +9 the player makes eight turns, to
+six tiles on the near side of its path, the same in all four recordings.
 
 ### The fire (6378-6406; instance from chunk 313,352)
 
-Tinderbox on the driftwood (`corscurs_driftwood_multi`): seq 733 and "You light the driftwood..." held; +2
-progress 49 (the multiloc burns), sound 2596, quick fade; +3 the player in the hut, Ithoi (7962) on his bed;
+Tinderbox on the driftwood (`corscurs_driftwood_multi`): "You light the driftwood..." held, and a tick later seq 733
+(four recordings; the ticks here count from it); +2 progress 49 (the multiloc burns), sound 2596, quick fade; +3 the player in the hut, Ithoi (7962) on his bed;
 camera at +5 with sound 2066, fade in at +6; "Arrr... uh-oh!" over him at +8; at +11 the player below the
 hut (2529,2838,0), at +13 Ithoi running (7963) from the foot of his stairs to 2532,2836 by +17; "Arrr!" at
 +20, his cast at +21; progress 50 (the driftwood wet), the player's line held at +23; he runs back by +26;
-the real map at +27 and the line's continue at +28.
+the real map at +27 and the line's continue at +28. In 22ca1fc5b92f44f1bb2ba42a6dd6a7cd the client loads its maps more
+slowly: a tick later from the hut's fade in on, the real map at +28 and the continue at +30.
 
 ### The fight (6964-7250)
 
@@ -115,7 +134,10 @@ ticks later the real hut and progress 55.
 - Vines into the ogre cave: seq 827, the cave a tick later on the side the player stood on (5606-5609);
   out: seq 828, the cove a tick later (5677-5678).
 - Sailing to the cove: the fade out with the box and jingle 171, the deck three ticks later, the fade in a
-  tick after that, the box closing by itself (4702-4708).
+  tick after that, the box closing by itself (4702-4708). Song 147 goes out before the jingle (4,671 ms) and the area's song
+  starts as the box closes, in all 16 voyages on record. The fade in is one tick after the deck in 6 of them and two in 10, by
+  the client's loading as above; ours is always one. The song's unlock line comes with the song on live, on landing here. The fade closes two ticks after it came back in
+  (rsprox.com 04d3b813fcad449aaa8d0dda5b20a015 t1332-1334, rev 241; 686bde6dca1749eb871457f362ea2dda t11409-11411, rev 242).
 - Sailing back after the quest (Colin's "Please take me back to Rimmington.", 7430-7445): the same, with
   "The ship sails to Rimmington..." and the deck of the ship moored at Rimmington (2909,3230,1); the
   gangplank (34668) leads down to the dock.
@@ -126,8 +148,6 @@ ticks later the real hut and progress 55.
 
 ## Recorded differences (Wiki followed)
 
-- The Wiki has Ithoi cast Water Strike on the fire; the capture draws Water Bolt's graphics (cast 120,
-  projectile 121, sounds 209/210, tick 6399). Ours plays Water Strike's (93, 94, 95; sounds 211/212).
 - Tock's "Arrr, ye've found my ship - good [lad/lass]." is "good stuff." in the capture (4692).
 - The completion scroll here reads "2 Quest Points" and "Corsair Cove Bank Access" (7401). The 1,200
   Firemaking XP came with the 3 November 2026 update, after this recording; ours follows the Wiki.
@@ -141,6 +161,14 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 
 ## Ours
 
+- Ithoi's spell on the fire follows live, Water Bolt (120, 121, 122 on 2531,2837; sounds 209 and 210), in all four public recordings that have the fire;
+  the Wiki's transcript says Water Strike.
+- His spells in the fight fly to cycle 90 from the next tile and 91 from four away, counted from the
+  tile the target leaves if they run in that tick (740386f2a846423d833afd9b29f8860b t4164-4194, 3cad7d2c973b4454b5d045260b62e063
+  t6597). They hit three ticks after the cast, recorded from the next tile only (740386f2a846423d833afd9b29f8860b t4184-4187 and
+  t4194-4197, 3cad7d2c973b4454b5d045260b62e063 t6602-6605 and t6607-6610): all 15 casts from four tiles fail. Those are
+  all 24 casts of the four recorded fights (9 from the next tile, 15 from four). Inferred: three
+  ticks from further off too, and cycle 90 from two and three tiles, where nobody stands in a recording.
 - Tock's own "Please take me back to Rimmington." and every Travel option sail with the same box and fade:
   no capture has them; the post-quest Colin voyage above is the model.
 - A lost ogre artefact: the Wiki says only that Tock replaces it. He gives another on the relic option, and
@@ -167,6 +195,8 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 - **fixed** (review 2) The voyage's release ended any movement hold, so a death during the sailing box could
   walk while dying. It now releases only its own hold, a dying player isn't moved to the far ship, and the
   voyage's tasks are keyed on the voyage so another system's `cancelTasks(player)` can't strand the hold.
+- **fixed** The voyage and the scenes left their last fade mounted for the rest of the session, which kept the
+  darkness and the smoke of every area off the screen, and leaving a scene in its black kept the screen black.
 - **open** `travel_to` finds no route across the cove's gangplank (31756) or up the cove's stairs (31733,
   31735); the run clicked them directly.
 - **open** Headless `inventory_option` Destroy on the ogre artefact opened no confirmation; the lost-artefact

@@ -39,8 +39,48 @@
         3633
       ]
     ],
+    "overlay": [
+      [
+        [
+          3141,
+          3632,
+          3142,
+          3632
+        ],
+        [
+          3140,
+          3633,
+          3144,
+          3638
+        ],
+        [
+          3138,
+          3639,
+          3145,
+          3646
+        ]
+      ],
+      [
+        [
+          3137,
+          3632,
+          3146,
+          3646
+        ]
+      ],
+      [
+        [
+          3137,
+          3632,
+          3146,
+          3646
+        ]
+      ]
+    ],
+    "$overlay": "Where the lobby overlay is up, for planes 0 to 2: inside the building. The ground floor is the doorway, the hall and the waiting area, so the yard's tile 3145,3632 beside the south wall is out. rsprox.net 428, 746, 786, 1542, 2319, 2320 and 2321 (normal worlds): up from 3141,3632, gone at 3141,3631 and 3140,3630 and never up at 3137,3633 or 3147,3638; up at 3137,3635 and 3146,3636 on the first floor and at 3141,3637 on the second. Inferred: the rest of the edge, from the building's walls.",
     "overlayEvery": 5,
-    "shoutEvery": 30,
+    "callEvery": 15,
+    "$calls": "Lisa calls for players every callEvery ticks. 20261026T161730, as the maintainer read it: every 15 ticks, Competitive and High Stakes in turn, and none while a countdown runs (ticks 596 to 645, the next at 648). She calls for a mode nobody waits in: '24 more High Stakes participants' 65 times, 64 of them with 0/24 on the overlay, and '24 more' for Competitive at tick 4598 with 0/24; and for a closed one (High Stakes is struck through in the menu at tick 60). Never for Casual, though the overlay has 1/4 or 2/4 before at least 22 of the calls (ticks 83, 128 and 678 for example); Transcript:Lisa (oldid 14353723) has only the countdown under Casual. Ours: the turn is the mode's she called for longest ago.",
     "entryX": [
       3140,
       3143
@@ -1157,9 +1197,9 @@
     "forfeit": "Forfeit - Are you sure?",
     "nothingToClaim": "You have nothing to claim.",
     "cofferEmpty": "The coffer is empty.",
-    "cofferEmptyDeposit": "The coffer is empty. You need at least 1,000 coins to make a deposit.",
+    "cofferEmptyDeposit": "The coffer is empty.<br>You need at least 1,000 coins to make a deposit.",
     "cofferHas": "You have {amount} coins stored in the coffer.",
-    "cofferHasDeposit": "You have {amount} coins stored in the coffer. You need at least 1,000 coins to make a deposit.",
+    "cofferHasDeposit": "You have {amount} coins stored in the coffer.<br>You need at least 1,000 coins to make a deposit.",
     "onlyDeposit": "You can only deposit multiples of 1,000 coins.",
     "onlyWithdraw": "You can only withdraw multiples of 1,000 coins.",
     "deposit": "How much do you wish to deposit? ({max})",
@@ -1169,12 +1209,17 @@
     "howMany": "How many would you like? (0 - {max})",
     "noRoom": "You don't have enough inventory space.",
     "tradeableNeedsWin": "You need to win a game of Last Man Standing before you can buy tradeable rewards.",
-    "wizardNeed": "Come on, we need {n} more {mode} participants!",
+    "needMore": "Come on, we need {n} more {mode} participants!",
+    "needOne": "Come on, we need another {mode} participant!",
+    "countdown": "A {mode} game will start in the next {seconds} seconds!",
+    "starting": "A {mode} game is starting!",
+    "cofferNeedsLisa": "You must talk to Lisa before using the coffer.",
+    "voucher": "You hand in your voucher and now have {points} points to spend in Justine's store.",
     "prayerDisabled": "<col=000080>{prayer}</col> is currently disabled here.",
     "requirements": "You need a total level of 750 and 30 quest points, or a total level of 1,500, to play {mode} games.",
     "membersOnly": "You need to be on a members' world to play Competitive games.",
     "ironman": "Ironmen can't play High Stakes games.",
-    "needFee": "You need 500,000 coins in the coffer to play High Stakes games.",
+    "needFee": "You do not have enough money in your coffer.",
     "freeEntry": "Your next High Stakes game is free.",
     "highStakesClosed": "High Stakes games aren't running at the moment.",
     "forfeited": "You have forfeited too many games today to play {mode} games.",
@@ -1188,7 +1233,6 @@
       "key": "casual",
       "name": "Casual",
       "entrance": "br_casual_entrance",
-      "wizard": "br_wizard_casual",
       "overlay": "casual",
       "plane": 1,
       "insideY": 3639,
@@ -1203,13 +1247,24 @@
       "maxPlayers": 24,
       "ranked": false,
       "menu": "Casual",
-      "shout": "casual"
+      "shout": "casual",
+      "countdown": {
+        "calls": {
+          "50": 30,
+          "59": 25,
+          "67": 20,
+          "75": 15,
+          "83": 10,
+          "91": 5
+        },
+        "starting": 99,
+        "start": 100
+      }
     },
     {
       "key": "competitive",
       "name": "Competitive",
       "entrance": "br_competitive_entrance",
-      "wizard": "br_wizard_competitive",
       "overlay": "competitive",
       "plane": 0,
       "insideY": 3640,
@@ -1231,7 +1286,6 @@
       "key": "highstakes",
       "name": "High Stakes",
       "entrance": "br_highstake_entrance",
-      "wizard": "br_wizard_highstakes",
       "overlay": "highstakes",
       "plane": 2,
       "insideY": 3640,
@@ -1259,6 +1313,7 @@
     }
   ],
   "$modes": "Captured: Competitive's barrier at y 3639 (in to 3640, out to 3638), varbit br_mode_selected 1, the lobby overlay's '(n/24)'. Cache: Casual's barrier is on plane 1 at y 3638 and High Stakes' on plane 2 at y 3639, each with its own wizard. Wiki: Casual starts with 4 and gives no rewards; High Stakes costs 500,000 from the coffer, pays 7,500,000 and 2,500,000 to the reward chest and a free next game to 3rd-5th. The waiting areas: each room's floor inside its barrier (the collision's flood fill: the row beside the barrier, y 3639, is inside). Inferred: High Stakes' room matches Competitive's.",
+  "$countdown": "Casual: the seconds Lisa calls, by the ticks since it first had enough players. The wait is 60 seconds since 13 June 2019 (30 before), and nothing with 24 players (Wiki: Update:PvP Improvements and W45 Changes, oldid 11842807). The calls from 30 seconds on, with their spacing, and who says them: the maintainer's own rev 241 recording 20261026T161730, as they read it (overhead text of br_host, Lisa: 30 at tick 596, then 605, 613, 621, 629 and 637, starting at 645). Transcript:Lisa (oldid 14353723) has the lines under her name too; Transcript:Wizard (Last Man Standing), oldid 15284181, gives them to the Casual wizard, and the recording, which shows the ground floor only, cannot rule out that he says them upstairs as well. Not called here: 60 to 35, which both transcripts have as '[60 - 5x] seconds' and no recording we know of shows. A countdown that has begun runs out with fewer players than it needs: in that recording the overlay's Casual count is 0/4 or 1/4 from tick 593 to 643. Inferred: with too few at its end no game starts and the next fourth player begins a new wait; the game starts the tick after the last line, 60 seconds (100 ticks) after the count began.",
   "requirements": {
     "totalLevel": 750,
     "questPoints": 30,
@@ -1266,5 +1321,5 @@
   },
   "$requirements": "Wiki: Competitive and High Stakes need a total level of 750 and 30 quest points, or a total level of 1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day bar both for the rest of the day.",
   "forfeitsPerDay": 3,
-  "$messages": "Captured unless listed here. Reworded for clarity: needWin (browsing is allowed; tradeable purchases require a win). Inferred (no capture, no Wiki quote): requirements, membersOnly, ironman, needFee, freeEntry, highStakesClosed, forfeited, claimed, prize, noRoomCoins, and the casual/high stakes wizard lines. onlyDeposit and onlyWithdraw are captured (rsprox-428-rev232 ticks 2408 and 2122)."
+  "$messages": "Captured unless listed here. Reworded for clarity: needWin (browsing is allowed; tradeable purchases require a win). Inferred (no capture, no Wiki quote): requirements, membersOnly, ironman, freeEntry, highStakesClosed, forfeited, claimed, prize and noRoomCoins. Recorded in the maintainer's own rev 241 recording 20261026T161730, and on the Wiki (Transcript:Lisa): needOne (ticks 753, 3378, 3773 and 4263) and the high stakes line for two or more. Wiki only: needFee and the high stakes line for the last player (Transcript:Lisa), cofferNeedsLisa (Transcript:Coffer (Last Man Standing)) and voucher (Transcript:Justine). countdown and starting: see $countdown. The <br> in the coffer's two-line boxes: rsprox-428-rev232 tick 1924. onlyDeposit and onlyWithdraw are captured (rsprox-428-rev232 ticks 2408 and 2122)."
 }

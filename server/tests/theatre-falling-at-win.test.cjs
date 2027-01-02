@@ -26,7 +26,7 @@ for (const key of ["BLOAT", "SOTETSEG", "VERZIK"]) {
   test(`${key}: whoever is falling as the room is won has died in it, once, and gets up with the others`, async (t) => {
     // rsprox.net 1852: no hitpoints left at t1099, the Bloat beaten at t1102, "You have died." at t1108.
     // The first falls `fell` ticks before the win, up to one who is in the jail by then, and the second as it comes: too late to count.
-    for (let fell = 1; fell <= 9; fell++) {
+    for (let fell = 1; fell <= 11; fell++) {
       const when = `fell ${fell} ticks before the win`;
       const { raid, room, party } = await fight(t, 3, key);
       if (key === "VERZIK") room.start();
@@ -79,7 +79,8 @@ test("two falling as a room is won have both died in it, and the next death is t
   Shared.damage(first.player, FULL);
   ticks(12);
   assert.deepEqual([raid.member(first.player).jailed, raid.member(first.player).deaths, counted(raid, next, first)[1], raid.deaths], [true, 2, 1, 3]);
-  assert.deepEqual(told, [["You", 1], [Shared.displayName(second.player), 1], ["You", 2]]);
+  // The raid's deaths, whoever's: each told as they get up (rsprox.net 1833 t6642 and t6643: 1, then 2, the room won at t6640).
+  assert.deepEqual(told, [["You", 1], [Shared.displayName(second.player), 2], ["You", 3]]);
 });
 
 test("one who loses the connection while falling as the room is won has died once, also in the next room", async (t) => {

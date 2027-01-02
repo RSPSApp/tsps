@@ -1,9 +1,0 @@
-{
-  "item": "Skills/Slayer",
-  "note": "2026-12-31, branch fix/konar-task-areas: Konar's tasks count where the Wiki places their monsters. The boxes missed the north of Jormungand's Prison, the Abyssal Area, the east of Darkmeyer with two Sentinels in its south and a Vyrewatch in its north, the south of Vampyrium's hunting ground, the west of Tapoyauik, Taverley's upper black dragons, Kebos Swamp, the Lizardman Settlement, the shamans of the Lizardman Temple under Molch, the Ice Troll Caves and the Jatizso mine. The Battlefront's box lay over Shayzien's Wall, and Keldagrim's reached over the Trollweiss Dungeon. The bosses Konar quo Maten lists as alternatives count too: the Dagannoth Kings, the Grotesque Guardians and Amoxliatl in her own chamber. Verified by tests/konar-areas.test.cjs and grotesque-guardians-combat-achievements.test.cjs.",
-  "implementedIn": [
-    "server/plugins/skills/data/slayer-areas.json",
-    "server/plugins/skills/slayer/Data.Slayer.js",
-    "server/plugins/bosses/amoxliatl/Chamber.Amoxliatl.js"
-  ]
-}

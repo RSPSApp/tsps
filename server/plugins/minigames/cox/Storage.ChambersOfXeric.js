@@ -9,7 +9,7 @@
  *   (Construction 30), medium (60), large (90), massive (99), two planks a tier and 150 XP;
  *   building straight to a higher tier costs the planks of the tiers below. Personal / shared
  *   space: 30 / 250, 60 / 500, 90 / 1,000, 120 / 1,500. A hammer (or dragon warhammer or
- *   elder maul) is needed; building or upgrading gives 100 points a tier.
+ *   elder maul) is needed; building or upgrading gives 100 points a tier, and 10 a plank (live captures).
  * - Units stand at each floor's end, in resource rooms, the scavenger and Ice Demon rooms, and
  *   outside the Olm's chamber.
  * - The shared storage only takes raid items (cache enum 1666: raid items and their tools).
@@ -77,6 +77,7 @@ const TIERS = [
 const PLANKS_PER_TIER = 2;
 const XP_PER_TIER = 150;
 const POINTS_PER_TIER = 100;
+const POINTS_PER_PLANK = 10;
 const UNIT_IDS = new Set(TIERS.map((tier) => tier.object));
 
 function idRange(from, to) {
@@ -619,7 +620,7 @@ function build(player, raid, index) {
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION, (index - current) * XP_PER_TIER);
   player.performAnimation(new Animation(animation));
   Shared.sound(player, 938);
-  raid.addPoints(player, (index - current) * POINTS_PER_TIER);
+  raid.addPoints(player, (index - current) * POINTS_PER_TIER + planks * POINTS_PER_PLANK);
   raid.buildingStorage = true;
   Shared.later(raid, 2, () => {
     raid.buildingStorage = false;

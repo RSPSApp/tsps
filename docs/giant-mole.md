@@ -84,7 +84,8 @@ in is refused without one, with "It's going to be dark down there, I should brin
 source." and no animation or move, as captured on the north-west spade
 (rsprox_transcripts/240/911352.txt tick 45); the mole hills are taken to refuse the same way.
 The Fire of Eternal Light built in the lair's fire pit (varbit `my2arm_fire_mole`) lights it
-for good (Wiki, Mole Hole), though building the fire is not implemented yet. Her dirt putting
+for good (Wiki, Mole Hole); building it is implemented with the other fire pits
+(`world/FireOfEternalLight.plugin.js`, `server/tests/fire-of-eternal-light.test.cjs`). Her dirt putting
 out open light sources when she burrows is not done: the Wiki gives no chance for it. The rope at the Mole hole climbs back out to the
 well. Both paths and the wrong-location refusal are covered by the regression
 suite. The Wiki does not describe a stun that interrupts a dig, so none is
@@ -153,5 +154,6 @@ inside logs back in by the spade. A death there leaves its grave by the spade, o
 Private. from a mole hill reaches the same instance a tick after the choice and sends the
 "dropped down" spam line, as captured (227/910356.txt tick 13207); Fight-privately on the spade
 sends none. Ours: no Giant Mole payment was recorded, so the payment and short-of-coins lines
-reuse the Sarachnis instance's wording. Not done: the public lair's
-baby moles in an instance.
+reuse the Sarachnis instance's wording. The public lair's baby moles (30 spawns in
+`npc-spawns.json` inside her lair) ride along into the instance at their lair tiles and
+come back on their definition's respawn while the instance stands.

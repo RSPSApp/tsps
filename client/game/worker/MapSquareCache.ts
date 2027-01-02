@@ -25,8 +25,9 @@ import type { SceneChunkCache } from "../../render/loader/SceneChunkCache";
  * 37: an animated multiloc follows the ground when the variant it shows does, not its map parent.
  * 38: floor decorations are cut and lifted where their tile's drawn ground covered them.
  * 39: minimap floors are ground colours, walls and sprites instead of a picture.
+ * 40: a bridge's scenery blocks the plane it is walked on, also on the bank beside it and in instances.
  */
-export const CACHE_FORMAT = 39;
+export const CACHE_FORMAT = 40;
 // Desktop HD scenes can cover 64 squares before walking into the next scene.
 // Retain several scene windows rather than evicting the previous login's squares.
 // The Performance preset overrides this through setMapSquareCacheLimit (handhelds cap at 64).
@@ -93,6 +94,10 @@ export function sceneChanges(input: SdMapLoaderInput): string[] | undefined {
             }
             if (affects) changes.push(`${kind}${key}=${JSON.stringify(value, Object.keys(value).sort())}`);
         }
+    }
+    for (const key of input.hiddenLocs ?? []) {
+        const [x, y] = key.split(",").map(Number);
+        if (inside(x, y)) lookedUp.push(`h${key}`);
     }
     for (const { id, x, y, level, shape, rotation } of input.extraLocs ?? []) {
         const loc = [id, x, y, level, shape, rotation];

@@ -19,6 +19,12 @@ export interface SwitcherWorld {
     location: number;
     population: number;
     host: string;
+    /** Its own alone: worlds behind one relay have the same `host`. */
+    address: string;
+    /** The name alone, without what `activity` says before it. */
+    name: string;
+    /** It was asked how it is, and didn't answer. */
+    offline: boolean;
     /** Its place in the client's server list; -1 for the world we are on when the list lacks it. */
     index: number;
 }
@@ -86,6 +92,8 @@ export function worldLocation(location: string | undefined, name?: string): numb
 /** Where the client is connected, as LoginState keeps it. */
 export interface CurrentServer {
     hideWorldList?: boolean;
+    /** The world hasn't said yet whether its list may be seen. */
+    worldListPending?: boolean;
     serverAddress: string;
     serverSecure: boolean;
     serverTransport: "websocket" | "webrtc";
@@ -105,6 +113,8 @@ export function isCurrentServer(server: ServerListEntry | undefined, current: Cu
     }
     return server.address === current.serverAddress && server.secure === current.serverSecure;
 }
+
+const ownAddress = (host: string, transport?: string, worldId?: string): string => transport === "webrtc" && worldId ? `${host}/${worldId}` : host;
 
 /** Each listed server's world number: the one the list states, else the first one free. */
 export function worldNumbers(servers: ServerListEntry[]): number[] {
@@ -164,6 +174,9 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
             location: worldLocation(server.location, server.name),
             population: typeof server.playerCount === "number" && server.playerCount >= 0 ? server.playerCount : 0,
             host: server.address,
+            address: ownAddress(server.address, server.transport, server.worldId),
+            name: server.name,
+            offline,
             index,
         });
     });
@@ -172,9 +185,12 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
             id: currentNumber,
             properties: currentProperties,
             activity: current.serverName || current.serverAddress,
+            name: current.serverName || current.serverAddress,
+            offline: false,
             location: worldLocation(undefined, current.serverName),
             population: 0,
             host: current.serverAddress,
+            address: ownAddress(current.serverAddress, current.serverTransport, current.serverWorldId),
             index: -1,
         });
     }

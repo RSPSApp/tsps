@@ -1,0 +1,78 @@
+{
+  "item": "Minigames/Hallowed Sepulchre",
+  "note": "2027-01-01, branch fix/hallowed-sepulchre-obelisk-sounds: the Magical Obelisk's hit for a rival god's item plays the player's own hurt sound (one of 518 to 521 at delay 20; local 1000598, a maintainer's own recording that isn't public, read by the maintainer). Arriving in the lobby by Exit or Quick-exit plays 2655 and then 200 with an item of Saradomin's (rsprox.net 1862) or with no god's item (rsprox.net 3299), and 1659 and then 200 with a rival's (local 1000598), and turns the player north (1862 and 3299). The stairs back up at a floor's start stay silent and do not turn the player. All three recordings are of special worlds (Leagues V, Grid Master, Leagues V); a maintainer asked for the sounds in the review of #12060. The OSRS Wiki (Magical Obelisk, Hallowed Sepulchre, Strategies) mentions neither the sounds nor the facing. Not built: a share of the energy left in place of 25 points, and the obelisk's extra item ids in the God Wars Dungeon's list. Verified by server/tests/hallowed-sepulchre-obelisk.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/hallowed-sepulchre-obelisk.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "obelisk",
+        "rsprox": [
+          {
+            "id": "227/1000598",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "One of sounds 518 to 521 at delay 20 on the tick of the hit, with all ten of a rival's answers. Read by a maintainer."
+            ]
+          }
+        ],
+        "notes": "The rival's hit plays the player's own hurt sound.",
+        "uncovered": [
+          "The hurt sound of body type B (509 or 510) with the obelisk's hit is the shared hurt sound's, not recorded here."
+        ]
+      },
+      {
+        "id": "exit",
+        "rsprox": [
+          {
+            "id": "227/1862",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world 367",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "On arrival by the obelisk's Exit with an item of Saradomin's worn: sounds 2655 and then 200, both without a delay, and facing north (t20049, t20952, t22382)."
+            ]
+          },
+          {
+            "id": "234/3299",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": null,
+            "worldActivity": "Grid Master:Forestry world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "On arrival by Quick-exit with no god's item worn: sounds 2655 and then 200, both without a delay, and facing north (t28450)."
+            ]
+          },
+          {
+            "id": "227/1000598",
+            "visibility": "local",
+            "revision": 227,
+            "captureDate": null,
+            "worldActivity": "Leagues V world",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "On arrival with Guthix's items worn: sounds 1659 and 200 (t21897, t23225, t24703). Read by a maintainer."
+            ]
+          }
+        ],
+        "notes": "Arriving by Exit or Quick-exit plays the recorded pair of sounds and turns the player north.",
+        "uncovered": [
+          "The stairs back up at a floor's start play no sound and do not turn the player: ours, as no recording uses them.",
+          "Activate clicked after Exit's Yes or Quick-exit is not answered, as the arrival answers; a walk clicked on the arrival tick clears the turn north. No recording has either click.",
+          "With an item of Zaros' the arrival sounds as with no god's item: inferred, as no recording wears one."
+        ],
+        "removeUncovered": [
+          "Both recordings face north on arrival and play sounds 2655 and 200 (227/1862 t20049, t20952, t22382; 234/3299 t28450); not built, as they are of special worlds."
+        ]
+      }
+    ]
+  }
+}

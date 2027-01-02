@@ -114,16 +114,16 @@ test("a clue dropped at capacity is mentioned only with its tier's warning on", 
       assert.deepEqual(request.drops.map((d) => d.itemId), [I.COINS], "the clue is never dropped");
     };
     drop();
-    assert.deepEqual(f.messages, [], `${tier}: off by default`);
+    assert.deepEqual(f.messages, [`You have a sneaking suspicion that you would have received ${line}.`], `${tier}: on by default, once per roll`);
+    f.messages.length = 0;
     f.varbit(Capacity.WARNING_VARBITS[tier], 1);
     drop();
-    assert.deepEqual(f.messages, [`You have a sneaking suspicion that you would have received ${line}.`], "once per roll");
+    assert.deepEqual(f.messages, [], `${tier}: unticked`);
   }
 });
 
 test("a clue with room left is dropped with no message", (t) => {
   const f = actor(t);
-  f.varbit(Capacity.WARNING_VARBITS.beginner, 1);
   const request = { player: f.p, drops: [{ itemId: I.CLUE_SCROLL_BEGINNER_, amount: 1 }] };
   Capacity.filterDrops(request);
   assert.equal(request.drops.length, 1);
@@ -188,14 +188,14 @@ test("Plank Make asks before taking coins for a log type whose confirmation is o
   const f = lunar(actor(t));
   f.inv.adds(I.COINS, 1000);
   f.inv.adds(I.LOGS, 1);
-  f.varbit(624, 1);
+  f.varbit(624, 0); // ticked
   const cast = () => castable(() => LunarSpells.handleItemTarget(f.p, I.LOGS, f.inv.getSlotForItemId(I.LOGS), "Plank Make"));
   cast();
   assert.equal(f.p.getDialogueManager().isActive(), true, "the question is up");
   assert.equal(f.inv.getAmount(I.COINS), 1000, "no coins yet");
   assert.equal(f.inv.getAmount(I.LOGS), 1);
-  castable(() => f.p.getDialogueManager().handleOption(2));
-  assert.equal(f.inv.getAmount(I.COINS), 1000, "no: nothing taken");
+  castable(() => f.p.getDialogueManager().handleOption(3));
+  assert.equal(f.inv.getAmount(I.COINS), 1000, "Cancel: nothing taken");
   assert.equal(f.inv.getAmount(I.LOGS), 1);
 
   cast();
@@ -209,7 +209,7 @@ test("Plank Make with the log type's confirmation off converts straight away", (
   const f = lunar(actor(t));
   f.inv.adds(I.COINS, 1000);
   f.inv.adds(I.OAK_LOGS, 1);
-  f.varbit(624, 1); // basic logs' row says nothing about oak
+  f.varbit(2319, 1); // unticked; basic logs' row says nothing about oak
   castable(() => LunarSpells.handleItemTarget(f.p, I.OAK_LOGS, f.inv.getSlotForItemId(I.OAK_LOGS), "Plank Make"));
   assert.equal(f.inv.getAmount(I.COINS), 825);
   assert.equal(f.inv.getAmount(I.OAK_PLANK), 1);

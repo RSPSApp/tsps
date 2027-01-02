@@ -1,0 +1,145 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-31, branch fix/everyday-sounds: lines that were silent now have their recorded sound. A full inventory at a rock and full coin pouches have their sound, a STASH unit has one when filled and one when emptied, and Karamja's easy to hard diary tasks have their tier's. The full-inventory box names the metal (\"iron\", not \"iron ore\"). Verified by server/tests/everyday-action-sounds.test.cjs in the full game loop. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/Mining.plugin.js",
+    "server/plugins/skills/thieving/Pickpocket.Thieving.js",
+    "server/plugins/treasuretrails/trails/Stash.TreasureTrails.js",
+    "server/plugins/achievements/diaries/Progress.AchievementDiaries.js",
+    "server/tests/everyday-action-sounds.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "everyday-line-sounds",
+        "name": "Sounds of a full inventory, full pouches, STASH units and Karamja's diary",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:a1491cbe1397486ebd1a83c75afc5fb2",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 494",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Full inventory at an iron rock: the box says \"iron\", with 2277."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/a1491cbe1397486ebd1a83c75afc5fb2/?from=8933&to=8936#t8936"
+          },
+          {
+            "id": "rsprox.com:4c9f15a795fd439cbd774cd76c0fcc83",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 375",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Full inventory at a coal rock: the box says \"coal\", with 2277."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/4c9f15a795fd439cbd774cd76c0fcc83/?from=1443&to=1444#t1444"
+          },
+          {
+            "id": "rsprox.com:a79a51ca2e3140cba24fc316d0111fa0",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-21",
+            "worldActivity": "normal world 488",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Full coin pouches: the refusal has 2277."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/a79a51ca2e3140cba24fc316d0111fa0/?from=9354&to=9356#t9356"
+          },
+          {
+            "id": "rsprox.com:8b9f655157b747699f45faec5b173a2e",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-23",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An easy Karamja task: 3602 delayed 106."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=15044&to=15045#t15045"
+          },
+          {
+            "id": "rsprox.com:86c02ac8957541919d5ae5831030ae45",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The last easy Karamja task: 3602 delayed 212."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/86c02ac8957541919d5ae5831030ae45/?from=12259&to=12259#t12259"
+          },
+          {
+            "id": "rsprox.com:77c983cd23be420689c5e3ae1b978bdd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 341",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "An elite Karamja task: silent."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/77c983cd23be420689c5e3ae1b978bdd/?from=273&to=273#t273"
+          },
+          {
+            "id": "rsprox.com:3800017d92d34e6ea60c906c2e69962d",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 346",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A medium Karamja task: 3601 delayed 300."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/3800017d92d34e6ea60c906c2e69962d/?from=17465&to=17466#t17466"
+          },
+          {
+            "id": "rsprox.com:0a424708159e4db09f8971965a4b668a",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-24",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A hard Karamja task: 3603 delayed 255."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/0a424708159e4db09f8971965a4b668a/?from=1739&to=1740#t1740"
+          },
+          {
+            "id": "1858",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-09",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The last medium and hard Karamja task: 3601 delayed 530, 3603 delayed 470 (ticks 21024 and 21239)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1858"
+          },
+          {
+            "id": "1768",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-12-03",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "A STASH unit filled (2739) and emptied (2582), each delayed 15 (ticks 10371 and 11587)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1768"
+          }
+        ],
+        "uncovered": [
+          "The full-inventory box for the ores beyond iron, coal, silver, gold and mithril: they follow the same words."
+        ]
+      }
+    ]
+  }
+}

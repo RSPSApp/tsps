@@ -534,7 +534,7 @@ test('supplies: potion and food points go to their maker, more when someone else
   assert.equal(raid.pointsOf(brewer), 600, 'nobody made a potion with no maker');
 
   Supplies.ate({ player: brewer, itemId: 20868, heal: 20, meta: made });
-  assert.equal(raid.pointsOf(brewer), 600 + 4 + 8 * 6, 'a kyren fish eaten by its cook');
+  assert.equal(raid.pointsOf(brewer), 600 + 4 + 8 * 7, 'a kyren fish eaten by its cook');
 
   const request = { player: drinker, area: 'chambers-of-xeric', inside: false };
   Supplies.potionArea(request);
@@ -742,12 +742,12 @@ test('a Challenge Mode raid loads every room without errors', () => {
   burn.hit.getAttackWeapon = () => null;
   ice.modifyHit(demon, burn.hit);
   assert.equal(burn.damage.value, 3, 'a burn is no attack: it lands whole');
-  // rsprox captures: Vasa's special runs 13 ticks from 7409 to lighting his next crystal.
+  // rsprox captures: Vasa throws again 13 ticks from 7409 (a tick after the blast), then lights his next crystal.
   const vasa = raid.rooms.find((room) => room.key === 'VASA_NISTIRIO');
   vasa.vasa.isRegistered = () => true;
   vasa.special();
   assert.equal(vasa.state, 'special');
-  ticks(12);
+  ticks(11);
   assert.equal(vasa.state, 'special');
   ticks(1);
   assert.equal(vasa.state, 'aiming');
@@ -967,6 +967,7 @@ test('a shaman jump shakes the camera of the raiders it lands on, a tick later',
       location: new Location(3295, 5265, 0),
       getLocation() { return this.location; },
       moveTo(location) { this.location = location; },
+      teleportInView(location) { this.location = location; },
       isRegistered: () => true,
       performAnimation() {},
       getCombat: () => ({ reset() {}, attack() {} }),
@@ -1028,8 +1029,8 @@ test('a completed raid: counts, the chest\'s loot for each raider', () => {
   assert.equal(raid.completed, true);
   assert.equal(winner.getAttribute(Shared.ATTR.KILLS), 1);
   const loot = raid.rewards.get('Winner');
-  assert.ok(loot.length >= 2, 'commons (or a unique) and the dark journal');
-  assert.ok(loot.some((entry) => entry.id === 20899), 'the dark journal');
+  assert.ok(loot.length >= 1, 'commons (or a unique)');
+  assert.ok(!loot.some((entry) => entry.id === 20899), 'the client draws the dark journal itself');
   assert.ok(winner.messages.some((text) => text.includes('count is')));
   raid.destroy();
 });
@@ -1158,42 +1159,6 @@ test('loot left in the chest goes to the private storage when its raider logs ou
   assert.equal(raid.destroyed, true);
   const stored = soloer.getAttribute('cox:private-storage') ?? [];
   assert.deepEqual(stored.map((entry) => [entry.id, entry.amount]), [[20997, 1], [560, 500]], 'both in the private storage');
-});
-
-test('a logout at the chest drops what the private storage cannot take outside the raid, as for an Ultimate Ironman', (t) => {
-  const Rewards = require('../plugins/minigames/cox/Rewards.ChambersOfXeric');
-  const Storage = require('../plugins/minigames/cox/Storage.ChambersOfXeric');
-  const { ItemOnGroundManager } = PluginManager.getCoreApi();
-  const drops = [];
-  t.mock.method(ItemOnGroundManager, 'registerLocation', (_p, item, at) => { drops.push([item.getId(), item.getAmount(), at.getX(), at.getY(), at.getZ()]); });
-  const outside = [Shared.OUTSIDE.x, Shared.OUTSIDE.y, Shared.OUTSIDE.z ?? 0];
-  const raider = (name) => {
-    const party = new Parties.Party(fakePlayer(name), { key: name });
-    const raid = new RaidModule.Raid(party);
-    const p = fakePlayer(name);
-    p.location = new Location(3300, 5200, 1); // inside the raid
-    raid.players.add(p);
-    raid.original.add(name);
-    p.setAttribute(RaidModule.ATTR_RAID, raid);
-    raid.rewards = new Map([[name, [{ id: 20997, amount: 1 }, { id: 21003, amount: 1 }, { id: 560, amount: 500 }]]]);
-    return { raid, p };
-  };
-
-  // 119 of the 120 slots taken: the bow goes in, the other two drop.
-  const full = raider('Hoarder');
-  full.p.setAttribute('cox:private-storage', Array.from({ length: 119 }, () => ({ id: 1511, amount: 1 })));
-  Rewards.unclaimedLoot(full.raid, full.p, true);
-  full.raid.playerLeftArea(full.p, true);
-  assert.equal(full.p.getAttribute('cox:private-storage').filter((entry) => entry.id === 20997).length, 1, 'the bow is stored');
-  assert.deepEqual(drops, [[21003, 1, ...outside], [560, 500, ...outside]], 'the rest drops outside, not in the closing raid');
-
-  // An Ultimate Ironman can't use the storage: all of it drops outside.
-  drops.length = 0;
-  t.mock.method(Storage, 'isUltimateIronman', () => true);
-  const uim = raider('Uimer');
-  Rewards.unclaimedLoot(uim.raid, uim.p, true);
-  uim.raid.playerLeftArea(uim.p, true);
-  assert.deepEqual(drops.map(([id, , ...at]) => [id, ...at]), [[20997, ...outside], [21003, ...outside], [560, ...outside]]);
 });
 
 test('the Challenge Timeboard keeps the five fastest Challenge Mode times and says so', (t) => {

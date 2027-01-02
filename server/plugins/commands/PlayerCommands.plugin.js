@@ -225,15 +225,17 @@ module.exports = {
         return true;
       }
       const pass = commandTail(raw, parts);
-      if (pass.length <= 3 || pass.length >= 20) {
-        player.sendMessage("Invalid password input.");
+      const problem = PasswordUtil.newPasswordProblem(pass);
+      if (problem) {
+        // The chatbox draws only what follows the first "|", and the list has one: it drops this one instead.
+        player.sendMessage(`|Your password was NOT updated: ${Misc.escapeTags(problem)}`);
         return true;
       }
       try {
         const passwordHash = await PasswordUtil.generatePasswordHashWithSalt(pass);
         // The account's credential: this character, its save, and its other character's save.
         await api.core.GameConstants.PLAYER_PERSISTENCE.changePassword(player, passwordHash);
-        player.sendMessage(`Your password is now: ${pass}`);
+        player.sendMessage("Your password has been changed. Spaces at the start or end are not part of it.");
       } catch (err) {
         console.error(err);
         player.sendMessage("An error occurred while changing your password.");

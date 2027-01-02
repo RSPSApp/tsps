@@ -6,14 +6,14 @@
 // 980 Runecraft XP!". The Book of Knowledge uses the same flow at 15 x level, with its own lines:
 // "Your brain power serves you well!<br>You have been awarded 1,275 Agility experience!".
 // The xpreward plugin copies the box to chat.
+const { rewardSlot } = require("../../interface/RewardItem");
+
 const pending = new WeakMap();
 
-function openReward(api, { player, item, itemId, slot }, multiplier) {
-  if (itemId !== api.core.ItemIdentifiers.LAMP && itemId !== api.core.ItemIdentifiers.BOOK_OF_KNOWLEDGE) {
-    return false;
-  }
+function openReward(api, { player, item, itemId, slot }, expected, multiplier) {
+  if (itemId !== expected) return false;
   if (!player.isRegistered() || player.getInventory().get(slot) !== item) return true;
-  const request = { item, itemId, slot, multiplier };
+  const request = { item, itemId, multiplier };
   pending.set(player, request);
   // Wiki (Lamp): "The Construction option cannot be selected unless the player owns a house."
   const house = { player, owns: true };
@@ -26,11 +26,11 @@ function openReward(api, { player, item, itemId, slot }, multiplier) {
 }
 
 function rub(api, event) {
-  return openReward(api, event, 10);
+  return openReward(api, event, api.core.ItemIdentifiers.LAMP, 10);
 }
 
 function read(api, event) {
-  return openReward(api, event, 15);
+  return openReward(api, event, api.core.ItemIdentifiers.BOOK_OF_KNOWLEDGE, 15);
 }
 
 /** The message box text, or null when the lamp/book is kept. */
@@ -39,7 +39,8 @@ function grant(api, player, request, skill, name = skill.getName()) {
   pending.delete(player);
   if (!player.isRegistered()) return null;
   const inventory = player.getInventory();
-  if (inventory.get(request.slot) !== request.item || request.item.getId() !== request.itemId) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   const before = manager.getExperience(skill);
   const xp = manager.getMaxLevel(skill) * request.multiplier;
@@ -49,7 +50,7 @@ function grant(api, player, request, skill, name = skill.getName()) {
   // Keep the lamp when a world/account rule blocks XP (F2P member skill, XP lock).
   manager.addExperience(skill, xp, true);
   if (manager.getExperience(skill) === before) return null;
-  inventory.deleteAtSlot(request.slot, 1);
+  inventory.deleteAtSlot(slot, 1);
   if (request.itemId !== api.core.ItemIdentifiers.LAMP) {
     return `Your brain power serves you well!<br>You have been awarded ${xp.toLocaleString("en-GB")} ${name} experience!`;
   }

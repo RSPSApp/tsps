@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-01, branch fix/world-type-conditions: 162 more transcript conditions are answered from their own wording: members and free-to-play worlds, quests under way or not started, skill, combat and Hitpoints levels, quest points, Slayer tasks, the bank PIN and Jagex Accounts (accounts here are never attached to one). Before, a player could be shown the wrong branch, or options meant for someone else. Litlihui, Xopanatl and Yolotli, the Teokis of Ralos, now heal (2 + 20% of Hitpoints, as their three Wiki pages say); they refused everyone. Garth's answer about Drakan follows Sins of the Father once it is complete. Verified by server/tests/dialogue-common-conditions.test.cjs and server/tests/dialogue-conditions-answered.test.cjs, which lists the conditions still unanswered. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/npcdialogues/CommonConditions.NpcDialogues.js",
+    "server/plugins/npcs/data/dialogue-common-conditions.json",
+    "server/tests/dialogue-common-conditions.test.cjs"
+  ]
+}

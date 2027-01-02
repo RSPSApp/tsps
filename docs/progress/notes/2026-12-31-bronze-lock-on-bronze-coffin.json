@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/Shades of Mort'ton",
+  "note": "2026-12-31, branch fix/dampe-better-lock: Dampe no longer uses up a bronze lock on a coffin that already has one, a lock he refuses ends the talk, and with the coffin in the bank he says that there is none to fix. Verified by server/tests/shades-coffins-bag.test.cjs. No task changes."
+}

@@ -5,6 +5,7 @@ const {
   ItemIdentifiers: Items, ChatType, resolveChatHighlights,
 } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
+const Offer = require("./ContractOffer.Construction");
 const House = require("./House.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
 const { CONTACT_SELECTED, CONTACTS, answerContact } = require("../../interface/npccontact/Contacts.NpcContact");
@@ -127,6 +128,7 @@ const CRATE = [
   ["softclay", 46, 10], ["softclay", 47, 10], ["softclay", 48, 5], ["steel_bar", 23, 5], ["steel_bar", 24, 20],
   ["steel_bar", 25, 5], ["plank_teak", 15, 20], ["plank_teak", 16, 4],
 ].map(([name, amount, weight]) => [Ids.obj(name), amount, weight]);
+const MAX_STACK_AMOUNT = 0x7fffffff;
 
 const HOME_BY_KEY = new Map(HOMES.map(home => [home.key, home]));
 const HOTSPOT_BY_LOC = new Map(HOMES.flatMap(home => home.hotspots.map(hotspot => [hotspot.loc, { home, hotspot }])));
@@ -191,7 +193,7 @@ function say(player, npcId, lines, then) {
  * `{ run }` steps that act when the line before is continued, then move on; an `{ open }` step
  * acts last and leaves the chatbox to whatever it opens.
  */
-function chat(player, npcId, steps) {
+function chat(player, npcId, steps, owner) {
   const chain = new DialogueChainBuilder();
   const dialogue = player.getDialogueManager();
   for (let index = 0; index < steps.length; index++) {
@@ -206,7 +208,7 @@ function chat(player, npcId, steps) {
       chain.add(new NpcDialogue(index, npcId, step.npc, undefined, step.anim ?? HAPPY3));
     }
   }
-  dialogue.startDialogues(chain);
+  dialogue.startDialogues(chain, owner);
 }
 
 /** rsprox captures (Amy's Talk-to on a new account): her introduction, then the contract menu. */
@@ -383,20 +385,21 @@ function chooseTier(player, npcId) {
     return say(player, npcId, ["You'll need a house of your own before we can give you work."]);
   }
   const level = player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION);
-  api.sendMultiChatboxPrompt(player, "Select an option",
+  Offer.choose(player, [
     ...TIERS.flatMap((tier, index) => [
       `${level < tier.level ? "<str>" : ""}${tier.name} Contract${tier.level > 1 ? ` (Requires ${tier.level} Construction)` : ""}`,
       () => pickTier(player, npcId, index),
     ]),
-    "I'll pass actually.", () => {});
+    "I'll pass actually.", () => {},
+  ]);
 }
 
 function pickTier(player, npcId, tierIndex) {
   const tier = TIERS[tierIndex];
-  chat(player, npcId, [
+  Offer.request(player, (owner, confirm) => chat(player, npcId, [
     { player: `Could I have ${article(tier.name)} ${tier.name.toLowerCase()} contract please?` },
-    { open: () => assign(player, npcId, tierIndex) },
-  ]);
+    { open: confirm },
+  ], owner), () => assign(player, npcId, tierIndex));
 }
 
 function planksName(tier) {
@@ -431,9 +434,9 @@ function assign(player, npcId, tierIndex) {
   // rsprox captures: the job as a game message, then the contractor's line, in the same tick.
   const where = MAHOGANY.descriptions[clientName(home)];
   player.sendMessage(`<col=ff0000>${tier.name} Contract</col>: Go see ${where}.`);
-  chat(player, npcId, [
+  Offer.assignment(player, owner => chat(player, npcId, [
     { npc: `Please could you go see ${where} for us? You can get another job once you have furnished ${clientWord(home)} home.` },
-  ]);
+  ], owner));
 }
 
 /** The house contract hotspots: Repair (op3), Remove (op2), Build (op4). */
@@ -622,18 +625,30 @@ function shopClick(event) {
   player.getPacketSender().sendConfig(POINTS_VARP, points - reward.cost);
 }
 
+/** What a crate's entry is given as: banknotes. */
+function crateReward(itemId) {
+  const noted = ItemDefinition.forId(itemId)?.getNoteId?.() ?? -1;
+  return noted > 0 ? noted : itemId;
+}
+
 function openCrate(event) {
   const player = event.player;
+  const inventory = player.getInventory();
+  // The loot is one stack and takes the crate's slot, so only a stack at its limit has no room for it. Every roll is asked
+  // for, not only the one made, so that a refusal can't be rolled again. The line is the loot containers' in OpenableItems.
+  if (CRATE.some(([itemId, amount]) => inventory.getAmount(crateReward(itemId)) + amount > MAX_STACK_AMOUNT)) {
+    return player.sendMessage("You don't have enough inventory space to open that."), true;
+  }
   const total = CRATE.reduce((sum, [, , weight]) => sum + weight, 0);
   let roll = Math.random() * total;
   const [itemId, amount] = CRATE.find(([, , weight]) => (roll -= weight) < 0) ?? CRATE[0];
-  const noted = ItemDefinition.forId(itemId)?.getNoteId?.() ?? -1;
-  player.getInventory().delete(event.itemId, 1);
-  player.getInventory().adds(noted > 0 ? noted : itemId, amount);
+  inventory.deleteAtSlot(event.slot, 1); // the clicked crate, not the first in the pack
+  inventory.adds(crateReward(itemId), amount);
   return true;
 }
 
 function attachMahoganyHomes(api) {
+  Offer.attach(api);
   api.persistAttribute(CONTRACT_ATTRIBUTE, null);
   api.persistAttribute(LAST_TIER_ATTRIBUTE, null);
   api.persistAttribute(POINTS_ATTRIBUTE, 0);

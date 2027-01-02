@@ -20,7 +20,7 @@ plugin owns the timer, the aggression pulse and the ways it ends. Test:
   `goading_potion_timer` goes from 0 to 100 on the same tick.
 - The timer drops one every six ticks (a gap of 6 between every step in recording 821), so a dose
   lasts 600 ticks. At 3 the red line "Your Goading potion has almost run out!" arrives, at 0 "The
-  effects of your Goading potion have worn off."
+  effects of your Goading potion have worn off." with sound 2607 ([effect-end-sounds.md](effect-end-sounds.md)).
 - Drinking while it runs sets it straight back to 100 (32 to 100 in recording 821).
 - A teleport sets the varbit to 0 and sends the worn-off line on the tick of the teleport (the Crystal
   of echoes recall in recording 821, a teleport crystal in 4092, and teleports in 4094, 4099, 4101, 3414). Drinking

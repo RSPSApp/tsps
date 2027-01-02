@@ -1,3 +1,4 @@
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

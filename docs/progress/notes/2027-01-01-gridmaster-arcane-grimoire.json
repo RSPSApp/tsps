@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2027-01-01, branch fix/gridmaster-arcane-grimoire: a Grid Master character who claimed the Vorkath tile's Grimoire reward can use the Arcane grimoire's Change Spellbook, Previous Spellbook and Check Previous options. The item options had accepted only a league profile and refused Grid Master characters; they now also accept a Grid Master character holding the item, like the other shared relic effects. Main characters remain refused, and the swap keeps its existing SpellbookLocks checks. The recorded spellbook line and blue colour are unchanged (rsprox Grid Master worlds rev 234, 3278 and 3280, already in league-relics.json). Verified by server/tests/gridmaster-perks.test.cjs and the related league-relics suites; no new recording and no live client run. Task statuses unchanged."
+}

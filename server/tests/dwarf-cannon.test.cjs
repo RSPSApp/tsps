@@ -440,6 +440,72 @@ test("decay: broken at 2,490 ticks, Repair; gone 1,000 ticks on, and Nulodion gi
   assert.equal(p.getAttribute(Cannon.LOST_ATTRIBUTE), null);
 });
 
+test("Nulodion gives back every cannon lost before the visit, as many as there is room for", () => {
+  // Wiki (Nulodion): "capable of recovering multiple cannons at once if the player has lost multiple cannons".
+  const p = gunner();
+  const lose = () => { built(p).age = Data.LOSE_TICKS - 1; runTicks(p, 1); assert.equal(Cannon.cannonOf(p), null); };
+  const ask = () => {
+    const event = { npcId: core.NpcIdentifiers.NULODION, player: p, kind: "message", text: Nulodion.GIVES_CANNON };
+    Nulodion.giveCannon(event);
+    return event;
+  };
+  lose();
+  for (const part of Cannon.KINDS.plain.parts) p.getInventory().add(new core.Item(part, 1), false);
+  lose();
+  const bases = () => p.getInventory().getAmount(Items.CANNON_BASE);
+  assert.equal(bases(), 0);
+  while (p.getInventory().getFreeSlots() > 3) p.getInventory().add(new core.Item(Items.SPADE, 1), false);
+  assert.deepEqual([ask().end, bases(), Cannon.lostCannons(p).length], [true, 0, 2], "no room any more: he says nothing about giving one");
+  p.getInventory().delete(Items.SPADE, 2);
+  assert.equal(ask().end, undefined);
+  assert.equal(bases(), 1, "room for one");
+  assert.ok(p.getAttribute(Cannon.LOST_ATTRIBUTE), "the other waits");
+  while (p.getInventory().getAmount(Items.SPADE) > 0) p.getInventory().delete(Items.SPADE, 1);
+  ask();
+  for (const part of Cannon.KINDS.plain.parts) assert.equal(p.getInventory().getAmount(part), 2);
+  assert.equal(p.getAttribute(Cannon.LOST_ATTRIBUTE), null);
+  assert.deepEqual(p.getAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE), { steel: 60, granite: 0 }, "the balls of both");
+  ask();
+  assert.equal(bases(), 2, "nothing is left to give");
+  p.getInventory().delete(Items.STEEL_CANNONBALL, 1000);
+  p.setLocation(CENTRE.clone());
+  assert.equal(built(p).steel, 30, "one cannon holds 30");
+  assert.deepEqual(p.getAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE), { steel: 30, granite: 0 }, "the rest wait for the next");
+});
+
+test("a damaged record of lost cannons gives what is sound in it, and later losses still join it", () => {
+  const p = gunner({ parts: [], steel: 0 });
+  const sound = { kind: "plain", stage: 4, steel: 7 };
+  const ask = () => Nulodion.giveCannon({ npcId: core.NpcIdentifiers.NULODION, player: p, kind: "message", text: Nulodion.GIVES_CANNON });
+  for (const [saved, cannons, steel] of [
+    [{ ...sound, others: null }, 1, 7], [{ ...sound, others: 3 }, 1, 7], [{ ...sound, others: "x" }, 1, 7], [{ ...sound, others: { 0: sound } }, 1, 7],
+    [{ ...sound, others: [null, 5, {}, { kind: "none", stage: 4 }, { kind: "plain", stage: "4" }, sound] }, 2, 14],
+    [{ others: [sound] }, 1, 7], [{ ...sound, steel: "7", granite: NaN }, 1, 0], [{ ...sound, steel: 1e308 }, 1, 0],
+    [{ ...sound, steel: 2147483647, others: [sound] }, 2, 2147483647], [[], 0, 0], [5, 0, 0], ["x", 0, 0],
+    ...["constructor", "toString", "hasOwnProperty", "__proto__", ["plain"], { toString: 1 }]
+      .flatMap((kind) => [[{ ...sound, others: [{ kind, stage: 4, steel: 7 }] }, 1, 7], [{ kind, stage: 4, others: [sound] }, 1, 7]]),
+  ]) {
+    p.setAttribute(Cannon.LOST_ATTRIBUTE, saved);
+    p.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, null);
+    assert.equal(Cannon.lostCannons(p).length, cannons, JSON.stringify(saved));
+    ask();
+    assert.equal(p.getInventory().getAmount(Items.CANNON_BASE), cannons, JSON.stringify(saved));
+    assert.equal(Cannon.recoveredAmmo(p).steel, steel, JSON.stringify(saved));
+    p.getInventory().resetItems();
+    // The next one lost joins what is sound, and comes back alone from a damaged state.
+    p.setAttribute(Cannon.LOST_ATTRIBUTE, saved);
+    p.setAttribute(Cannon.STATE_ATTRIBUTE, sound);
+    Decay.reattach({ player: p });
+    assert.equal(Cannon.lostCannons(p).length, cannons + 1, JSON.stringify(saved));
+  }
+  for (const kind of ["constructor", "__proto__", ["plain"], { toString: 1 }]) {
+    p.setAttribute(Cannon.LOST_ATTRIBUTE, null);
+    p.setAttribute(Cannon.STATE_ATTRIBUTE, { kind, stage: 4 });
+    Decay.reattach({ player: p });
+    assert.equal(Cannon.lostCannons(p).length, 0, JSON.stringify(kind));
+  }
+});
+
 test("logging out mid-setup leaves the parts so far; the cannon stays up for its owner's return", () => {
   const p = gunner();
   Setup.setUp({ player: p, itemId: Items.CANNON_BASE });
@@ -696,7 +762,9 @@ test("Wiki source polygons, source map regions and canonical content bounds cove
     ['Feldip Hills jungle hunter area', 2558, 2911, 0], ['Brutus arena', 3261, 3287, 0],
     ['Fight Arena interior', 2603, 3156, 0], ['Forthos Dungeon', 1840, 9900, 0],
     ['Lizardman Caves', 1307, 9951, 0], ['Mogre Camp', 2960, 9512, 1],
-    ['Ruins of Tapoyauik', 1602, 9631, 0], ['Tonali Cavern', 1311, 9382, 0],
+    ['Ruins of Tapoyauik', 1602, 9631, 0], ['Ruins of Tapoyauik', 1564, 9636, 0], ['Ruins of Tapoyauik', 1681, 9639, 0],
+    ['Ruins of Tapoyauik', 1685, 9635, 1], ['Ruins of Tapoyauik', 1684, 9605, 2],
+    ['Tonali Cavern', 1311, 9382, 0],
     ['Vanstrom Klause', 3575, 3352, 0], ['Uzer Mastaba', 3850, 4578, 0],
     ['Uzer Mastaba', 3892, 4714, 0], ['Abyssal Area', 3040, 4896, 0],
     ['Barbarian Assault', 1888, 5440, 0], ['Barbarian Assault', 2592, 5280, 0],

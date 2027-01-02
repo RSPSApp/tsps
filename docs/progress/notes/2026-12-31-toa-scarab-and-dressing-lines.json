@@ -1,0 +1,28 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-31, branch fix/toa-scarab-and-dressing-lines: The blessed crystal scarab and the silk dressing say live's lines as they are used and as they wear off, 40 and 100 ticks after (rsprox.net 101 ticks 20907 to 20947, 21323 to 21423 and 21329 to 21369, revision 227, Leagues V); the scarab was over after 36 and both said nothing. Every lasting supply counts from the tick after the click, so the smelling salts are nearly over after 775 ticks and over after 800 (101, 1753, 1844 and 1852); all ended a tick early. The dressing heals up to 5 over the maximum (Wiki). A death ends the salts (1753, 1759 and 1762, four of four), and the scarab leaves prayer above the maximum as it is. Liquid adrenaline is over after 250 ticks (3429 ticks 1298 and 1548), and leaving the tombs with it says so too (3280 tick 6868, revision 234, and 3431 tick 1313, revision 235, Grid Master). Verified by toa-supply-ends.test.cjs. Existing task statuses are unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "four-paths-and-wardens",
+        "rsprox": [
+          {
+            "id": "227/00101",
+            "visibility": "public",
+            "revision": 227,
+            "captureDate": "2024-11-30",
+            "worldActivity": "Leagues V",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Blessed crystal scarab and silk dressing: the lines as they are used and as they wear off, and their ticks."
+            ]
+          }
+        ],
+        "notes": "The lasting supplies' lines.",
+        "uncovered": [
+          "The lines on a normal world."
+        ]
+      }
+    ]
+  }
+}

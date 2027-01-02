@@ -6,8 +6,8 @@
  *   build the structure (t293-299, 10 planks, 10 nails, a hammer); the structure with a spade fades again and the
  *   hide is done (t359-366, stage 10); the snowy hide plays the observation; the destroyed hide its line (t2540).
  * - The avalanche (21158/21159): "You enter the secret lair." and the entrance hall (2658,10371, t2573-2589); a
- *   human is a breach. The hall's exit (21171), the course doors (21169 "You enter the agility course.", t2961; and
- *   21170 back) are ours where the capture shows only the click.
+ *   human is a breach. The hall's exit (21171) is hallExit's; the course doors (21169 "You enter the agility course.",
+ *   t2961; and 21170 back) are ours where the capture shows only the click.
  * - The booth (21055) once the guard has gone (peng_multi_kgp 2, t3418-3430): the blast door (21068) opens (5731), the
  *   player walks through and it closes (5733); with the guard there: "Hey, get away from there!" (t2921).
  * - The Icelords' pen door (21167) opens from the first kill (t3535); the chasm (21035) is the way out: "You escape
@@ -24,7 +24,8 @@ const { died } = require("../../world/Landing");
 
 const SNOW_SPOT = [2669, 3991, 1];
 const HALL = [2658, 10371, 0];
-const OUTSIDE_AVALANCHE = [2638, 4010, 1];
+/** rsprox.com 07d147fd384b410589451d29498965ee (revision 243, a normal world) t1922. 2638,4010 is a blocked tile. */
+const OUTSIDE_AVALANCHE = [2638, 4009, 1];
 const COURSE_START = [2643, 4033, 1];
 const COURSE_EXIT = [2633, 10403, 0];
 const SURFACE = [2630, 4013, 1];
@@ -187,7 +188,9 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     return true;
   }
 
+  /** The message as the fade starts, the landing three ticks on (rsprox.com 07d147fd, cb49e38e and e11421ff, revision 243). */
   function hallExit(event) {
+    event.player.sendMessage("You exit the secret lair.");
     fadeTo(event.player, () => event.player.moveTo(tile(OUTSIDE_AVALANCHE)));
     return true;
   }

@@ -2967,6 +2967,7 @@ export class PluginManager {
       CombatPoisonEffect: require("../game/task/impl/CombatPoisonEffect").CombatPoisonEffect,
       CacheDefinitions: require("../game/cache/CacheDefinitions").CacheDefinitions,
       encodeContentData: require("../net/protocol/ClientProtocol").encodeContentData,
+      loadedSpawnSources: DefinitionLoader.loadedSpawnSources.bind(DefinitionLoader),
       CacheMaps: require("../game/cache/CacheMaps").CacheMaps,
       MapRegionReplacementManager: require("../game/collision/MapRegionReplacementManager").MapRegionReplacementManager,
       readTemplateRegion: require("../game/collision/TemplateRegionData").readTemplateRegion,
@@ -3005,6 +3006,7 @@ export class PluginManager {
       CreationMenu: require(`${model}/menu/CreationMenu`).CreationMenu,
       PlayerRights: require("../game/model/rights/PlayerRights").PlayerRights,
       PlayerRanks: require("../game/model/rights/PlayerRanks").PlayerRanks,
+      PasswordUtil: require("../util/PasswordUtil").PasswordUtil,
       Server: require("../Server").Server,
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,
@@ -3017,6 +3019,8 @@ export class PluginManager {
       controlPlayer: require("../net/NetworkBuilder").controlPlayer,
       releasePlayerControl: require("../net/NetworkBuilder").releasePlayerControl,
       endPlayerControl: require("../net/NetworkBuilder").endPlayerControl,
+      recordClient: require("../net/ClientRecorder").recordClient,
+      recordArea: require("../net/ClientRecorder").recordArea,
       dispatchClientMessages: require("../net/NetworkBuilder").dispatchClientMessages,
       attachBotInput: require("../net/NetworkBuilder").attachBotInput,
       connectHeadlessClient: require("../net/NetworkBuilder").connectHeadlessClient,
@@ -4826,25 +4830,29 @@ export class PluginManager {
           return false;
         }
       },
+      registerMapPatch: rows => {
+        const results = MapRegionReplacementManager.registerPatch(rows, pluginName);
+        for (const result of results) applyPluginRegionReplacement(pluginName, result.regionId, result);
+      },
       restoreMapRegion: (regionId) => {
-        // Only the plugin that replaced a region may hand it back.
-        if (MapRegionReplacementManager.getSource(regionId) !== pluginName) return false;
-        // Build the native map first: without one, keep the replacement so the server's
-        // clipping and every client still agree.
         let packet;
         try {
-          packet = MapRegionReplacementManager.nativeRegionPacket(regionId);
+          packet = MapRegionReplacementManager.removeSharedPatch(regionId, pluginName);
+          if (!packet) {
+            if (MapRegionReplacementManager.getSource(regionId) !== pluginName) return false;
+            packet = MapRegionReplacementManager.nativeRegionPacket(regionId);
+            if (!packet) {
+              console.warn(`[plugins] ${pluginName} kept region ${regionId}: the cache has no native map for it`);
+              return false;
+            }
+            MapRegionReplacementManager.removeMapRegion(regionId);
+          }
         } catch (err) {
-          console.error(`[plugins] ${pluginName} could not encode native map region ${regionId}`, err);
+          console.error(`[plugins] ${pluginName} could not restore map region ${regionId}`, err);
           return false;
         }
-        if (!packet) {
-          console.warn(`[plugins] ${pluginName} kept region ${regionId}: the cache has no native map for it`);
-          return false;
-        }
-        MapRegionReplacementManager.removeMapRegion(regionId);
         require("../game/collision/RegionManager").RegionManager.reloadRegion(regionId);
-        // Every connected client gets the native map; one failed send does not stop the rest.
+        // Every connected client gets the restored map; one failed send does not stop the rest.
         let delivered = true;
         const { World } = require("../game/World");
         World.getPlayers()?.forEach?.((player: any) => {
@@ -4853,7 +4861,7 @@ export class PluginManager {
             if (!MapRegionReplacementManager.sendRegionPacketToPlayer(player, packet)) delivered = false;
           } catch (err) {
             delivered = false;
-            console.error(`[plugins] ${pluginName} failed to send native map region ${regionId}`, err);
+            console.error(`[plugins] ${pluginName} failed to send restored map region ${regionId}`, err);
           }
         });
         return delivered;

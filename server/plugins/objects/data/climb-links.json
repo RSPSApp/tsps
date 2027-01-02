@@ -102,10 +102,10 @@
       "landing": { "x": 2388, "y": 3513, "z": 1 }
     },
     {
-      "name": "Grand Tree cave ladder (base trapdoor)",
+      "name": "Grand Tree cave ladder (base trapdoor; rsprox.com 888beb96ea6949b4b459fade9565a747, revision 243, a normal world: up from 2464,9897 lands on 2464,3497 at tick 1250)",
       "up": { "id": 17385, "x": 2463, "y": 9897, "z": 0 },
       "down": { "id": 2446, "x": 2463, "y": 3497, "z": 0 },
-      "landing": { "x": 2463, "y": 3498, "z": 0 }
+      "landing": { "x": 2464, "y": 3497, "z": 0 }
     },
     {
       "name": "Keep Le Faye, ground to first floor (Merlin's Crystal capture MerlinsCrystal.bin, rev 242: up from 2770,3403,0 lands on 2769,3407,1 at tick 1029, down from 2769,3407,1 lands on 2769,3403,0 at tick 1252)",

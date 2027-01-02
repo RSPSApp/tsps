@@ -224,13 +224,28 @@ function escrow(session) {
   return true;
 }
 
-/** "persistence:window-items": a save made before the match is settled has the player's own bet, as a refund would. */
+/**
+ * "persistence:window-items": a save made before the match is settled has the player's own bet, as a refund would. So does
+ * a server stop's, with what doesn't fit kept for the next login; the match itself goes on if the stop is called off.
+ */
 function savedBet({ player, items }) {
   const amount = sessionFor?.(player)?.escrow?.get(player);
   if (amount > 0) items.push(new core.Item(core.ItemIdentifiers.COINS, amount));
 }
 
-/** Coins go to the inventory as far as they fit (stack included); the rest under the player, or kept for the next login as they leave. */
+/** The stop was called off: what was kept for the next login comes back now. Until then, or if the stop completes, it is in the save. */
+function returnAfterStop(player) {
+  core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+    if (!player.isRegistered()) return;
+    if (core.Server?.isShuttingDown()) returnAfterStop(player);
+    else api.emitCustomEvent("window-items:return", { player });
+  }));
+}
+
+/**
+ * Coins go to the inventory as far as they fit (stack included); the rest under the player. It is kept for the next login as
+ * they leave, and while the server is stopping (a death under way then ends the match): the floor is not saved.
+ */
 function payCoins(player, amount) {
   const total = Math.max(0, Math.trunc(Number(amount) || 0));
   if (!player || total <= 0) return 0;
@@ -247,8 +262,11 @@ function payCoins(player, amount) {
     }
   }
   const rest = total - fits;
-  if (rest > 0 && player.isLeavingWorld?.()) player.keepForNextLogin([new core.Item(coins, rest)]);
-  else if (rest > 0) {
+  const leaving = player.isLeavingWorld?.() === true;
+  if (rest > 0 && (leaving || core.Server?.isShuttingDown())) {
+    player.keepForNextLogin([new core.Item(coins, rest)]);
+    if (!leaving) returnAfterStop(player);
+  } else if (rest > 0) {
     const at = player.getLocation?.();
     if (at) core.ItemOnGroundManager.registerLocation(player, new core.Item(coins, rest), at.clone());
   }

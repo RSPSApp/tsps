@@ -1,0 +1,28 @@
+{
+  "item": "Minigames/TzHaar Fight Pit",
+  "note": "2026-12-31, branch fix/tzhaar-fight-pit-rsprox-parity: An open window, a message or the win line costs nobody the next round. Play redraws only the pit's own display. Disconnects and final exits retire shared state without closing a replacement HUD. A server stop saves whoever is in the arena in the waiting room, and one that is called off leaves the round as it was. Tests cover each of these. All four task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-participant-rules",
+        "notes": "https://oldschool.runescape.wiki/w/TzHaar_Fight_Pit?oldid=15316993 describes waiting and watching from the lobby. Leaving out a player who is dead, teleporting or leaving as the round starts is a server safeguard. No qualifying normal-world trace was identified for these transitions.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Verify both doors, waiting-room viewing, late entry and leaving during the countdown on a normal world."
+        ]
+      },
+      {
+        "id": "arena-mechanics-and-cleanup",
+        "notes": "https://oldschool.runescape.wiki/w/TzHaar_Fight_Pit?oldid=15316993 distinguishes remaining in the arena from returning to the waiting room. Local tests cover display ownership and teardown. RSProx.net 1754 is revision 227, Leagues V, and does not establish normal-world behaviour.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Capture the live HUD across entry, death, exit and relog. Verify arena restrictions, monster timing, gas and reconnect behaviour."
+        ]
+      }
+    ]
+  }
+}

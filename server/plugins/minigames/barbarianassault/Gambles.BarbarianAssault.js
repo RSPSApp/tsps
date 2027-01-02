@@ -22,6 +22,7 @@
  * - The refusals reuse the shop's wording where there is one ("You don't have enough inventory
  *   space.", as Pest Control's and the generic shops'), else name the missing requirement.
  */
+const Visit = require("./Visit.BarbarianAssault");
 const data = require("./Data.BarbarianAssault");
 const Points = require("./Points.BarbarianAssault");
 const awardClue = require("../../treasuretrails/Award.ClueCapacity");
@@ -245,11 +246,11 @@ function connad() {
 function reveal(player, result, random = Math.random) {
   const { DialogueChainBuilder, NpcDialogue, ItemStatementDialogue } = core;
   const lines = REVEALS[Math.min(REVEALS.length - 1, Math.floor(random() * REVEALS.length))];
-  const chain = new DialogueChainBuilder();
+  const chain = new DialogueChainBuilder(), talk = {};
   let index = 0;
-  chain.add(new NpcDialogue(index++, connad(), OPENING));
-  for (const line of lines) chain.add(new NpcDialogue(index++, connad(), line));
-  chain.add(new ItemStatementDialogue(index++, result.itemId, boxText(result)));
+  chain.add(Visit.revealLine(new NpcDialogue(index++, connad(), OPENING), talk));
+  for (const line of lines) chain.add(Visit.revealLine(new NpcDialogue(index++, connad(), line), talk));
+  chain.add(Visit.revealLine(new ItemStatementDialogue(index++, result.itemId, boxText(result)), talk));
   player.getDialogueManager().startDialogues(chain);
 }
 
@@ -271,6 +272,7 @@ function offer(player, tier, random = Math.random) {
   const { DialogueChainBuilder, OptionDialogue } = core;
   const menu = new OptionDialogue(0, {
     executeOption(option) {
+      if (!Visit.answer(player, menu)) return;
       const [role] = ROLE_OPTIONS[Number(option) - 1] ?? [];
       if (!role) {
         player.getPacketSender().sendInterfaceRemoval();
@@ -280,7 +282,8 @@ function offer(player, tier, random = Math.random) {
     },
   }, ...ROLE_OPTIONS.map(([, label]) => label)).setTitle(PROMPT);
   player.getPacketSender().sendInterfaceRemoval();
-  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(menu));
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(menu), menu);
+  Visit.question(player, menu);
   return true;
 }
 

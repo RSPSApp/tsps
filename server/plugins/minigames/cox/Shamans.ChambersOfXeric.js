@@ -17,7 +17,7 @@
  *   attacked answered within 5 ticks.
  * - Ranged: 7193, projectile 1291 (from 61 client cycles to 61 + 5 a tile, angle 5, heights 420
  *   to 146; sound 385, range 10, at its centre), landing 3 ticks later. The acid: 7193, projectile
- *   1293 (from 61 to 150 at 8 tiles and 180 at 9, angle 30, heights 420 to 5), landing as gfx 1294
+ *   1293 (from 61 to 30 x floor((tiles + 3) / 2): 9 of 10 in a later capture, 4 to 9 tiles; angle 30, heights 420 to 5), landing as gfx 1294
  *   with sound 1070 (range 8).
  * - Dying: 7196; gone 3 ticks later, with "The Lizardman Shaman slain by <name> dropped seeds for
  *   all.". 5 ticks after the last one starts dying the blocking
@@ -25,10 +25,11 @@
  *   burst 3 ticks after that (gfx 1295, sound 1021, range 5).
  * - Tendril and blocker tiles fitted in both recordings (variant 1 turned 1, variant 2 turned 3).
  *   First-seen shaman tiles differ from the list by a few tiles; they wander, so can't settle it.
+ * - A later solo recording, replayed: spits land floor(end / 30) ticks on; the next attack comes 3 ticks after a landing.
  * Not on the Wiki and not in any capture: the blob's 2 tile reach, poison 1 in 4; melee 7158
  *   (crush); the jump's animations (7152, landing 6946 beside its target, from the Molch shamans,
- *   then a pause); the spawns' timing (1 in 61 a tick, at most every 20 seconds; explode 6 ticks
- *   after appearing); the aggression range (8). No raid capture has a spawn, jump or melee.
+ *   then a pause); the aggression range (8). The spawns follow one solo recording (SUMMON).
+ * Ours: they engage and send spawns only at raiders past the tendrils.
  */
 
 const Shared = require("./Shared.ChambersOfXeric");
@@ -37,14 +38,23 @@ const Monsters = require("./Monsters.ChambersOfXeric");
 const Achievements = require("./CombatAchievements.ChambersOfXeric");
 const CameraShake = require("../../interface/CameraShake.plugin");
 
-const NPC = { SHAMANS: [7573, 7574], SPAWN: 7575 };
+/** SPAWN: the two blocking the exit. MINION: the spawns a shaman calls up. */
+const NPC = { SHAMANS: [7573, 7574], SPAWN: 7575, MINION: 6768 };
 const OBJECT = { TENDRIL: 29768 };
 const BASE = { RANGED: 21, MELEE: 31 };
 const BLOB = { MIN: 31, MAX: 39, POISON: 12 };
 const SPAWN_BLAST = { RADIUS: 2, MIN: 5, MAX: 10, PER_TILE: 2.5 };
 const AGGRESSION_RANGE = 8;
-const ANIM = { RANGED: 7193, MELEE: 7158, JUMP: 7152, LAND: 6946, SPAWN_EXPLODE: 7159 };
+const ANIM = { RANGED: 7193, MELEE: 7158, JUMP: 7152, LAND: 6946, SUMMON: 7157, RISE: 7160, SPAWN_EXPLODE: 7159 };
+/**
+ * One solo recording, 5 summons: 7157 in place of an attack, three spawns 2 ticks later, raising their hands 5, 7 and 9
+ * ticks after that and bursting 3 ticks after their hands (15 of 15). How often is an estimate: one attack in 4, a
+ * shaman's own summons at least 16 ticks apart (16, 17 and 34 seen; 9 summons on 32 such turns in a later capture).
+ */
+const SUMMON = { ONE_IN: 4, APART: 16, APPEAR: 2, RISES: 3, HANDS: [5, 7, 9], BURST_AFTER: 3 };
 const JUMP_TICKS = 6;
+/** It attacks again 3 ticks after landing (a solo capture: 7 of 8). */
+const LANDED_TICKS = 3;
 /** The camera shake of a raider the jump lands on (slot, random, sine amplitude, frequency), a tick after it lands. */
 const JUMP_SHAKE = [0, 10, 5, 0];
 /**
@@ -100,11 +110,17 @@ class ShamansRoom extends Raid.Room {
       if (shaman) this.shamans.push(shaman);
     }
     this.tendrilTiles = TENDRIL_TILES[variant].map((spot) => this.tile(spot.x, spot.y));
+    // Which side of each pair of tendrils is the shamans': that of the middle of their spots.
+    const spotTiles = SHAMAN_TILES[variant].map((spot) => this.tile(spot.x, spot.y, 3));
+    const middle = { x: spotTiles.reduce((sum, tile) => sum + tile.getX(), 0) / spotTiles.length, y: spotTiles.reduce((sum, tile) => sum + tile.getY(), 0) / spotTiles.length };
+    this.sides = [];
+    for (let i = 0; i + 1 < this.tendrilTiles.length; i += 2) {
+      const [a, b] = [this.tendrilTiles[i], this.tendrilTiles[i + 1]];
+      const axis = a.getY() === b.getY() ? "y" : "x";
+      const line = axis === "y" ? a.getY() : a.getX();
+      this.sides.push({ axis, line, sign: Math.sign(middle[axis] - line) });
+    }
     this.wake();
-  }
-
-  combatPoints() {
-    return Math.floor(5 * this.shamans.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
   }
 
   living() {
@@ -114,19 +130,20 @@ class ShamansRoom extends Raid.Room {
   tick() {
     for (const shaman of this.living()) {
       if (!shaman.__coxJumping) this.engageNearby(shaman);
-      const target = shaman.getCombat().getTarget();
-      if (target?.isPlayer?.() && !shaman.__coxJumping && Shared.random(0, 60) === 0 && !(shaman.__coxSpawnsAt > this.raid.ticks)) {
-        shaman.__coxSpawnsAt = this.raid.ticks + 33;
-        this.spawns(target.getAsPlayer());
-      }
     }
   }
 
-  /** rsprox captures: they leave raiders further off alone until attacked. */
+  /** Past the spirit tendrils, on the shamans' side of them. */
+  inArena(player) {
+    const at = player.getLocation();
+    return this.sides.every(({ axis, line, sign }) => Math.sign((axis === "y" ? at.getY() : at.getX()) - line) === sign);
+  }
+
+  /** rsprox captures: they leave raiders further off alone until attacked. Nor do they go for one outside the tendrils. */
   engageNearby(npc) {
     if (npc.getCombat().getTarget()) return;
-    const near = this.raiders().filter((player) => player.getHitpoints() > 0 && player.getLocation().getDistance(npc.getLocation()) <= AGGRESSION_RANGE);
-    if (near.length) this.engage(npc);
+    const near = this.raiders().filter((player) => player.getHitpoints() > 0 && this.inArena(player) && player.getLocation().getDistance(npc.getLocation()) <= AGGRESSION_RANGE);
+    if (near.length) npc.getCombat().attack(Shared.randomOf(near));
   }
 
   /** A strike that counts against Shayzien Specialist if it does any damage when it lands. */
@@ -138,9 +155,9 @@ class ShamansRoom extends Raid.Room {
   }
 
   /** Damage that isn't a strike: the blob, the jump, a spawn. */
-  hurtBy(player, amount) {
+  hurtBy(player, amount, mask) {
     if (amount > 0) this.hurt.add(player);
-    Shared.bossHit(player, amount);
+    Shared.bossHit(player, amount, mask);
   }
 
   wake() {
@@ -179,11 +196,13 @@ class ShamansRoom extends Raid.Room {
     }
   }
 
-  /** Three spawns by the target that explode. */
+  /** Three spawns by the target that run at them and explode one after another. */
   spawns(player) {
+    if (this.completed || !this.raiders().includes(player)) return;
     const { Location, RegionManager } = Shared.core();
     const at = player.getLocation();
-    for (let i = 0; i < 3; i++) {
+    let rumbled = false;
+    for (const hands of SUMMON.HANDS) {
       let tile = at.clone();
       for (let tries = 0; tries < 20; tries++) {
         const candidate = new Location(at.getX() + Shared.random(-2, 2), at.getY() + Shared.random(-2, 2), at.getZ());
@@ -192,22 +211,40 @@ class ShamansRoom extends Raid.Room {
           break;
         }
       }
-      const spawn = this.spawnNpc(NPC.SPAWN, tile, { scale: false });
+      const spawn = this.spawnNpc(NPC.MINION, tile, { scale: false });
       if (!spawn) continue;
-      spawn.setPositionToFace(at);
-      Shared.later(this.raid, 6, () => this.explode(spawn));
+      Shared.animate(spawn, ANIM.RISE);
+      // Solo captures, 21 of 21 summons: one rumble, from the first one's tile.
+      if (!rumbled) Shared.areaSound(this.raiders(), 3033, tile, { range: 8 });
+      rumbled = true;
+      this.chase(spawn, player, hands);
     }
+  }
+
+  /** It rises for 3 ticks, then follows the raider until it raises its hands (a solo capture). */
+  chase(spawn, player, hands) {
+    let ticks = 0;
+    Shared.repeat(this.raid, 1, () => {
+      if (!spawn.isRegistered()) return false;
+      if (++ticks >= hands) {
+        this.explode(spawn, true, SUMMON.BURST_AFTER);
+        return false;
+      }
+      if (ticks >= SUMMON.RISES && this.raiders().includes(player)) Shared.core().PathFinder.calculateEntityRoute(spawn, player);
+      return true;
+    });
   }
 
   /** Wiki (surface shamans): 5-10 by proximity, 2 tiles round. The exit's blockers do no harm. */
   explode(spawn, harmful = true, burstAfter = 2) {
     if (!spawn.isRegistered()) return;
+    spawn.getMovementQueue().reset();
     Shared.animate(spawn, ANIM.SPAWN_EXPLODE);
-    Shared.areaSound(this.raiders(), 665, spawn.getLocation(), { range: 7 });
+    Shared.areaSound(this.raiders(), 665, spawn.getLocation(), harmful ? { delay: 20, range: 5 } : { range: 7 });
     Shared.later(this.raid, burstAfter, () => {
       if (!spawn.isRegistered()) return;
       Shared.graphicAt(this.raiders(), 1295, spawn.getLocation());
-      Shared.areaSound(this.raiders(), 1021, spawn.getLocation(), { range: 5 });
+      Shared.areaSound(this.raiders(), 1021, spawn.getLocation(), { range: harmful ? 8 : 5 });
       for (const player of harmful ? this.raiders() : []) {
         const tiles = player.getLocation().getDistance(spawn.getLocation());
         if (tiles <= SPAWN_BLAST.RADIUS) this.hurtBy(player, Math.max(SPAWN_BLAST.MIN, Math.floor(SPAWN_BLAST.MAX - tiles * SPAWN_BLAST.PER_TILE)));
@@ -221,6 +258,12 @@ class ShamansRoom extends Raid.Room {
   }
 
   attack(npc, player) {
+    if (this.inArena(player) && !(npc.__coxSpawnsAt > this.raid.ticks) && Shared.random(1, SUMMON.ONE_IN) === 1) {
+      npc.__coxSpawnsAt = this.raid.ticks + SUMMON.APART;
+      Shared.animate(npc, ANIM.SUMMON);
+      Shared.later(this.raid, SUMMON.APPEAR, () => this.spawns(player));
+      return;
+    }
     let style = Shared.random(0, this.adjacent(npc, player) ? 6 : 5);
     if (style === 5 && !this.jump(npc, player)) style = this.adjacent(npc, player) ? 6 : 4;
     if (style === 5) return;
@@ -234,7 +277,7 @@ class ShamansRoom extends Raid.Room {
     Shared.animate(npc, ANIM.RANGED);
     if (style === 4) {
       const tile = player.getLocation().clone();
-      const delay = spit(this.map, npc, tile, 1293, 30, 1, (tiles) => (tiles <= 8 ? 150 : 180));
+      const delay = spit(this.map, npc, tile, 1293, 30, 1, (tiles) => 30 * Math.floor((tiles + 3) / 2));
       Shared.later(this.raid, delay, () => {
         if (!npc.isRegistered()) return;
         Shared.graphicAt(this.raiders(), 1294, tile);
@@ -242,7 +285,8 @@ class ShamansRoom extends Raid.Room {
         const { CombatFactory } = Shared.core();
         for (const raider of this.raiders()) {
           if (raider.getLocation().getDistance(tile) > 2) continue;
-          this.hurtBy(raider, Math.floor(Shared.random(BLOB.MIN, BLOB.MAX) * blobShare(raider)));
+          // Live shows the blob's hit as a poison splat (5 of 5 public hits, 20-30 damage).
+          this.hurtBy(raider, Math.floor(Shared.random(BLOB.MIN, BLOB.MAX) * blobShare(raider)), Shared.core().HitMask.GREEN);
           // Severity, hit x 5: the Wiki's "Yes (12)" (Lizardman shaman (Chambers of Xeric)). No recording.
           if (Shared.random(0, 3) === 0) CombatFactory.poisonEntity(raider, BLOB.POISON * 5);
         }
@@ -264,6 +308,7 @@ class ShamansRoom extends Raid.Room {
       }
     }
     npc.__coxJumping = true;
+    npc.__coxAirborne = true;
     npc.getCombat().reset();
     // rsprox captures (the Molch shamans): up with 7152 and sound 2467; 6 ticks later down beside
     // the target with 6946 and sound 1695, the move and the landing on one tick.
@@ -271,7 +316,9 @@ class ShamansRoom extends Raid.Room {
     Shared.areaSound(this.raiders(), 2467, npc.getLocation(), { range: 8 });
     Shared.later(this.raid, JUMP_TICKS, () => {
       if (!npc.isRegistered()) return;
-      npc.moveTo(landing);
+      npc.__coxAirborne = false;
+      // rsprox 3276 (Molch): `teleport`, in view, with the landing on the same tick.
+      npc.teleportInView(landing);
       Shared.animate(npc, ANIM.LAND);
       Shared.areaSound(this.raiders(), 1695, at, { range: 8 });
       const crushed = this.raiders().filter((raider) => raider.getLocation().getDistance(at) <= 1);
@@ -290,7 +337,7 @@ class ShamansRoom extends Raid.Room {
         });
       });
     });
-    Shared.later(this.raid, JUMP_TICKS + 2, () => {
+    Shared.later(this.raid, JUMP_TICKS + LANDED_TICKS, () => {
       npc.__coxJumping = false;
       if (!npc.isRegistered()) return;
       if (this.raiders().includes(player) && player.getHitpoints() > 0) npc.getCombat().attack(player);
@@ -309,11 +356,12 @@ class ShamansRoom extends Raid.Room {
     }
     if (this.completed || this.living().some((other) => other !== npc)) return;
     this.completed = true;
-    Shared.later(this.raid, 5, () => {
+    // 5, 6 and 8 ticks after the last one starts dying; this hook is 3 after that.
+    Shared.later(this.raid, 2, () => {
       for (const blocker of this.blockers) this.explode(blocker, false, 3);
     });
-    Shared.later(this.raid, 6, () => this.tendrils.forEach((tendril) => Shared.core().ObjectManager.deregister(tendril, true)));
-    Shared.later(this.raid, 8, () => this.blockerClip(false));
+    Shared.later(this.raid, 3, () => this.tendrils.forEach((tendril) => Shared.core().ObjectManager.deregister(tendril, true)));
+    Shared.later(this.raid, 5, () => this.blockerClip(false));
   }
 }
 
@@ -348,8 +396,8 @@ function spit(area, npc, to, id, angle, endHeight, endAt) {
     .withAngle(angle)
     .withProgress(128)
     .sendProjectile();
-  // On the tick it lands, not the one before (#1862); the acid's 150 and 180 are whole ticks either way.
-  return Projectile.ticksToLand(end);
+  // A solo capture: every spit and acid lands floor(end / 30) ticks on (#1862 chose the tick after).
+  return Shared.landingTicks(end);
 }
 
 function shamanCombat(api) {
@@ -382,8 +430,15 @@ function shamanCombat(api) {
   };
 }
 
+/** Wiki: a jumping shaman "cannot be attacked until it has landed". */
+function inTheAir(event) {
+  const target = event.target;
+  if (target?.__coxAirborne && target.__coxRoom instanceof ShamansRoom && event.attacker?.isPlayer?.()) event.allow = false;
+}
+
 module.exports = function registerCoxShamans(api) {
   Shared.bind(api);
+  Raid.onRaidArea("canAttack", inTheAir);
   Shared.onObjectIds(api, [OBJECT.TENDRIL], passTendrils);
   api.registerNpcCombatMethodProvider(NPC.SHAMANS, shamanCombat(api));
 };

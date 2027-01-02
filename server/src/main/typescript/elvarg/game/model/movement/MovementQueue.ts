@@ -136,6 +136,8 @@ export class MovementQueue {
     private static readonly FOLLOW_HELD_TICKS = 5;
     private lastSentDestX = Number.MIN_SAFE_INTEGER;
     private lastSentDestY = Number.MIN_SAFE_INTEGER;
+    /** The client has put its destination on a tile the player clicked, and nothing was sent since (answerWorldClick). */
+    private worldClickUnanswered = false;
     /** Ctrl-click run choice for the current path only; null follows the run setting. */
     private runOverride: boolean | null = null;
     /**
@@ -492,7 +494,23 @@ export class MovementQueue {
         }
         this.lastSentDestX = x;
         this.lastSentDestY = y;
+        this.worldClickUnanswered = false;
         this.player.getPacketSender().sendDestination(x, y);
+    }
+
+    /** A click on the world has come in: the client marks the clicked tile as the walk's destination by itself. */
+    public worldClicked(): void {
+        this.worldClickUnanswered = true;
+    }
+
+    /**
+     * At the turn's end: a click that changed no destination, as on an NPC beside the player or while frozen, still gets the
+     * one the player has, or none. Live sends the empty map flag again after such a click (docs/settings.md).
+     */
+    public answerWorldClick(): void {
+        if (!this.worldClickUnanswered) return;
+        this.invalidateDestinationFlagCache();
+        this.syncDestinationFlagToRoute();
     }
 
     public followX = -1;

@@ -7,6 +7,7 @@
  */
 const Common = require("./Common.GridMaster");
 const Grid = require("./Grid.GridMaster");
+const { rewardSlot } = require("../../interface/RewardItem");
 
 /** The lamp amounts already taken. */
 const RUBBED_ATTRIBUTE = "gridmaster:lamps-rubbed";
@@ -42,11 +43,11 @@ function nextAmount(player) {
   return left[0] ?? null;
 }
 
-function rub({ player, item, slot }) {
+function rub({ player, item, itemId, slot }) {
   if (!Common.isPlaying(player)) return false;
   const amount = nextAmount(player);
   if (amount === null || player.getInventory().get(slot) !== item) return true;
-  const request = { item, slot, amount };
+  const request = { item, itemId, amount };
   pending.set(player, request);
   Common.api.emitCustomEvent("xpreward:open", { player, minLevel: 1, onConfirm: (skill, name) => grant(player, request, skill, name) });
   return true;
@@ -57,12 +58,13 @@ function grant(player, request, skill, name = skill.getName()) {
   if (pending.get(player) !== request) return null;
   pending.delete(player);
   const inventory = player.getInventory();
-  if (inventory.get(request.slot) !== request.item) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   const before = manager.getExperience(skill);
   manager.addExperience(skill, request.amount, true);
   if (manager.getExperience(skill) === before) return null;
-  inventory.deleteAtSlot(request.slot, 1);
+  inventory.deleteAtSlot(slot, 1);
   player.setAttribute(RUBBED_ATTRIBUTE, [...(player.getAttribute(RUBBED_ATTRIBUTE) ?? []), request.amount]);
   return Common.message("lampGained", { amount: request.amount.toLocaleString("en-GB"), skill: name });
 }

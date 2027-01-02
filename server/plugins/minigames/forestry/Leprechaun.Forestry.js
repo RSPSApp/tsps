@@ -1,7 +1,7 @@
 /**
  * The Woodcutting Leprechaun, as recorded (rsprox 227/01850, 00083, 01723, 01855, 237/01104 and
  * 01098; forestry.json `leprechaun`):
- * - he appears on a clover by the tree in a puff of smoke (map_anim 1180, sound_area 1930):
+ * - he appears on a clover (rotation 0, 1 or 2) by the tree in a puff of smoke (map_anim 1180, sound_area 1930):
  *   "It be yer lucky day, Foresters!";
  * - an End of Rainbow comes within 1-9 tiles every 37 ticks, at a random rotation, with sound_area
  *   7545; 17 ticks on it plays its despawn anim and 7544, and is gone at 20;
@@ -50,7 +50,7 @@ function start(site) {
   event.npc = Common.spawnNpc(lep.npc, tiles[0]);
   event.npc.forceChat?.(lep.lines.start);
   smoke(tiles[0]);
-  event.clover = Common.placeLoc(lep.locs.clover, tiles[0]);
+  event.clover = Common.placeLoc(lep.locs.clover, tiles[0], Common.pick(lep.cloverRotations));
   events.add(event);
   Common.every(() => tick(event));
   return event;

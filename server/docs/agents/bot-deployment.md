@@ -17,6 +17,14 @@ server/plugins/bots/plans/     what is deployed, as data
 server/plugins/bots/Startup.Bots.js    hands sdk.plan the folder (sdk.plan.configure); the .env's startup plans
 ```
 
+Enabled Hub plugins may ship default plans. Declare `"botPlans": ["my-town"]` inside the
+plugin's `server` object and put the plan in `server/plans/my-town.json`. The Hub puts the JSON
+in the ZIP manifest. On restart the SDK reads it only for loaded plugins. Use a unique plan ID
+(the `_solo` suffix is reserved). Built-in plans take precedence, then the first package in
+file order. A conflict rejects the whole package's set of plans. World edits and deletions win
+over defaults. Installation alone starts nothing. Choose a plan in `::bots` or the panel,
+or configure startup below. The catalogue generator excludes locally installed plugins.
+
 Around it, in `server/plugins/bots/`: `Host.Bots.js` logs bots in and out and runs
 their scripts each tick (sdk.plan's host), and `Control.Bots.js` is the one control surface
 (`bots:control`) that `::bots`, `::bot`, the host panel and the agent MCP go through; it
@@ -137,6 +145,12 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
   row by row, the least filled for its count first.
 - **A plan** is data: rows of `{ script, count | players, params?, location?, keep?, prefix?, setup? }`,
   optional `variables` (a row's count or a param may be `"$name"`), optionally a `trigger` and a `category` (only plans have one).
+  A row with `spawnHotspot` draws distinct open, dry PvP tiles inside its polygon when it fills.
+  Safe zones are excluded. The hotspot anchor supplies a default location for the preview.
+  A nearby PvP fighter row can override its spawn and patrol area with `spawnArea` containing
+  `name`, `z` and either inclusive rectangle bounds or a `polygon` of tile corners. The bounding
+  box can cover up to 65,536 tiles. Players within 32 tiles on the same floor activate it.
+  The count is a target, limited by available PvP tiles. Named kit settings and teleports stay unchanged.
 - **A solo plan** is a plan of exactly one bot, `<script>_solo` (`woodcutting_solo`): the one-script case. It is the
   only plan that takes `players` (*Run on*: a new bot, you, or one player); a plan of several bots always logs new
   bots in. Every script has one, shipped in `plans/solo/` with its category, or made from the script when missing.
@@ -146,17 +160,64 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 - **The trigger is an argument of the run**, defaulting to the plan's own `trigger`. With no trigger (or
   `trigger: "now"`) the rows log in at once, on new bots or, with `players`, on one player already online (only a solo plan, a plan of exactly one bot,
   takes `players`; any other refuses it); players never wait. With a trigger the run starts with no bots and waits: the
-  trigger fills the rows while a real player waits and takes them out when no one is left. `rows` replaces
+  trigger fills the rows while a real player waits and takes them out when no one is left. However many a plan logs in,
+  the world lets 10 bots in each tick (`BOT_LOGINS_PER_TICK`), so 200 take 20 ticks; players do not wait behind them. `rows` replaces
   the rows for one run (row parameters changed in `::bots`).
 - **Stop** takes a copy's name (that run) or the plan's (every copy); `stopAll()` stops everything. Bots log
   out. There is no armed versus deployed: a run runs, waiting or not. Run state is not saved: after a
   restart only what the `.env` lists runs.
 
+## Polygon zones and PvP hotspots
+
+A world zone accepts a `polygon` of ordered tile **corners**.
+Supply the plane and tags as usual. For example, this protects an L shape:
+
+```json
+{"tags":["safe"],"z":0,"polygon":[[3200,3200],[3210,3200],[3210,3205],[3205,3205],[3205,3210],[3200,3210]]}
+```
+
+The polygon closes automatically. A tile at (x, y) is tested at (x + 0.5, y + 0.5).
+Scan lines include the left edge and exclude the right. Winding does not matter.
+Use 3 to 1,024 vertices and at most 32,768 nonempty horizontal runs per polygon.
+The server indexes covered tiles by row and keeps each polygon as one zone. Drag
+vertices in the map editor to reshape it. Saving preserves the outline in `map-zones.json`.
+Rectangles keep their inclusive maxima. `/api/multi-combat` returns each polygon as its
+original vertices and plane. Multi-Lines 1.1.0 or later draws both shapes.
+
+In `plugins/areas/wilderness/hotspots.json`, give a hotspot a polygon
+in place of its radius. Its anchor must be inside. Hotspots can cover up to 65,536 tiles.
+Run `node scripts/player-sdk-data.cjs` from `server/` after changing the file.
+
+For a global PvP world, add the [Grand Exchange safe zone](grand-exchange-safe-zone.json)
+to the world's `zones` array. The hotspot covers the whole Exchange. The world's safe
+zone protects the platform and excludes it from PvP spawns and wander destinations.
+Without that zone, the hotspot itself gives the platform no protection.
+No world or startup plan is switched on by this example.
+
+```json
+{"script":"pvp_fighter","count":20,"spawnHotspot":"grand_exchange","params":{"hotspot":"grand_exchange"}}
+```
+
+`spawnHotspot` chooses distinct open, dry PvP tiles for each batch of new bots in a fixed row.
+If there are too few, that batch fails. The anchor is the default return location.
+A trigger draws without replacement for each pass unless it supplies an explicit `at`.
+If it runs out of eligible tiles, it stops filling that row for the pass.
+The fighter's `hotspot` parameter limits wander destinations to the same area.
+On a free world, fighters draw only free-to-play kits.
+
+A fixed row with `near: "wilderness-hotspot"` needs a location. It fills to its count only while a real Wilderness player
+is within 32 tiles on the same plane. It stops refilling immediately and clears after a minute without players.
+A `near: "pvp-hotspot"` row checks connected players on global PvP worlds. Set `nearLocation` to set the activation centre independently of the spawn area, as at the Grand Exchange. The same radius and timeout apply.
+A `near: "wilderness-players"` row still follows populated regions independently. These rows start empty even with
+`trigger: "now"`. Each empty run reports its own condition in `waitingFor`.
+
 ## Plans at startup (`.env`)
 
 ```bash
-BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp:now
+BOT_PLANS_RUN=castle-wars,pest-control,wilderness-pvp,pvp-roaming
 ```
+
+`wilderness-pvp` starts PvP - Hotspots. Include `pvp-roaming` to start PvP - Roaming too.
 
 Plan ids (the template names in `::bots`), comma apart; read once at startup, so restart after editing.
 The id is enough: the plan runs with its default variables (`Startup.Bots.startupPlans`). An id runs once
@@ -182,7 +243,7 @@ per listing, so an id twice gives two copies (`_1`, `_2`).
 
 | What | Where | Who changes it |
 | --- | --- | --- |
-| Shipped plans: every plan the server comes with (Varrock oaks, Wilderness PvP, the five minigames, each script's default) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
+| Shipped plans: every plan the server comes with (Varrock oaks, PvP - Hotspots, PvP - Roaming, the five minigames, each script's default) | `plugins/bots/plans/` (one JSON file per plan) | developers, in a PR |
 | Saved and edited plans and deleted defaults | `data/saves/bot-plans.json` (the world's save data) | admins and agents at runtime: `::bots`, the panel, `bot_plan`, `bot_plan op run` |
 | Runs (copies of plans, and the automatic plans of single script runs) | memory only, while they run | `run`: every single script run |
 
@@ -382,7 +443,7 @@ generator in `Host.Bots.js`; none ships now) and join the pool. They are
 saved with the normal player saving (levels, bank, quests, position), and what only a script cares about
 is one persisted player attribute (read with `sdk.attribute`, written with `sdk.setAttribute`; a returning
 account's time away is the generator's `resume`, applied at login). Their password is a hash nobody's
-typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them.
+typed one matches, so no one logs in as a bot. Stopping the plan logs them out and saves them (a new account only once it has had its setup, on its first turn).
 
 **No bot JSON files (hard rule).** A bot's state is a saved player and a persisted player attribute (a
 player's starred scripts and plans too: `bots:favourites`), and deployment is a plan (one shipped file per plan in `plans/`,

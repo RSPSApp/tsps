@@ -162,6 +162,7 @@ function fakePlayer(name) {
     getInterfaceId: () => p.interfaceId,
     getPacketSender() {
       const sender = {
+        sendTypedMessage: (type, message) => { p.messages.push(message); return sender; },
         sendVarbit: (id, value) => { varbits.set(id, value); return sender; },
         getVarbit: (id) => varbits.get(id) ?? 0,
         sendConfig: (id, value) => { varbits.set(`varp${id}`, value); return sender; },
@@ -601,6 +602,7 @@ test('the leader starts the fight at the barrier; the dead wait in the jail unti
   assert.equal(ann.render[0], 8070);
   raid.room.passBarrier(bob, barrier);
   assert.ok(bob.messages.includes('You must stay and fight!'));
+  Object.assign(raid.member(ann), { arrivedAt: Shared.cycle() - 1, jailedAt: Shared.cycle() - 1 }); // the third tick that lets them out
   raid.room.complete();
   assert.equal(raid.member(ann).jailed, false);
   assert.deepEqual([ann.location.getX(), ann.location.getY()], [3191, 4445], "up on the room's own tile");
@@ -1645,6 +1647,22 @@ test('the strategy table outside a raid is left alone', (t) => {
   assert.deepEqual(reader.sent.interfaces, []);
 });
 
+test('the war table: a spectator reads the performance in the vault, a participant does not (Wiki: War table)', (t) => {
+  const InfoBoard = require('../plugins/minigames/tob/InfoBoard.TheatreOfBlood');
+  const { raid, players: [ann] } = startRaid(['TableAnn']);
+  t.after(() => raid.dispose());
+  const spectator = realReader(t, 'TableSpectator');
+  raid.spectators.add(spectator);
+  raid.room?.destroy();
+  raid.room = new Raid.Room(raid, Shared.ROOMS.REWARDS);
+
+  assert.equal(InfoBoard.readWarTable({ player: spectator, objectId: 33011, option: 'Read' }), true);
+  assert.equal(spectator.sent.texts.get(InfoBoard.uid('playername0')), 'TableAnn');
+  assert.deepEqual(spectator.sent.interfaces.length, 1);
+  assert.equal(InfoBoard.read({ player: spectator, objectId: 33014, option: 'Read' }), false, 'the strategy table is for participants');
+  assert.equal(InfoBoard.readWarTable({ player: ann, objectId: 33011, option: 'Read' }), false, 'the war table is for spectators');
+});
+
 // ------------------------------------------------------------------ books
 
 function captureBookDrops(t) {
@@ -1718,9 +1736,26 @@ test('Theatre books: separate drops for eligible players, including a jailed pla
 
   raid.room.complete();
 
+  // Owning a copy, carried or banked, stops the drop (local 1000287/1000304/1000362 hold all
+  // six books in bank and complete waves with no drop).
   assert.equal(drops.length, 2);
   assertBookDrop(drops[0], raid, ann, 22504, [3168, 4447, 0]);
   assertBookDrop(drops[1], raid, bob, 22504, [3168, 4447, 0]);
+});
+
+test('Theatre books: a book the player has read is no longer dropped, even once lost (Poll 83 QoL Changes)', (t) => {
+  const Books = require('../plugins/minigames/tob/Books.TheatreOfBlood');
+  const { raid, players: [reader, other] } = startRaid(['BookReader', 'BookOther']);
+  t.after(() => raid.dispose());
+  const drops = captureBookDrops(t);
+  // The reader has no copy left, carried or banked: only the Read stops the drop.
+  Books.readBook({ player: reader, itemId: 22504 });
+  assert.equal(Books.hasRead(reader, 22504), true);
+  assert.equal(Books.hasRead(reader, 22506), false, 'reading one book does not stop another');
+  raid.room.start();
+  raid.room.complete();
+  assert.equal(drops.length, 1);
+  assertBookDrop(drops[0], raid, other, 22504, [3168, 4447, 0]);
 });
 
 for (const [x, y] of [[3299, 4448], [3288, 4441]]) {
@@ -2263,8 +2298,11 @@ test('the scoreboard resets the main modal before opening, as live does (rsprox_
 });
 
 test('a completion event carries the party deaths of the raid (a league\'s no-deaths task)', () => {
-  const { raid, players: [solo] } = startRaid(['DeathClear']);
-  hooks.api.emitCustomEvent('tob:player-died', { raid, player: solo });
+  const { raid, players: [solo, bob] } = startRaid(['DeathClear', 'DeathClear2']);
+  raid.room.start();
+  for (const player of [solo, bob]) raid.member(player).inFight = true;
+  bob.hp = 0;
+  raid.onPlayerDied(bob);
   raid.buildRoom('VERZIK');
   raid.room.complete();
   const announced = hooks.custom.filter(entry => entry.name === 'tob:completed' && entry.payload.player === solo);

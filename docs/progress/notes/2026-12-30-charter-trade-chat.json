@@ -1,0 +1,52 @@
+{
+  "item": "World, NPCs & transport/Charter ships",
+  "note": "2026-12-30, branch fix/charter-ships-part4-rsprox-parity: Restore chat once whenever the player closes the charter map, before the Trading Post or a new map opens, and close the map before its list on a marker click. See cb49e38e67da4cf9895ab29063b09a3d t5384, t23102 and t23111-23112, 6b0f087da2c54206a36e40ab4a7d34a9 t310 and 82b648e3ebe242ae9bef9c7fbc40a9f5 t322, tested in server/tests/charter-departure.test.cjs and server/tests/charter-port-stock.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "The close button, Charter again and Trade now restore chat between map closure and whatever opens next. The walk and stock packet order are not asserted to match.",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cb49e38e67da4cf9895ab29063b09a3d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5384, the close button closes 72 and 885, then restores chat with 2158 on the same tick.",
+              "Port Khazard t23111-23112, Trade on crew 1330 closes 72 and 885, restores chat with 2158, then opens 300 and 301."
+            ]
+          },
+          {
+            "id": "rsprox.com:6b0f087da2c54206a36e40ab4a7d34a9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 524",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t310, the close button closes 72 and 885, then restores chat with 2158 on the same tick."
+            ]
+          },
+          {
+            "id": "rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 591",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t322, Charter clicked with the map open closes 72 and 885, restores chat with 2158, then sends 917 and opens 72 and 885 again on the same tick."
+            ]
+          }
+        ],
+        "uncovered": [
+          "Closing the charter map by walking off, by Talk-to or by opening another window also restores chat. Inferred from the recorded closes: no recording of these was found.",
+          "Death, forced movement and a logout close the charter map without restoring chat. No live comparison."
+        ]
+      }
+    ]
+  }
+}

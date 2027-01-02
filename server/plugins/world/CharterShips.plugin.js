@@ -35,6 +35,7 @@ const path = require("path");
 const { isThere, maySetOff, talkMaySetOff, tileOf } = require("./LastClick");
 
 const { sceneLayers } = require("./AtmosphereOverlay");
+const { gone } = require("./ScopedTalks");
 const { taken } = require("./Landing");
 const CHATBOX = (162 << 16) | 568;
 const choices = new Map();
@@ -283,6 +284,100 @@ function traderOf(event) {
   return { npc: event.npc ?? null, npcId: event.definition?.getId?.() ?? event.npcId ?? event.npc?.getId?.(), from: tileOf(event.player) };
 }
 
+// Only explicit refusals and Charter-to's current-port question belong to us.
+// Ordinary Talk-to and group 219 keep their existing dialogue consumers.
+const crewTalks = new Map();
+const crewMounts = new WeakSet();
+/** How many amount and text prompts each player has answered: one answered within a tick is never seen armed. */
+const promptAnswers = new WeakMap();
+const NPC_LINE = 231, PLAYER_LINE = 217, STATEMENT = 229, ITEM_BOX = 193;
+const CREW_BOXES = new Set([NPC_LINE, PLAYER_LINE, STATEMENT, ITEM_BOX]);
+
+/**
+ * Whether the player could still be in the talk begun here. An ordinary window (All Settings, equipment stats, the XP
+ * drops setup) leaves the chatbox up beside it, so it ends nothing. An answered prompt has had the chatbox since, and the bank has the player.
+ */
+function checkpoint(player) {
+  const queue = player.getMovementQueue();
+  const from = tileOf(player), serial = player.getTeleportSerial(), casts = player.getTeleportStarts();
+  const force = player.getForceMovementGeneration?.(), block = queue.getBlockMovementGeneration?.();
+  const answers = promptAnswers.get(player);
+  const stops = shutdownCount;
+  return () => stops === shutdownCount && !core.Server?.isShuttingDown() && !gone(player)
+    && !player.isLeavingWorld?.() && !player.isForceMoving?.() && !queue.isMovementBlocked()
+    && force === player.getForceMovementGeneration?.() && block === queue.getBlockMovementGeneration?.()
+    && serial === player.getTeleportSerial() && casts === player.getTeleportStarts() && isThere(player, { from })
+    && answers === promptAnswers.get(player)
+    && player.getInterfaceId() !== core.Bank.MAIN_INTERFACE_ID && !player.getCreationMenu();
+}
+
+function pinCrewBox(player, talk) {
+  const sender = player.getPacketSender();
+  if (sender.getChatboxOwner() !== talk.owner) return false;
+  talk.mount = sender.getSubInterfaceAt(CHATBOX);
+  if (!talk.mount) return false;
+  if (CREW_BOXES.has(talk.mount.groupId)) crewMounts.add(talk.mount);
+  talk.valid = checkpoint(player);
+  return true;
+}
+
+function endCrewTalk(player) {
+  const talk = crewTalks.get(player);
+  if (!talk) return;
+  crewTalks.delete(player);
+  // A creation menu can replace the physical mount but leave our logical owner.
+  player.getPacketSender().closeChatboxFor(talk.owner, talk.mount);
+  talk.cancel();
+  talk.task.stop();
+}
+
+function currentCrewBox(player, talk) {
+  const sender = player.getPacketSender();
+  return talk.valid() && sender.getChatboxOwner() === talk.owner && sender.getSubInterfaceAt(CHATBOX) === talk.mount;
+}
+
+function startCrewTalk(request) {
+  const { player } = request;
+  endCrewTalk(player);
+  pluginApi.emitCustomEvent("npc-dialogue:start", request);
+  if (!request.cancel) return request.handled === true;
+  const owner = player.getDialogueManager().getOwner();
+  const talk = { owner, cancel: request.cancel };
+  if (!owner || !pinCrewBox(player, talk)) return request.handled === true;
+  crewTalks.set(player, talk);
+  talk.task = new (class extends core.Task {
+    constructor() { super(1, talk, false); }
+    execute() {
+      if (!currentCrewBox(player, talk)) endCrewTalk(player);
+    }
+  })();
+  core.TaskManager.submit(talk.task);
+  return true;
+}
+
+function continueCrewBox(event) {
+  const { player, groupId, clickedMount } = event;
+  const talk = crewTalks.get(player);
+  if (!talk || !CREW_BOXES.has(groupId) || groupId !== talk.mount.groupId) return;
+  if (!currentCrewBox(player, talk)) return endCrewTalk(player);
+  event.handled = true;
+  if (clickedMount !== undefined && clickedMount !== talk.mount) return;
+  player.getDialogueManager().handleResume(event.buttonId, event.slot ?? event.action);
+  if (crewTalks.get(player) === talk && !pinCrewBox(player, talk)) endCrewTalk(player);
+}
+
+function guardCrewReply(input) {
+  const { player, packet, clickedMount } = input;
+  const talk = crewTalks.get(player);
+  if (talk && !currentCrewBox(player, talk)) endCrewTalk(player);
+  if (clickedMount === undefined || (packet?.type !== "dialogue_continue" && packet.type !== "widget_action")) return;
+  const group = packet.widgetId >>> 16;
+  if (!CREW_BOXES.has(group)) return;
+  const current = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+  if (clickedMount !== current && (crewMounts.has(clickedMount)
+      || (current?.groupId === group && crewMounts.has(current)))) input.handled = true;
+}
+
 /** Plays the trader's lines from the transcript condition `test` picks; false if none played. */
 function playCondition(player, trader, test) {
   const request = {
@@ -292,8 +387,7 @@ function playCondition(player, trader, test) {
     select: (steps) => findCondition(steps, test)?.steps ?? [],
     handled: false,
   };
-  pluginApi.emitCustomEvent("npc-dialogue:start", request);
-  return request.handled === true;
+  return startCrewTalk(request);
 }
 
 /** Rum or a bedsheet stops a charter with the trader's own refusal. */
@@ -345,7 +439,7 @@ function rememberChoice(player, choice) {
 function currentChoice(player, choice) {
   if (!choice || choices.get(player) !== choice) return false;
   const sender = player.getPacketSender();
-  return player.isRegistered() && !player.isLeavingWorld?.() && !taken(player) && !player.getForceMovement()
+  return !core.Server?.isShuttingDown() && !gone(player) && !player.isLeavingWorld?.()
     && !player.isForceMoving?.() && !player.getMovementQueue().isMovementBlocked()
     && (player.getForceMovementGeneration?.() ?? 0) === choice.forceGeneration
     && (player.getMovementQueue().getBlockMovementGeneration?.() ?? 0) === choice.blockGeneration
@@ -397,22 +491,27 @@ function retireChoice(player) {
     if (manager.getOwner() === choice) manager.reset();
     return sender.closeChatboxFor(choice, choice.chat);
   }
-  sender.closeSubInterfaceMount(choice.side);
+  // The map goes before its list (cb49e38e t23102).
   const main = sender.getSubInterfaceAt(MAIN_MODAL);
   if (main === choice.main && (!main || main.groupId === mapInterface()) && player.getInterfaceOpens() === choice.mainOpens) {
     if (main) sender.closeSubInterfaceMount(main);
     if (player.getInterfaceId() === mapInterface()) player.setInterfaceId(-1);
   }
+  sender.closeSubInterfaceMount(choice.side);
   releaseBusy(player, choice);
 }
 
-function beforeReply({ player, packet }) {
-  if ((packet?.type === "dialogue_amount" || packet?.type === "dialogue_input")
-      && choices.has(player) && player.getPacketSender().hasInputPrompt()) retireChoice(player);
+function beforeReply(input) {
+  const { player, packet } = input;
+  if ((packet?.type === "dialogue_amount" || packet?.type === "dialogue_input") && player.getPacketSender().hasInputPrompt()) {
+    promptAnswers.set(player, (promptAnswers.get(player) ?? 0) + 1);
+    retireChoice(player);
+  }
+  guardCrewReply(input);
 }
 
 function openMap(player) {
-  if (voyages.has(player) || player.isLeavingWorld?.()) return;
+  if (voyages.has(player) || player.isLeavingWorld?.() || core.Server?.isShuttingDown()) return;
   retireChoice(player);
   const sender = player.getPacketSender();
   // The server has Sailing, so the six Sailing ports are on the map.
@@ -474,6 +573,7 @@ function land(player, voyage) {
 
 /** A passenger who leaves on the way (a logout, a lost connection) lands at once: the fare is paid. */
 function landNow({ player }) {
+  endCrewTalk(player);
   retireChoice(player);
   traders.delete(player);
   const voyage = voyages.get(player);
@@ -485,6 +585,7 @@ function landNow({ player }) {
 /** A server stop saves the passengers without a logout. They land first, free to play on if it is called off. */
 function landEveryone() {
   shutdownCount++;
+  for (const player of [...crewTalks.keys()]) endCrewTalk(player);
   for (const player of [...choices.keys()]) landNow({ player });
   for (const player of [...voyages.keys()]) landNow({ player });
 }
@@ -629,9 +730,10 @@ function offerFare(player, destination, fare, { reask = false, fromMap = false }
   }
   const chooseAgain = () => openMap(player);
   if (player.getInventory().getAmount(core.ItemIdentifiers.COINS) < fare) {
-    ask(`Sailing to ${destination.name} costs ${formatCoins(fare)} coins.`,
-      ["Choose again", chooseAgain],
-      ["Cancel", cancel]);
+    // Script 58 on cb49e38e t23102 and 557a43e9 t517 differs from the crew transcript.
+    ask(`You need ${formatCoins(fare)} coins to sail to ${destination.name}.`,
+      ["Choose again.", chooseAgain],
+      ["Cancel.", cancel]);
     return;
   }
   if (!reask && skipConfirmation(player)) {
@@ -699,8 +801,7 @@ function charterToLast(event) {
   const destination = destinations().find((row) => row.id === previous && row.id !== 0);
   if (destination && destination === portAt(player.getLocation())) {
     const request = { player, npc: trader.npc, npcId: trader.npcId, variant: CURRENT_PORT_VARIANT, exact: true, handled: false };
-    pluginApi.emitCustomEvent("npc-dialogue:start", request);
-    if (request.handled) return;
+    if (startCrewTalk(request)) return;
   }
   if (!choose(player, destination)) openMap(player);
 }
@@ -737,9 +838,16 @@ function answerFare(event) {
   manager.handleResume(event.buttonId, event.slot ?? event.action);
 }
 
-/** Closing the map closes its list and frees the player. */
+/**
+ * Closing the map closes its list, frees the player and restores chat: the close button (cb49e38e t5384, 6b0f087d t310),
+ * Charter again (82b648e3 t322) and Trade (cb49e38e t23112). Walking off and Talk-to are inferred from those.
+ */
 function mapClosed({ player, interfaceId }) {
-  if (interfaceId === mapInterface() && choices.get(player)?.side) retireChoice(player);
+  const choice = choices.get(player);
+  if (!choice?.side || interfaceId !== mapInterface()) return;
+  retireChoice(player);
+  const sender = player.getPacketSender();
+  if (!sender.hasInputPrompt() && !sender.hasModalInterface()) sender.sendClientScript(RESTORE_CHAT_INPUT);
 }
 
 /** Talk-to's "Charter ship" step (crew) or charter map step (Trader Stan) opens the map. */
@@ -752,21 +860,18 @@ function transcriptOpensMap(event) {
   const { player } = event;
   const trader = traderOf(event);
   traders.set(player, trader);
-  const serial = player.getTeleportSerial();
-  const stops = shutdownCount;
+  const valid = checkpoint(player);
   // The conversation closes the chatbox as it ends, so the map opens the tick after.
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
-      super(1, null, false);
+      super(1, player, false);
     }
 
     execute() {
       this.stop();
       // A newer main modal owns this target; do not replace it with the old map.
       const sender = player.getPacketSender();
-      if (stops === shutdownCount && player.isRegistered() && traders.get(player) === trader && !taken(player) && !player.getForceMovement()
-          && serial === player.getTeleportSerial() && trader.from.equals(player.getLocation())
-          && !sender.hasInputPrompt() && !sender.hasModalInterface() && player.getInterfaceId() < 0) openMap(player);
+      if (valid() && !sender.hasInputPrompt() && traders.get(player) === trader && !sender.hasModalInterface() && player.getInterfaceId() < 0) openMap(player);
     }
   })());
 }
@@ -845,6 +950,7 @@ module.exports = {
     api.onCustomEvent("player:input", beforeReply);
     api.onInterfaceActionClick(chooseOnMap);
     api.onInterfaceActionClick(answerFare);
+    api.onInterfaceActionClick(continueCrewBox);
     api.onCustomEvent("interface:closed", mapClosed);
     api.onCustomEvent("npc-dialogue:action", transcriptOpensMap);
     api.onNpcDialogueCondition(answerTranscriptCondition);

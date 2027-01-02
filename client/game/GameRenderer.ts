@@ -1,8 +1,7 @@
 import { SceneFrameHold } from "../render/SceneFrameHold";
 import { EarlySceneLoads } from "../render/EarlySceneLoads";
 import { recorder } from "../common/debug/FrameRecorder";
-import { getClientCycle } from "../network/serverConnection/timing";
-import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
+import { CAMERA_CYCLE_MS, NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
 import { Schema } from "leva/dist/declarations/src/types";
 
 import { Renderer } from "./render/Renderer";
@@ -568,6 +567,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             down: inputManager.isKeyDown("ArrowDown"),
         };
 
+        this.osrsClient.freeCamera.update(inputManager, camera.yaw, this.osrsClient.followPlayerCamera);
+
         // camera position controls
         let deltaX = 0;
         let deltaY = 0;
@@ -711,7 +712,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         }).getUiRenderMetrics?.(canvas.width, canvas.height);
         const settings = this.osrsClient.clientPlugins.cameraTurnSettings();
         turnCameraFromInput(this.cameraTurn, rotation, {
-            cycle: getClientCycle() | 0,
+            // Real time: the camera also turns while a replay's clock stands still or runs fast.
+            cycle: Math.floor(performance.now() / CAMERA_CYCLE_MS),
             keys: this.cameraTurnKeys,
             settings,
             touch: inputManager.isTouch,
@@ -839,6 +841,9 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
     ): void {}
 
     onLocDel(_tile: { x: number; y: number }, _level: number, _shape: number, _rotation: number): void {}
+
+    /** Builds the geometry with this object again, for a change that isn't the server's. */
+    reloadLoc(_tile: { x: number; y: number }, _locId: number): void {}
 
     onLocAnim(
         _locId: number,

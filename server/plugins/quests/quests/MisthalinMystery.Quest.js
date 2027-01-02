@@ -1,6 +1,10 @@
 /** Misthalin Mystery: OSRS Wiki and supplied live capture. See docs/misthalin-mystery.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { died } = require("../../world/Landing");
+const {
+  PIANO_GROUP, GEM_GROUP, NOTES_GROUP, NOTE_CLOSE, GEM_BUTTONS, PUZZLE_BUTTONS,
+  createPuzzleWindows, openPuzzle, isCurrent, closePuzzle, showMessage, followRedraw, endDisplaced, puzzleInput,
+} = require("./PuzzleWindows.MisthalinMystery");
 
 module.exports = function registerMisthalinMysteryQuest(api) {
   const { Skill, Location, Direction, ObjectDefinition, PrivateArea, Boundary, Animation, ForceMovement, Graphic, CountdownTask, TaskManager, DialogueChainBuilder, ActionDialogue, StatementDialogue, GameObject, ObjectManager, Item, ItemOnGroundManager, Equipment, HitDamage, HitMask, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -38,9 +42,6 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   const STAGE_VARBIT = 3468;
   const BUSY_VARBIT = 12393, FOV_CLAMP_VARBIT = 4606;
   const CANDLES_ATTRIBUTE = "misthalin-mystery:candles";
-  const PIANO_GROUP = 554, GEM_GROUP = 555, NOTES_GROUP = 70;
-  const PIANO_BUTTONS = Array.from({length: 15}, (_,i) => (PIANO_GROUP<<16)|(20+i));
-  const GEM_BUTTONS = new Map([[19,"Sapphire"],[3,"Diamond"],[11,"Zenyte"],[23,"Emerald"],[7,"Onyx"],[15,"Ruby"]]);
   const GEM_MODELS = new Map([["Sapphire",32345],["Diamond",32333],["Zenyte",32349],["Emerald",32334],["Onyx",32342],["Ruby",2586]]);
   const EMPTY_GEM_MODEL = 32348;
   const STAGE_STARTED = 5;
@@ -196,8 +197,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   const litCandlesByPlayer = new Map();
   const pianoProgressByPlayer = new Map();
   const fuseLighting = new WeakSet();
-  const puzzleOpen = new WeakMap();
   const gemProgressByPlayer = new Map();
+  const puzzles = createPuzzleWindows({ core: api.core, progress: [pianoProgressByPlayer, gemProgressByPlayer], press: puzzleButton });
   const doorKeyByPlayer = new WeakMap();
   const rowingPlayers = new WeakSet();
 
@@ -1577,13 +1578,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     if (stage === STAGE_PANEL_REVEALED) {
       const step=loadTranscripts(api)?.[PAGE]?.variants?.["the-third-riddle-searching-the-fireplace"]?.find(entry=>entry.id==="nwZB53");
       if(!step){startTranscript(api, player, NpcIdentifiers.MANDY, PAGE, "the-third-riddle-searching-the-fireplace");return;}
-      const manager=player.getDialogueManager();
-      manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0,step.text)).add(new ActionDialogue(1,{execute:()=>{
-        manager.reset();
-        if(quest.getStage(player)!==STAGE_PANEL_REVEALED)return player.getPacketSender().sendInterfaceRemoval();
-        const sender=player.getPacketSender(),chat=sender.getChatboxGroupId?.()??-1;
-        openGemPrompt(player);if(chat>=0)sender.closeInterface(chat);
-      }})));
+      showMessage(puzzles, player, step.text, openGemPrompt);
       return;
     }
     if (stage >= STAGE_GEM_PANEL_SOLVED) {
@@ -1829,8 +1824,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     if (event.option && !/read/i.test(event.option)) return;
     event.handled = true;
     const sender=event.player.getPacketSender();
-    sender.sendInterface(NOTES_GROUP);
-    sender.sendInterfaceFlagsRange((NOTES_GROUP<<16)|104,-1,-1,2);
+    if (!openPuzzle(puzzles, event.player, NOTES_GROUP)) return;
+    sender.sendInterfaceFlagsRange(NOTE_CLOSE,-1,-1,2);
     for(let child=2;child<=102;child++)sender.sendString(lines[child-3]??"",(NOTES_GROUP<<16)|child);
     const [readableAt, readStage] = NOTE_READ_STAGES.get(event.itemId);
     if (quest.getStage(event.player) === readableAt) {
@@ -1849,21 +1844,26 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     pianoProgressByPlayer.delete(player);gemProgressByPlayer.delete(player);
   }
   function openPianoPrompt(player) {
-    resetPuzzle(player,PIANO_GROUP);puzzleOpen.set(player,PIANO_GROUP);
-    player.getPacketSender().sendInterface(PIANO_GROUP).sendInterfaceFlagsRange((PIANO_GROUP<<16)|34,-1,-1,2);
+    if (!openPuzzle(puzzles, player, PIANO_GROUP)) return;
+    resetPuzzle(player, PIANO_GROUP);
+    player.getPacketSender().sendInterfaceFlagsRange((PIANO_GROUP<<16)|34,-1,-1,2);
     for(let child=20;child<=33;child++)player.getPacketSender().sendInterfaceFlagsRange((PIANO_GROUP<<16)|child,-1,-1,2);
   }
   function openGemPrompt(player) {
-    resetPuzzle(player,GEM_GROUP);puzzleOpen.set(player,GEM_GROUP);
-    player.getPacketSender().sendInterface(GEM_GROUP);
+    if (quest.getStage(player) !== STAGE_PANEL_REVEALED || !openPuzzle(puzzles, player, GEM_GROUP)) return;
+    resetPuzzle(player, GEM_GROUP);
     for(const child of GEM_BUTTONS.keys())player.getPacketSender().sendInterfaceFlagsRange((GEM_GROUP<<16)|child,-1,-1,2);
   }
   function puzzleButton(event) {
     const {player,buttonId}=event,group=buttonId>>>16,child=buttonId&65535;
-    if(group===NOTES_GROUP){event.handled=true;player.getPacketSender().sendInterfaceRemoval();return;}
-    if(puzzleOpen.get(player)!==group)return;
-    event.handled=true;
-    if(group===PIANO_GROUP&&child===34){puzzleOpen.delete(player);resetPuzzle(player,group);player.getPacketSender().sendInterfaceRemoval();return;}
+    const puzzle = puzzles.open.get(player);
+    if (puzzle?.group !== group) return;
+    event.handled = true;
+    if (!isCurrent(puzzles, player, puzzle) || buttonId === NOTE_CLOSE) return closePuzzle(puzzles, player);
+    if (group === PIANO_GROUP && child === 34) {
+      resetPuzzle(player, group);
+      return closePuzzle(puzzles, player);
+    }
     if(group===PIANO_GROUP&&child>=20&&child<=33&&quest.getStage(player)===STAGE_NOTE2_READ) playPianoNote(player,"CDEFGAB"[(child-20)%7],child-20);
     if(group===GEM_GROUP&&GEM_BUTTONS.has(child)&&quest.getStage(player)===STAGE_PANEL_REVEALED)flipGem(player,GEM_BUTTONS.get(child));
   }
@@ -1886,7 +1886,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     lockInput(player,progress,PIANO_ORDER,4044,4048,note);
     player.getPacketSender().sendVarbit(4049,progress.presses%4).sendSoundEffect(PIANO_SOUNDS[key],1,0);
     if(progress.presses<4)return;
-    pianoProgressByPlayer.delete(player);puzzleOpen.delete(player);player.getPacketSender().sendInterfaceRemoval();
+    closePuzzle(puzzles, player);
     if(progress.matched===PIANO_ORDER.length){quest.setStage(player,STAGE_PIANO_SOLVED);player.sendMessage("There is a clicking sound as the compartment on the piano unlocks.");clearLock(player,4044,4,4048);}
     else {player.sendMessage("There is a clicking sound as the lock on the piano's compartment resets.");startTranscript(api,player,NpcIdentifiers.MANDY,PAGE,"the-second-riddle-playing-the-piano",steps=>[{player:"I don't think that's right.. Perhaps the clue the killer left behind could help?"}]);}
   }
@@ -1897,7 +1897,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     player.getPacketSender().sendInterfaceRawModel((GEM_GROUP<<16)|(34+progress.presses),GEM_MODELS.get(gem));
     player.getPacketSender().sendVarbit(4050,progress.presses%6).sendSoundEffect(2266,1,0);
     if(progress.presses<6)return;
-    gemProgressByPlayer.delete(player);puzzleOpen.delete(player);player.getPacketSender().sendInterfaceRemoval();
+    closePuzzle(puzzles, player);
     if(progress.matched===GEM_ORDER.length){quest.setStage(player,STAGE_GEM_PANEL_SOLVED);player.sendMessage("There is a clicking sound as the compartment in the fireplace unlocks.");clearLock(player,4051,6,4057);}
     else {player.sendMessage("There is a clicking sound as the lock on the panel resets.");startTranscript(api,player,NpcIdentifiers.KILLER,PAGE,"the-third-riddle-entering-a-code");}
   }
@@ -1923,6 +1923,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   }
 
   function handleLogout({ player }) {
+    closePuzzle(puzzles, player);
     if (!player) return;
     fuseLighting.delete(player);
     if(rowingPlayers.delete(player)){
@@ -1993,5 +1994,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   api.onPlayerLogout(handleLogout);
   api.onPlayerLogin(handleLogin);
   api.persistAttribute(CANDLES_ATTRIBUTE,0);
-  api.onInterfaceActionButton([...PIANO_BUTTONS,...Array.from(GEM_BUTTONS.keys(),child=>(GEM_GROUP<<16)|child),(NOTES_GROUP<<16)|104],puzzleButton);
+  api.onCustomEvent("player:input", puzzleInput.bind(null, puzzles));
+  api.onCustomEvent("gameframe:ready", followRedraw.bind(null, puzzles));
+  api.onCustomEvent("interface:opened", endDisplaced.bind(null, puzzles));
+  api.onInterfaceActionButton(PUZZLE_BUTTONS, puzzleButton);
 };

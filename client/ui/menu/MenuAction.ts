@@ -7,6 +7,7 @@
  */
 import { ClientState, MOUSE_CROSS_YELLOW } from "../../game/ClientState";
 import { ClientPacket, createPacket, queuePacket } from "../../network/packet";
+import { sendLocInteract } from "../../network/serverConnection/outgoing/interact";
 import { MenuTargetType } from "../../rs/MenuEntry";
 import { MODIFIER_FLAG_CTRL, MODIFIER_FLAG_CTRL_SHIFT } from "../../common/input/modifierFlags";
 import { MenuOpcode } from "./MenuState";
@@ -456,6 +457,18 @@ function nativeMenuAction(
     // ========================================
     // OBJECT/LOCATION OPCODES (1-6, 1001)
     // ========================================
+
+    // An object op's sub-op (a fairy ring's favourite), numbered in the top byte of the id
+    const locOp = [
+        MenuOpcode.GameObjectFirstOption, MenuOpcode.GameObjectSecondOption, MenuOpcode.GameObjectThirdOption,
+        MenuOpcode.GameObjectFourthOption, MenuOpcode.GameObjectFifthOption,
+    ].indexOf(opcode) + 1;
+    if (locOp > 0 && identifier > 0xffffff) {
+        setVisualFeedback();
+        const tile = { x: (ClientState.baseX | 0) + (arg0 | 0), y: (ClientState.baseY | 0) + (arg1 | 0) };
+        sendLocInteract(identifier & 0xffffff, tile, undefined, action, locOp, identifier >>> 24);
+        opcode = MenuOpcode.Custom; // sent
+    }
 
     // OPLOC1 (3)
     if (opcode === MenuOpcode.GameObjectFirstOption) {

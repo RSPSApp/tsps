@@ -1,0 +1,21 @@
+{
+  "item": "Pets/Quest & activity pets",
+  "note": "2026-12-31, branch feat/puppies-grow: The shelter's puppies get hungry, eat and grow up. A puppy ages while it follows its owner, warns in red after 15 and 25 minutes without food, stops growing at 30, and after 180 minutes becomes the dog of its own breed and coat (36 of each). A used item feeds once; what upsets its stomach, potions and other items are refused with their own lines and kept; Alan's bones are asked about first. Guess age tells the real age. The age and hunger are saved per puppy item (pets:puppies) and sent as varbits 15900 and 15901. A puppy survives its owner's death; a dog runs off on an unsafe one, which is every death that costs a Hardcore Ironman the status. Sources: OSRS Wiki, Puppy, Talk:Puppy (the varbits), Dog, Talk:Dog (unsafe deaths), Alan's bones and those raids' pages; no public recording found has a meal, a hungry puppy or a grown dog's menu. Ours and what is left out: docs/p2p-ruff-puppies-parity.md. Verified by server/tests/puppies-grow-up.test.cjs and grown-dog-raid-death.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/pets/Dogs.Pets.js",
+    "server/plugins/npcs/pets/DogFood.Pets.js",
+    "server/plugins/npcs/pets/GrowthClock.Pets.js",
+    "server/tests/puppies-grow-up.test.cjs",
+    "server/tests/grown-dog-raid-death.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-quest-activity-pet-interactions",
+        "uncovered": [
+          "No public recording found of a puppy's meal, its hunger warnings or a grown dog's menu; those follow the OSRS Wiki's pages and talk pages."
+        ]
+      }
+    ]
+  }
+}

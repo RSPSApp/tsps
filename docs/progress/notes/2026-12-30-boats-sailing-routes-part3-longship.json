@@ -1,0 +1,63 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2026-12-30, branch fix/boats-sailing-routes-part3-rsprox-parity: The Miscellania longship silences area music immediately before its 4,671 ms cue in both directions. Verified by server/tests/fremennik-ferry-talks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "connect-dialogue-animation-and-ui",
+        "notes": "The Sailor's longship uses the recorded audio from Rellekka and on the way back.",
+        "uncovered": [
+          "The area track after arrival remains unverified."
+        ],
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f239706f20b8484bb5f80e85bd0a026c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-20",
+            "worldActivity": "normal world 459",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rellekka to Miscellania t423-430: silence 147, cue 171 for 4,671 ms and landing at 2581,3845,0 after seven ticks."
+            ]
+          },
+          {
+            "id": "rsprox.com:7077741c4fef4651b3aa9f4692a20b6e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Rellekka to Miscellania t1883-1890: silence 147, cue 171 for 4,671 ms and landing at 2581,3845,0 after seven ticks."
+            ]
+          },
+          {
+            "id": "229/2706",
+            "visibility": "public",
+            "revision": 229,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Miscellania to Rellekka t21-28 (read by the maintainer in review of #11916): silence 147, cue 171 for 4,671 ms and landing at 2629,3693,0 after seven ticks."
+            ],
+            "excerptRef": "https://rsprox.net/download/2706"
+          },
+          {
+            "id": "243/1002313",
+            "visibility": "local",
+            "revision": 243,
+            "captureDate": null,
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Miscellania to Rellekka t7932-7939 (read by the maintainer in review of #11916): silence 147 with zero fades, cue 171 for 4,671 ms and landing at 2629,3693,0 after seven ticks."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -25,7 +25,7 @@ From rsprox captures (recordings 3139 and 3182, iron rocks, rev 232) unless anot
 | Click on a depleted rock | The swing stops (sequence -1), sound 2661 and `There is currently no ore available in this rock.` as a game message (recording 3139) |
 | No usable pickaxe | Message box: `You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.` (recording 73, iron rocks) |
 | Level too low | Message box: `You need a Mining level of 55 to mine this rock.` (recording 3280, mithril, a Leagues world; the Wiki gives the same level) |
-| Full inventory | Message box, `Your inventory is too full to hold any more <item>.` (recording 70, rune essence, a Leagues world; no recording has the message for an ore rock, so the ore's lowercase item name is the same pattern applied to it) |
+| Full inventory | Message box, `Your inventory is too full to hold any more <item>.`, with sound 2277 `pillory_wrong` (recording 70, rune essence, a Leagues world). An ore goes by its metal, without "ore": iron, coal, silver, gold and mithril are recorded (rsprox.com [`a1491cbe`](https://rsprox.com/recordings/a1491cbe1397486ebd1a83c75afc5fb2/?from=8933&to=8936#t8936), normal world 494, iron; [`4c9f15a7`](https://rsprox.com/recordings/4c9f15a795fd439cbd774cd76c0fcc83/?from=1443&to=1444#t1444), normal world 375, coal), the others follow |
 
 Each pickaxe swings its own sequence (`human_mining_<pickaxe>`): dragon 7139, infernal 4482, crystal 8347 and
 black 3873 are recorded (recordings 561, 1634, 3276 and 90); mithril 629 and adamant 628 follow the cache names

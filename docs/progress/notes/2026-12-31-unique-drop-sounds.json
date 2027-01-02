@@ -1,0 +1,160 @@
+{
+  "item": "Client & interfaces/Audio & music",
+  "note": "2026-12-31, branch fix/unique-drop-sounds: a unique drop has its sound at Nex and the bosses released since the Phantom Muspah: the Forgotten Four, the Muspah, Scurrius, Araxxor, Amoxliatl, the Hueycoatl, the Royal Titans, the Shellbane gryphon, the custodian stalkers, frost dragons, Brutus and the Lunar Chest. Before, only Yama and the sea monsters had one, and Yama's Oathplate armour and Soulflame horn had the wrong one of his two. Counts, recordings and what is ours: docs/unique-drop-sounds.md. Verified by server/tests/unique-drop-sounds.test.cjs: a unique and an ordinary drop of each boss through the drop table or the boss's own hand-over with every plugin loaded, the sound packets read; and by server/tests/unique-drop-sounds-f2p.test.cjs, Brutus on a free world. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/UniqueDropSounds.plugin.js",
+    "server/plugins/bosses/data/unique-drop-sounds.json",
+    "server/plugins/bosses/hueycoatl/Kills.Hueycoatl.js",
+    "server/plugins/bosses/nex/Loot.Nex.js",
+    "server/plugins/bosses/moonsofperil/Chest.MoonsOfPeril.js",
+    "server/plugins/bosses/scurrius/Kills.Scurrius.js",
+    "server/plugins/bosses/yama/Fight.Yama.js",
+    "server/plugins/bosses/data/yama.json",
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/tests/unique-drop-sounds.test.cjs",
+    "server/tests/unique-drop-sounds-f2p.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "unique-drop-sounds",
+        "name": "The sound of a unique drop",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:1d928f8fcd02478bb3efd7a8b37f3b51",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Brutus' Bottomless milk bucket with 6765 (tick 1745)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/1d928f8fcd02478bb3efd7a8b37f3b51/?from=1745&to=1746#t1745"
+          },
+          {
+            "id": "806",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-19",
+            "worldActivity": "Grid Master:Hueycoatl",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Nex: 6765 with a Torva platebody (tick 1921) and a Nihil horn (tick 3462), none with ordinary loot."
+            ],
+            "excerptRef": "https://rsprox.net/download/806"
+          },
+          {
+            "id": "807",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-20",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Nex: 6765 with Torva platelegs (ticks 462 and 4217), Zaryte vambraces (tick 1197) and an Ancient hilt (tick 5951)."
+            ],
+            "excerptRef": "https://rsprox.net/download/807"
+          },
+          {
+            "id": "1104",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-16",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Lunar Chest: 6765 in place of 2655 with Blue moon tassets (tick 26839), 2655 with ordinary loot (ticks 24762 and 27157)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1104"
+          },
+          {
+            "id": "1156",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-20",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Araxxor's harvest of an Araxyte fang: 6765 with delay 30 (tick 3115)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1156"
+          },
+          {
+            "id": "3402",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-03",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Royal Titans' claims: 6765 with delay 30 (ticks 911, 2180 and 2340)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3402"
+          },
+          {
+            "id": "837",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-25",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Hueycoatl's hide with 6765 (tick 965)."
+            ],
+            "excerptRef": "https://rsprox.net/download/837"
+          },
+          {
+            "id": "3285",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-16",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Yama: 10224 with delay 30 for the Soulflame horn (tick 7495)."
+            ],
+            "excerptRef": "https://rsprox.net/download/3285"
+          },
+          {
+            "id": "799",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-19",
+            "worldActivity": "Grid Master",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "Yama: 6765 with the dossier (tick 5178)."
+            ],
+            "excerptRef": "https://rsprox.net/download/799"
+          },
+          {
+            "id": "3398",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-03",
+            "worldActivity": "Grid Master:Forestry",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The Royal Titans' Mystic vigour (tick 466) and Deadeye (tick 726) scrolls: 6765 with delay 30."
+            ],
+            "excerptRef": "https://rsprox.net/download/3398"
+          },
+          {
+            "id": "4190",
+            "visibility": "public",
+            "revision": 238,
+            "captureDate": "2026-05-25",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The elder custodian stalker's Antler guard: 6765 (ticks 1572, 2635, 3372, 3401, 6129, 7634 and 7747)."
+            ],
+            "excerptRef": "https://rsprox.net/download/4190"
+          }
+        ]
+      }
+    ]
+  }
+}

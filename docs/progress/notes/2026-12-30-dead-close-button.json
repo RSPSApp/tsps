@@ -1,5 +1,0 @@
-{
-  "item": "Client & interfaces/Widget runtime",
-  "note": "2026-12-30, branch fix/dead-close-button: the X of legacy interfaces that keep their Close button on a hidden hover layer (47 groups in the current cache, the tanner 324 and shared window 325 among them) works: the mouse-over redirect is taken from every drawn component under the pointer, a layer it names is hit-tested like any other, and a press of a legacy close button sends IF_CLOSE instead of a button click. Task statuses unchanged.",
-  "implementedIn": ["client/widgets/if1MouseOver.ts", "client/widgets/menu/utils.ts", "client/game/widgets/input/widgetClickInput.ts", "client/tests/widget-if1-hover-layer-button.test.ts"]
-}

@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Tempoross",
+  "note": "2027-01-01, branch fix/world-type-conditions: Ferryman Sathwood's talk follows the kind of world and whether the player has spoken to Captain Pudi with 35 Fishing, and agreeing to the crossing takes the player to the Ruins of Unkah (#12105). Before, it ended without sailing. Below 35 Fishing he still offers the crossing after the level box. Source: the Wiki transcript; no recording of the talk was used. Verified by server/tests/tempoross-pudi-talks.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/tempoross/Lobby.Tempoross.js",
+    "server/tests/tempoross-pudi-talks.test.cjs"
+  ]
+}

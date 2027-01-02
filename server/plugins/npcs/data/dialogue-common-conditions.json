@@ -1,10 +1,16 @@
 {
  "A Kingdom Divided": {
+  "8t_YGm": "On non-members worlds:",
   "FZiBtI": "If the player has not completed Song of the Elves:",
-  "TnSHuC": "If the player has completed Song of the Elves:"
+  "TnSHuC": "If the player has completed Song of the Elves:",
+  "umx2H4": "On members worlds:"
  },
  "Ahab": {
   "bvfuyI": "Before completing Pirate's Treasure:"
+ },
+ "Alek Constantine": {
+  "NZvOCh": "Before The Blood Moon Rises:",
+  "P3iC5R": "After The Blood Moon Rises:"
  },
  "Alviss": {
   "PtxV4M": "If the player has not finished Royal Trouble:",
@@ -17,6 +23,7 @@
   "kFX_Ga": "If the player has completed Pandemonium:"
  },
  "Aya": {
+  "a4Bu8J": "During While Guthix Sleeps:",
   "tVWdPV": "After completing While Guthix Sleeps:"
  },
  "Baba Yaga": {
@@ -35,13 +42,48 @@
   "9xFgc3": "If the player hasn't completed Goblin Diplomacy",
   "S6zI7V": "If the player has completed Goblin Diplomacy"
  },
+ "Bob Barter (herbs)": {
+  "URfihy": "If the player is on a free-to-play world:",
+  "mZkZDs": "If the player is on a members world:"
+ },
  "Bobawu": {
   "E519Em": "If Monkey Madness II is completed:",
   "ln4NaQ": "If Monkey Madness II is not completed:"
  },
+ "Bone Voyage": {
+  "CnZzQ6": "Before completing Pirate's Treasure and Goblin Diplomacy:",
+  "HbRh8o": "Before completing Pirate's Treasure:",
+  "JctxZS": "Before completing Goblin Diplomacy:",
+  "PWoxvK": "After completing Pirate's Treasure and Goblin Diplomacy:"
+ },
+ "Border Guard (Varlamore)": {
+  "1SZRup": "If the player has not completed Children of the Sun:"
+ },
+ "Brambickle": {
+  "gqBqA0": "If the player has a mint cake",
+  "ztuYM9": "If the player has a grand seed pod"
+ },
  "Breive": {
   "MIPLZ0": "If the player has not completed Monkey Madness II:",
   "uY89Ln": "If the player has completed Monkey Madness II:"
+ },
+ "C4ssi4n": {
+  "-RtBzy": "If the player has a lockpick:",
+  "epFx3F": "If the player does not have a lockpick:"
+ },
+ "Callio": {
+  "ApDEfh": "If the player has a calcified moth:",
+  "IRfctV": "If the player has blessed bone shards:",
+  "n7PEPi": "If the player has a calcified deposit:"
+ },
+ "Caninelle Draynar": {
+  "0tXoOU": "Before The Blood Moon Rises:",
+  "IUewg0": "After The Blood Moon Rises:",
+  "aJ2Ccf": "After The Blood Moon Rises:",
+  "xoxP9t": "Before The Blood Moon Rises:"
+ },
+ "Captain": {
+  "2t7XxQ": "If the player has level 31 Thieving or higher:"
  },
  "Chartin' Charles McAtless": {
   "S_PujC": "If the player has completed Current Affairs:",
@@ -49,9 +91,29 @@
   "e53eSn": "If the player has completed Prying Times:",
   "pjopUU": "If the player has not completed Prying Times:"
  },
+ "Chemist": {
+  "5Sk89L": "If the player has a sieve in their inventory:"
+ },
  "Councillor Andrews": {
   "LD3QIM": "If the player has not completed The Queen of Thieves:",
   "VMfwHc": "If the player has completed The Queen of Thieves:"
+ },
+ "Crimsonette van Marr": {
+  "Crx-vB": "Before The Blood Moon Rises:",
+  "WaLLTz": "After The Blood Moon Rises:"
+ },
+ "Daer Krand": {
+  "2_YnAm": "If the player does not have 99 Herblore:",
+  "RH_V1t": "If the player has 99 Herblore:"
+ },
+ "Demon butler": {
+  "LKcSWX": "If the player does not have at least 50 Construction:"
+ },
+ "Desert Treasure II - The Fallen Empire": {
+  "4IugD5": "If the player has completed Desert Treasure II - The Fallen Empire:"
+ },
+ "Dockmaster": {
+  "QV9pqk": "If the player does not have at least 30 Crafting:"
  },
  "Donie": {
   "201IPv": "If the player has completed Sheep Shearer:",
@@ -77,6 +139,10 @@
   "z-zypv": "If the player has completed Doric's Quest:",
   "zDr3a-": "If the player has completed Pirate's Treasure:"
  },
+ "Dusty Aliv": {
+  "0L03OE": "If the player does not have dust devils as a slayer task:",
+  "FgLVb4": "If the player has dust devils as a slayer task:"
+ },
  "Effigy": {
   "BL4Yea": "If the player has completed Making History:"
  },
@@ -90,8 +156,32 @@
   "YuZ4Ht": "If the player has not completed Monkey Madness II:",
   "kWgsOG": "If the player has completed Monkey Madness II:"
  },
+ "Elven Scout": {
+  "gkAKfI": "After Song of the Elves:",
+  "i4NO5o": "After Song of the Elves:"
+ },
+ "Eve": {
+  "spvk6p": "If the player does not have blue dragons as a slayer task:",
+  "t25rm8": "If the player has blue dragons as a slayer task:"
+ },
  "Eyatlalli": {
   "ku62bR": "If the player has completed The Final Dawn"
+ },
+ "Ferryman Sathwood": {
+  "5_B6Fr": "If the player is not on a free-to-play world, and has level 35 Fishing:",
+  "7dvefX": "If the player is not on a free-to-play world:",
+  "Bxi5bh": "If the player is on a free-to-play world:",
+  "T-z1Sj": "If the player is not on a free-to-play world:",
+  "T5RI4X": "If the player is on a free-to-play world:",
+  "Zz-SnN": "If the player is not on a free-to-play world, but does not have level 35 Fishing:",
+  "nrDaux": "If the player is not on a free-to-play world:",
+  "sdxybk": "If the player is on a free-to-play world:",
+  "vV7I-L": "If the player is on a free-to-play world:",
+  "z-U2JP": "If the player is not on a free-to-play world:"
+ },
+ "Fisherman (Port Piscarilius)": {
+  "5q7S-_": "If the player does not have level 82 Fishing:",
+  "j2XWPM": "If the player has level 82 Fishing:"
  },
  "Fullangr": {
   "v7ngJD": "If the player has not completed Royal Trouble:"
@@ -100,9 +190,16 @@
   "MRhHHG": "If the player has not completed A Kingdom Divided:",
   "bOUSdw": "If the player has completed A Kingdom Divided:"
  },
+ "Garden of Tranquillity": {
+  "0EKhtF": "If the player has less than 80 quest points:",
+  "FFA2g1": "If the player has 80 or more quest points:"
+ },
  "Garth (Theatre of Blood)": {
   "-3APBb": "Before completing Sins of the Father:",
-  "BB_Dss": "After completing Sins of the Father:"
+  "BB_Dss": "After completing Sins of the Father:",
+  "FVFx7q": "After completing A Taste of Hope:",
+  "IPwbMy": "After completing Sins of the Father:",
+  "P2c48V": "Before completing A Taste of Hope:"
  },
  "Gee": {
   "0nAzAq": "If the player has completed Sheep Shearer:",
@@ -136,6 +233,14 @@
   "FPSyE3": "If the player has not completed Tale of the Righteous:",
   "kU-QZP": "If the player has completed Tale of the Righteous:"
  },
+ "Golrie": {
+  "8W3h5n": "If the player does not have Cadarn lineage in their inventory:",
+  "tMACB5": "If the player does not have Glarial's pebble in their inventory:"
+ },
+ "Grigor Rasputin": {
+  "001tK6": "After The Blood Moon Rises:",
+  "5tF2OC": "Before The Blood Moon Rises:"
+ },
  "Guard (Jatizso)": {
   "7ODXj_": "If the player has completed The Fremennik Isles:"
  },
@@ -149,7 +254,12 @@
  },
  "Hieve": {
   "2K3Jhk": "If the player has completed Monkey Madness II:",
+  "Bkrytd": "If the player does not have bronze, iron or steel dragons as a slayer task:",
+  "CttL6S": "If the player has bronze, iron or steel dragons as a slayer task:",
   "zqkAo2": "If the player has not completed Monkey Madness II:"
+ },
+ "Hunting expert": {
+  "OydHTc": "After While Guthix Sleeps:"
  },
  "Ignisia": {
   "HutWIV": "If the player has completed The Forsaken Tower:",
@@ -159,11 +269,18 @@
   "5xHEE7": "If the player has not completed A Kingdom Divided:",
   "o2bhAP": "If the player has completed A Kingdom Divided:"
  },
+ "Information clerk": {
+  "yOJJBu": "If the player has not completed The Dig Site quest:"
+ },
  "Inga (Sunset Coast)": {
   "MIMjr8": "If player has completed The Fremennik Trials:",
   "p-W240": "If the player has not completed The Fremennik Trials:"
  },
  "Jack Seagull": {
+  "CnZzQ6": "Before completing Pirate's Treasure and Goblin Diplomacy:",
+  "HbRh8o": "Before completing Pirate's Treasure:",
+  "JctxZS": "Before completing Goblin Diplomacy:",
+  "PWoxvK": "After completing Pirate's Treasure and Goblin Diplomacy:",
   "hs_8fj": "Before completing Pirate's Treasure:"
  },
  "Jagbakoba": {
@@ -173,8 +290,20 @@
   "PegRve": "If the player has not finished Royal Trouble:"
  },
  "Jatziri, Teoki of Ralos": {
+  "1rsHSH": "Having completed The Final Dawn:",
   "9MWIzd": "If the player has completed Scrambled!:",
   "wJ8aws": "If the player has not completed Scrambled!:"
+ },
+ "Junior Jim": {
+  "3aw1Cb": "If the player has 99 Sailing:"
+ },
+ "Jyn": {
+  "7Sw0jc": "If the player has a lockpick:",
+  "HJtiLI": "If the player does not have a lockpick:"
+ },
+ "Karl": {
+  "OrDSsA": "After The Giant Dwarf:",
+  "tIECbd": "During The Giant Dwarf:"
  },
  "Kebba": {
   "7mE1ra": "If the player has not completed Troubled Tortugans:",
@@ -189,10 +318,22 @@
   "k8Uawn": "If the player has finished Song of the Elves:"
  },
  "Kuradal": {
-  "-_EkX5": "After completing While Guthix Sleeps:"
+  "-_EkX5": "After completing While Guthix Sleeps:",
+  "aCsFKk": "During While Guthix Sleeps:"
+ },
+ "Librarian": {
+  "vzVsX3": "After completion of Between a Rock..."
+ },
+ "Litlihui, Teoki of Ralos": {
+  "4TYR8d": "If the player is on a PvP world:",
+  "YZQpm6": "If the player has full hitpoints:"
  },
  "Longbow Ben": {
-  "BKfG3r": "Before completing Pirate's Treasure:"
+  "9Cezt7": "Before completing Pirate's Treasure and Goblin Diplomacy:",
+  "BKfG3r": "Before completing Pirate's Treasure:",
+  "MjhHBO": "After completing Pirate's Treasure and Goblin Diplomacy:",
+  "savev8": "Before completing Goblin Diplomacy:",
+  "ss_su6": "Before completing Pirate's Treasure:"
  },
  "Lord Shiro Shayzien": {
   "3cqzVv": "If the player has completed A Kingdom Divided:",
@@ -209,12 +350,18 @@
   "LY9Gl6": "If Enter the Abyss has been completed:",
   "UXZNZZ": "If Rune Mysteries has been completed:"
  },
+ "Man (level 4)": {
+  "AdLfWE": "During Plague City"
+ },
  "Marisi": {
   "2Y9z25": "If the player has finished Song of the Elves:",
   "rjb079": "If the player has not finished Song of the Elves:"
  },
  "Mazchna": {
   "KrQMU9": "After completing While Guthix Sleeps:"
+ },
+ "Mernik": {
+  "Iksjsb": "After Another Slice of H.A.M."
  },
  "Mountain Daughter": {
   "-KpRbh": "If The Fremennik Trials hasn't been completed:",
@@ -227,12 +374,47 @@
   "X6_bSr": "If The Giant Dwarf has been completed:",
   "pFq42K": "If The Giant Dwarf hasn't been completed:"
  },
+ "Mysterious Stranger (dog)": {
+  "1bK6Rb": "If the player has completed The Blood Moon Rises:",
+  "HSDNLd": "If the player has not completed The Blood Moon Rises:",
+  "Z8iIFs": "If the player has not completed The Blood Moon Rises:",
+  "hkh9Bp": "If the player has completed The Blood Moon Rises:",
+  "k91ZWh": "If the player has completed The Blood Moon Rises:",
+  "pWDdMj": "If the player has not completed The Blood Moon Rises:"
+ },
  "Odmar": {
   "voBVHt": "If the Giant Dwarf has been completed:"
+ },
+ "Oswald": {
+  "727JbD": "If The Ascent of Arceuus has not been started:",
+  "Idtm4-": "If The Queen of Thieves has not been started:",
+  "P2nM8j": "If A Kingdom Divided has not been started:",
+  "jXhmFE": "If The Forsaken Tower has not been started:",
+  "oP16E5": "If Tale of the Righteous has not been started:",
+  "qqMEOL": "If The Depths of Despair has not been started:",
+  "zAEkFH": "If Client of Kourend has not been started:"
  },
  "Overseer Khougo": {
   "_bWm44": "If the player has not completed Perilous Moons:",
   "xm6H1v": "If the player has completed Perilous Moons:"
+ },
+ "Peeve": {
+  "Eqi14e": "If the player does not have a ghostspeak amulet equipped:",
+  "iMaU5B": "If the player has a ghostspeak amulet equipped:"
+ },
+ "Penwie": {
+  "9g5fFV": "If the player has a Mint cake",
+  "DQZcqJ": "If the player has a Grand seed pod"
+ },
+ "Poison Salesman": {
+  "HkDe0k": "After Murder Mystery",
+  "SCOT6v": "After The Fremennik Trials"
+ },
+ "Prayer tutor": {
+  "ARHR8E": "If the player has 99 prayer:",
+  "U9lyxp": "If the player is a member:",
+  "m5_2cJ": "If the player is not a member:",
+  "wlczCp": "If the player is a member:"
  },
  "Prince Ali Rescue": {
   "Mj3Fxk": "If Shield of Arrav has been completed:",
@@ -245,9 +427,71 @@
   "Rh2laN": "If A Kingdom Divided has not been completed:",
   "dn5Hy2": "If A Kingdom Divided has been completed:"
  },
+ "Rassain": {
+  "MHNS5Q": "If The Ascent of Arceuus has not been started:",
+  "NZvyxc": "If The Depths of Despair has not been started:",
+  "WDoC7r": "If Tale of the Righteous has not been started:",
+  "YNaqOc": "If The Forsaken Tower has not been started:",
+  "dGnUKi": "If A Kingdom Divided has not been started:",
+  "eUJIMP": "If The Queen of Thieves has not been started:",
+  "m5lod6": "If Client of Kourend has not been started:"
+ },
+ "Reldo": {
+  "Lzzehj": "If the player's combat level is less than 10."
+ },
+ "Richard (Hosidius)": {
+  "4BrKjk": "If The Forsaken Tower has not been started:",
+  "4WY5k2": "If Client of Kourend has not been started:",
+  "CrFmYj": "If The Queen of Thieves has not been started:",
+  "GdAiJn": "If Tale of the Righteous has not been started:",
+  "NQ9eih": "If The Ascent of Arceuus has not been started:",
+  "Zm3Zi0": "If A Kingdom Divided has not been started:",
+  "neNk2S": "If The Depths of Despair has not been started:"
+ },
  "Roavar": {
   "M_0RcQ": "If Vampyre Slayer is completed:",
-  "Pk0d22": "If Vampyre Slayer is not completed:"
+  "Pk0d22": "If Vampyre Slayer is not completed:",
+  "Xfpfv9": "After The Blood Moon Rises:",
+  "hk_lqm": "Before The Blood Moon Rises:"
+ },
+ "Rokuh": {
+  "Vor3T3": "After Spirits of the Elid:"
+ },
+ "Rupert the Beard": {
+  "3i8Aja": "If the player has less than 60,000 coins:"
+ },
+ "Scout (Ghorrock Dungeon)": {
+  "i6bAsw": "If the player is wearing a ghostspeak amulet:",
+  "k-Sa4y": "If the player is not wearing a ghostspeak amulet:"
+ },
+ "Security Guard": {
+  "Dra4V-": "If the player's account is attached to a Jagex Account:",
+  "J8eB9T": "If the player's account is not attached to a Jagex Account:",
+  "MkGhQ5": "If the player has a Bank PIN:",
+  "Txmt3G": "If the player does not have a Bank PIN:"
+ },
+ "Sheryl": {
+  "2KQuv3": "If Tale of the Righteous has not been started:",
+  "R5ek1T": "If The Depths of Despair has not been started:",
+  "UMOwur": "If A Kingdom Divided has not been started:",
+  "UobUf4": "If The Ascent of Arceuus has not been started:",
+  "e2twxp": "If The Forsaken Tower has not been started:",
+  "j3HZDN": "If The Queen of Thieves has not been started:",
+  "tkNeXk": "If Client of Kourend has not been started:"
+ },
+ "Shop keeper (Al Kharid)": {
+  "ktcnX0": "During Family Crest:"
+ },
+ "Sir Renitee": {
+  "-ZYBIi": "If the player has completed Throne of Miscellania:",
+  "N3u30F": "If the player has completed Prince Ali Rescue, The Tourist Trap, The Feud, and The Golem:",
+  "RgMiER": "If the player has completed Cook's Assistant, Rune Mysteries, Sheep Shearer and The Restless Ghost:",
+  "VJakBs": "If the player has completed Merlin's Crystal and Holy Grail:",
+  "WB5m08": "If the player has completed Pirate's Treasure, Shilo Village, and Tai Bwo Wannai Trio:",
+  "X53gg2": "If the player has completed The Giant Dwarf:",
+  "Zv9jlI": "If the player has completed Roving Elves:",
+  "aaBuUS": "If the player has completed Ghosts Ahoy, Shades of Mort'ton, Creature of Fenkenstrain, and Haunted Mine:",
+  "gPapXV": "If the player has completed Plague City:"
  },
  "Sir Tiffy Cashien": {
   "TTBx-3": "If the player has completed Secrets of the North:"
@@ -270,11 +514,30 @@
   "SjTF2S": "If the player has not completed Sins of the Father:",
   "hMkho-": "If the player has not completed Sins of the Father:"
  },
+ "Slieve": {
+  "CNWRAD": "If the player has black dragons as a slayer task:",
+  "vYZaqK": "If the player does not have black dragons as a slayer task:"
+ },
+ "Solztun": {
+  "4yfiW-": "If the player has not completed The Restless Ghost:",
+  "L6zmuy": "If the player is wearing an amulet of ghostspeak:",
+  "LSucug": "If the player is not wearing an amulet of ghostspeak:"
+ },
  "Sorceress": {
   "-CUEsk": "If the player hasn't completed Beneath Cursed Sands",
   "aF6MrP": "If the player has completed Beneath Cursed Sands"
  },
+ "Steve": {
+  "CCIsx9": "After Monkey Madness II:",
+  "CqUHcq": "During Monkey Madness II:"
+ },
+ "Supervisor Lalo": {
+  "GyeGtB": "If the player does not have mixology lab notes:",
+  "fxY3CG": "If the player has mixology lab notes:"
+ },
  "Supreme Commander": {
+  "EIQQkY": "Before completing The Giant Dwarf:",
+  "K0A5C1": "After completing The Giant Dwarf:",
   "L5X6rI": "If Dwarf Cannon has been completed:",
   "VgjQV-": "After completing The Giant Dwarf:",
   "XJnaNz": "Before completing The Giant Dwarf:"
@@ -287,9 +550,43 @@
   "Of7-s8": "If the player has completed Land of the Goblins:",
   "yJeBOS": "If the player has not completed Land of the Goblins:"
  },
+ "The Ascent of Arceuus": {
+  "LD3QIM": "If the player has not completed The Queen of Thieves:",
+  "VMfwHc": "If the player has completed The Queen of Thieves:"
+ },
+ "The Feud": {
+  "fUE8zu": "If the player has a combat level less than 40:"
+ },
+ "The Knight's Sword": {
+  "dO-LFF": "If the player has not started Shield of Arrav:"
+ },
  "Thurid": {
   "7hBlow": "If player has completed The Fremennik Trials:",
   "X3REr5": "If the player has not completed The Fremennik Trials:"
+ },
+ "Torrcs": {
+  "Z1qQkj": "If the player has not completed The Dig Site quest:",
+  "zsngWy": "After the completed The Dig Site quest:"
+ },
+ "Tower Advisor": {
+  "6OHe_F": "If the player's Ranged level is 50 or lower:",
+  "LcS47J": "If the player's Ranged level is between 61 and 70:",
+  "aOWGDv": "If the player's Ranged level is between 51 and 60:",
+  "mIhiMb": "If the player's Ranged level is 71 or higher:"
+ },
+ "Utrec": {
+  "bF0TE_": "If the player has under level 50 Construction:"
+ },
+ "Vefari": {
+  "CvksGi": "If the player is wearing an araxyte slayer helmet:",
+  "o5BQb6": "If the player is not wearing an araxyte slayer helmet:"
+ },
+ "Victoria Kebbit-Monkfish": {
+  "A_ZUaQ": "If the player is below 38 Sailing:"
+ },
+ "Vormar Vakan": {
+  "0mI7EV": "After The Blood Moon Rises:",
+  "KsH970": "Before The Blood Moon Rises:"
  },
  "Well-dressed man": {
   "9RiaUW": "If the player has completed Death on the Isle:",
@@ -299,8 +596,27 @@
   "mYBDzw": "If the player has not completed Death on the Isle:",
   "x1h6y0": "If the player has not completed Death on the Isle:"
  },
+ "Wingstone": {
+  "UhEy1x": "If the player has a Mint cake:",
+  "zAfsDc": "If the player has a Grand seed pod:"
+ },
+ "Wise Old Man": {
+  "0EKhtF": "If the player has less than 80 quest points:",
+  "FFA2g1": "If the player has 80 or more quest points:"
+ },
  "Wizard Frumscone": {
   "0YgesO": "After the completion of Swan Song:"
+ },
+ "Woman (East Ardougne)": {
+  "0obgrQ": "After Song of the Elves:"
+ },
+ "Xopanatl, Teoki of Ralos": {
+  "1CbFm4": "If the player has full hitpoints:",
+  "R09P9s": "If the player is on a PvP world:"
+ },
+ "Yolotli, Teoki of Ralos": {
+  "9VCSkS": "If the player is on a PvP world:",
+  "JKFJPs": "If the player has full hitpoints:"
  },
  "Zanik": {
   "WkGuQj": "After completing Another Slice of H.A.M.:"

@@ -3,9 +3,8 @@
 /**
  * The ways through a room:
  * - **Speartrap** (Pass; ntk_trap_active 1 armed from the room's start, as captured live): the
- *   disarm takes six ticks - "You carefully try..." a tick in, the work animation (synth 1220) at
- *   two and four, then at six the Thieving roll (10 XP): "You deactivate the trap!" (synth 2387)
- *   with the player walking across that tick, and the varbit to 0 two ticks later for the rest
+ *   attempt starts with the line, animation and synth 1220, repeats the pull at two, then at four the Thieving roll: "You deactivate the trap!" (synth 2387)
+ *   with the player walking across that tick, and 10 XP and the varbit to 0 two ticks later for the rest
  *   of the room; or "You fail to deactivate the trap." and the spears hit for 1-4. The trap loc
  *   doesn't block, so walking onto it while armed springs it (Session pushes the player back).
  * - **Tomb doors** (ntk_tomb_door1..4; ntk_doorN_state 0 locked, 1 open): Pick-lock, easier with
@@ -21,7 +20,8 @@
  * Wiki: https://oldschool.runescape.wiki/w/Speartrap, https://oldschool.runescape.wiki/w/Tomb_Door
  */
 
-const { landing } = require("../../world/Landing");
+const { gone } = require("../../world/ScopedTalks");
+const { landing, taken } = require("../../world/Landing");
 const Common = require("./Common.PyramidPlunder");
 
 const TRAP_XP = 10;
@@ -29,7 +29,7 @@ const TRAP_XP = 10;
 const ACTION_TICKS = 2;
 const DOOR_RESULT_TICKS = 3;
 /** The captured disarm: the first line, the two work animations, the result, the trap down. */
-const DISARM = { tryAt: 1, workAt: [2, 4], resultAt: 6, downAt: 8 };
+const DISARM = { busyAt: 1, secondPull: 2, resultAt: 4, downAt: 6 };
 
 function runIn(player, location) {
   const run = Common.sessionOf(player);
@@ -67,41 +67,43 @@ function passTrap(event, random = Math.random) {
   const run = runIn(player, event.location);
   if (!run) return true;
   const v = Common.ids().varbit;
+  // The trap is still on its way down.
+  if (run.crossing && !run.trapDisarmed) return true;
   // Already disarmed for this room: Pass just walks across.
   if (run.trapDisarmed || Common.varbitOf(player, v.trap) === 0) {
     walkAcross(player, run);
     return true;
   }
-  if (!Common.takeAction(run, DISARM.resultAt)) return true;
-  const at = player.getLocation();
-  const origin = { x: at.getX(), y: at.getY() };
-  const still = () => {
-    if (Common.sessionOf(player) !== run) return false;
-    const now = player.getLocation();
-    return now.getX() === origin.x && now.getY() === origin.y;
-  };
-  Common.later(DISARM.tryAt, () => still() && Common.spam(player, Common.MESSAGES.trapTry));
-  for (const tick of DISARM.workAt) {
-    Common.later(tick, () => {
-      if (!still()) return;
-      player.performAnimation(new (Common.getCore().Animation)(Common.ids().anim.pick));
-      Common.sound(player, Common.ids().sound.trapWork);
-    });
-  }
+  if (Common.getCore().World.getProcessCycle() < run.busyUntil) return true;
+  const search = Common.beginSearch(player);
+  if (!search) return true;
+  Common.takeAction(run, DISARM.resultAt);
+  Common.spam(player, Common.MESSAGES.trapTry);
+  search.pull();
+  Common.sound(player, Common.ids().sound.trapWork);
+  Common.later(DISARM.busyAt, () => search.current() && search.hold());
+  Common.later(DISARM.secondPull, () => search.current() && search.pull());
   Common.later(DISARM.resultAt, () => {
-    if (!still()) return;
+    if (!search.current()) return;
     if (!Common.thievingRoll(player, Common.chanceOf("speartrap", Common.thievingLevel(player), run.room), random)) {
+      search.finish();
       Common.spam(player, Common.MESSAGES.trapFail);
       Common.hit(player, Common.rollHit(random));
       return;
     }
-    run.trapDisarmed = true;
+    Common.takeAction(run, DISARM.downAt - DISARM.resultAt);
     Common.spam(player, Common.MESSAGES.trapDisarmed);
     Common.sound(player, Common.ids().sound.trapDisarmed);
-    Common.addXp(player, "THIEVING", TRAP_XP);
-    walkAcross(player, run);
+    const room = run.room;
+    const crossing = walkAcross(player, run);
     Common.later(DISARM.downAt - DISARM.resultAt, () => {
-      if (Common.sessionOf(player) === run && run.trapDisarmed) Common.send(player, v.trap, 0);
+      search.finish();
+      if (run.crossing === crossing && !crossing?.current()) run.crossing = null;
+      // The trap was said to be down, so it goes down and pays even if the walk was lost: Pass walks across then.
+      if (Common.sessionOf(player) !== run || run.room !== room || taken(player) || player.isLeavingWorld?.()) return;
+      run.trapDisarmed = true;
+      Common.send(player, v.trap, 0);
+      Common.addXp(player, "THIEVING", TRAP_XP);
     });
   });
   return true;
@@ -113,7 +115,7 @@ function passTrap(event, random = Math.random) {
  * disarm's tick.
  */
 function walkAcross(player, run) {
-  if (player.getForceMovement?.()) return;
+  if (gone(player) || player.isLeavingWorld?.()) return;
   const { Location, ForceMovement, ForceMovementTask, TaskManager } = Common.getCore();
   const room = Common.roomData(run.room);
   const at = player.getLocation();
@@ -123,8 +125,23 @@ function walkAcross(player, run) {
   const steps = Math.max(Math.abs(dx), Math.abs(dy));
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
   player.getMovementQueue().reset?.();
-  TaskManager.submit(landing(new ForceMovementTask(player, Math.max(1, steps),
-    new ForceMovement(new Location(at.getX(), at.getY(), at.getZ()), new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk)), player));
+  const movement = new ForceMovement(new Location(at.getX(), at.getY(), at.getZ()),
+    new Location(dx, dy), 0, 30 * steps, direction, Common.ids().anim.walk);
+  const task = new ForceMovementTask(player, Math.max(1, steps), movement);
+  const serial = player.getTeleportSerial?.();
+  const generation = player.getForceMovementGeneration?.();
+  const crossing = {
+    movement,
+    current() {
+      return run.crossing === crossing && player.getForceMovement?.() === movement
+        && generation === player.getForceMovementGeneration?.()
+        && !taken(player) && !player.isLeavingWorld?.() && player.isRegistered?.() !== false
+        && serial === player.getTeleportSerial?.();
+    },
+  };
+  run.crossing = crossing;
+  TaskManager.submit(landing(task, player, crossing.current));
+  return crossing;
 }
 
 // --- Tomb doors

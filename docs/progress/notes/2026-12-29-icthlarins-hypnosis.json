@@ -1,0 +1,40 @@
+{
+  "item": "Quests/Icthlarin's Little Helper",
+  "note": "2026-12-29: Guard the Wanderer conversation, blackout and exchange of the full waterskin and tinderbox selected at Continue on Don't blink. Replacing either after Continue cancels the pending exchange, and dragging them to another slot does not. Record each dialogue draw. A window, a prompt or a busy write beside a line leaves the talk going, and another chatbox in its place ends it. Windows, Escape, prayers, emotes and items that hold the player for a few ticks during the blackout do not stop the trip. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:64d3e30e43ad471484756cf1939fcdfe",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1621-1632: Don't blink, hypnosis, ground placement with jar 4680 at +4, kneel at +7 and wake at +8. Repeat Talk-to at 1626 and 1628 does not restart it."
+            ]
+          },
+          {
+            "id": "rsprox.com:7880cf747f0049b1a5e6c89c08dac5d5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-13",
+            "worldActivity": "normal world 334",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3329-3339: same hypnosis sequence with jar 4678. Ground clicks at 3335 do not prevent arrival."
+            ]
+          }
+        ],
+        "notes": "The recorded exchange commits at +4. Interrupted attempts before arrival keep both supplies. Interruptions after placement keep the jar. No new persistence.",
+        "uncovered": [
+          "Supply replacement, interruption, logout and shutdown policy are local safeguards. The recorded song 383 at wake is not synchronized here. Jar weighting and full client packet parity remain unverified."
+        ]
+      }
+    ]
+  }
+}

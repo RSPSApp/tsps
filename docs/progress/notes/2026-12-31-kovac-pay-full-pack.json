@@ -1,0 +1,4 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2026-12-31, branch fix/kovac-pay-no-room: Kovac's pay goes to the pack when the bank has no room for it, and to the player's feet when the pack has none either; the Wiki does not say what live does. Verified by server/tests/giants-foundry-kovac.test.cjs. No task changes."
+}

@@ -7,7 +7,6 @@ import type { Hint } from "../../content/Hints";
 import { DEFAULT_CAMERA_TURN_SETTINGS, type CameraTurnSettings } from "../input/NativeCameraTurn";
 import type { WidgetActionEvent } from "../widgets/widgetActionPayload";
 import type { Camera } from "../Camera";
-import type { HitsplatEventPayload } from "../GameRenderer";
 import type { InputManager } from "../InputManager";
 import type { DrawCall, Program } from "picogl";
 import type { ProgramSource } from "../../render/shaders/ShaderUtil";
@@ -16,11 +15,9 @@ import type { GLRenderer } from "../../widgets/gl/renderer";
 import type { ClickRegistry } from "../../widgets/gl/click-registry";
 import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
 import type { MenuTransformContext } from "../../ui/menu/menuTransforms";
-import type { MenuActionData } from "../../ui/menu/menuEvents";
 import type { FontLoader } from "../../widgets/components/TextRenderer";
 import type { IndexedSprite } from "../../rs/sprite/IndexedSprite";
 import type { OverlayPosition } from "@runelite/client/ui/overlay/OverlayPosition";
-import type { Cs2Vm } from "../../rs/cs2/Cs2Vm";
 import type {
     WebGPUSceneExtension,
     WebGPUSceneExtensionContext,
@@ -138,6 +135,8 @@ export type WidgetOverlayDrawContext = {
     /** HUD text scale on each canvas axis, including touch-display adjustments. */
     overlayTextScale?(): { x: number; y: number };
     inputScale?(): { x: number; y: number };
+    /** Clips what is drawn next to this device rect; null for no clip of the overlay's own. */
+    clip?(rect: { x: number; y: number; w: number; h: number } | null): void;
 };
 
 /**
@@ -153,7 +152,13 @@ export type WorldMapOverlayContext = {
 };
 
 /** A right-click entry on an overlay: "<option> <target>". */
-export type OverlayMenuEntry = { option: string; target: string; onClick(): void };
+export type OverlayMenuEntry = {
+    option: string;
+    target: string;
+    /** RuneLite's MenuAction for it, which plugins see on a click. */
+    type?: number;
+    onClick(): void;
+};
 
 /** The font metrics a text rewrite needs to fit its text (BitmapFont's). */
 export type WidgetTextFont = {
@@ -192,13 +197,20 @@ export type WidgetDisplayText = { text: string; lineHeight?: number };
 /** A loc model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
 export type LocOutline = {
     loc: import("../scene/SceneGeometry").SceneLoc;
+    /** The world view it is in, when that may be a boat the player is not on. */
+    worldView?: number;
     color: number;
     alpha: number;
     width: number;
+    /** Draws RuneLite's outline, exactly `width` wide: 0 for a hard edge to 4 for one that all fades. A soft glow when unset. */
+    feather?: number;
 };
 
-/** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
-export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number };
+/** An NPC model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels, `feather` as a LocOutline's. */
+export type NpcOutline = { ecsId: number; serverId: number; color: number; alpha: number; width: number; feather?: number };
+
+/** A player model outline a plugin asks for: colour 0xRRGGBB, alpha 0-1, width in pixels. */
+export type PlayerOutline = { serverId: number; color: number; alpha: number; width: number };
 
 /** A movable overlay's top left in device pixels, and the device pixels per layout unit. */
 export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: number };
@@ -207,8 +219,15 @@ export type OverlayPlacement = { x: number; y: number; scaleX: number; scaleY: n
 export interface WidgetOverlay {
     /** Changes whenever the drawing would; a change redraws the UI. */
     signature(): string;
-    /** Draws the overlay and returns the device rects it covered. */
-    draw(context: WidgetOverlayDrawContext): { x: number; y: number; w: number; h: number }[];
+    /** Draws the overlay and returns the device rects it covered. `after` is the one of `drawAfter` it draws after. */
+    draw(context: WidgetOverlayDrawContext, after?: number): { x: number; y: number; w: number; h: number }[];
+    /**
+     * Draw inside the interfaces, right after each of these, so that what is above them covers
+     * the overlay (RuneLite's drawAfterLayer and drawAfterInterface): a layer's uid, or
+     * `group << 16 | 0xffff` for a whole interface. It draws once more after an item being
+     * dragged, which is above everything, with no `after`. `draw` returns the rects of all.
+     */
+    drawAfter?: ReadonlySet<number>;
     /** Draw after widget content and tooltips, immediately before the context menu. */
     drawBeforeMenu?: boolean;
     /**
@@ -290,12 +309,6 @@ export type HealthBarEvent = {
     bar: { id: number; health: number; health2: number; removed?: boolean };
 };
 
-/**
- * A `runelite_callback` a clientscript ran (RuneLite's ScriptCallbackEvent). The event's
- * values are on the VM's stacks (see rs/cs2/sortCallbacks.ts for the sort callbacks).
- */
-export type ScriptCallbackEvent = { eventName: string; vm: Cs2Vm };
-
 /** A widget dragged onto another (RuneLite's WidgetDrag on release). */
 export type WidgetDragEvent = { source: any; target: any };
 
@@ -312,7 +325,10 @@ export interface ClientPlugin {
     screenButtons?(): readonly ScreenButton[];
     widgetHint?: Hint;
     itemDragDelay?(keys: readonly number[]): number;
-    hideActor?(kind: "player" | "npc", index: number): boolean;
+    /** Leaves an actor's model out, or with `overheads` what is drawn over it: its text, health bar, icons and hits. */
+    hideActor?(kind: "player" | "npc", index: number, overheads: boolean): boolean;
+    /** Objects that aren't drawn and can't be clicked (`hiddenLocKey`). Return the same set until it changes. */
+    hiddenLocs?(): ReadonlySet<string> | undefined;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
@@ -360,8 +376,6 @@ export interface ClientPlugin {
     roofCutaway?(context: RoofCutawayContext): RoofTile[] | undefined;
     /** A connected standard-mapping controller, each frame; return true to take it over. */
     handleGamepad?(context: GamepadContext): boolean;
-    /** A hitsplat arrived from the server (before it is drawn). */
-    onHitsplat?(event: HitsplatEventPayload): void;
     /** A health bar update arrived from the server. */
     onHealthBar?(event: HealthBarEvent): void;
     /**
@@ -381,21 +395,6 @@ export interface ClientPlugin {
      * which scripts and plugins read, is unchanged.
      */
     widgetDisplayText?(event: WidgetTextEvent): WidgetDisplayText | undefined;
-    /** A menu option is about to be dispatched (RuneLite's MenuOptionClicked); true consumes it. */
-    onMenuOptionClicked?(action: MenuActionData): boolean;
-    /** A clientscript finished, nested calls included (RuneLite's ScriptPostFired). */
-    onScriptFinished?(scriptId: number): void;
-    /**
-     * A clientscript is about to run, before pre-script listeners such as Bank Tags' (RuneLite's
-     * ScriptPreFired with a subscriber priority above theirs).
-     */
-    /**
-     * `vm` is set when the script was invoked by another and its arguments are still on the stacks;
-     * a top-level run gives its arguments as `intArgs` and `objectArgs` instead.
-     */
-    onScriptPreFired?(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]): void;
-    /** A clientscript ran `runelite_callback`. */
-    onScriptCallback?(event: ScriptCallbackEvent): void;
     /** A widget was dropped on another; return true to keep the drag from the server. */
     onWidgetDragComplete?(event: WidgetDragEvent): boolean;
     shouldKeepWorldMenuOpen?(): boolean;
@@ -455,6 +454,8 @@ export interface ClientPlugin {
     interactHighlightConfig?(): InteractHighlightPluginConfig | undefined;
     /** NPC model outlines to draw every frame (RuneLite's ModelOutlineRenderer.drawOutline). */
     npcOutlines?(): NpcOutline[];
+    /** Player model outlines to draw every frame. */
+    playerOutlines?(): PlayerOutline[];
     /** Loc model outlines to draw every frame (RuneLite's ModelOutlineRenderer for objects). */
     locOutlines?(): LocOutline[];
     /** Ground item labels around a tile (first answer wins). */
@@ -597,9 +598,18 @@ export class ClientPluginManager {
         return delay;
     }
 
-    hideActor(kind: "player" | "npc", index: number): boolean {
-        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index)) return true;
+    hideActor(kind: "player" | "npc", index: number, overheads = false): boolean {
+        for (const plugin of this.implementing("hideActor")) if (plugin.hideActor!(kind, index, overheads)) return true;
         return false;
+    }
+
+    /** Only the RuneLite API has one, which keeps every plugin's. */
+    hiddenLocs(): ReadonlySet<string> | undefined {
+        for (const plugin of this.implementing("hiddenLocs")) {
+            const hidden = plugin.hiddenLocs!();
+            if (hidden?.size) return hidden;
+        }
+        return undefined;
     }
 
     beforeLoginHandshake(sendHandshake: () => void): boolean {
@@ -744,16 +754,8 @@ export class ClientPluginManager {
         return this.plugins.some((plugin) => plugin.handleGamepad?.(context) === true);
     }
 
-    onHitsplat(event: HitsplatEventPayload): void {
-        for (const plugin of this.plugins) plugin.onHitsplat?.(event);
-    }
-
     onHealthBar(event: HealthBarEvent): void {
         for (const plugin of this.plugins) plugin.onHealthBar?.(event);
-    }
-
-    onMenuOptionClicked(action: MenuActionData): boolean {
-        return this.implementing("onMenuOptionClicked").some((plugin) => plugin.onMenuOptionClicked!(action) === true);
     }
 
     /** The overhead text after every plugin has had its say, each seeing the last one's text. */
@@ -794,18 +796,6 @@ export class ClientPluginManager {
         return result;
     }
 
-    onScriptFinished(scriptId: number): void {
-        for (const plugin of this.implementing("onScriptFinished")) plugin.onScriptFinished!(scriptId);
-    }
-
-    onScriptPreFired(scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]): void {
-        for (const plugin of this.implementing("onScriptPreFired")) plugin.onScriptPreFired!(scriptId, vm, intArgs, objectArgs);
-    }
-
-    onScriptCallback(event: ScriptCallbackEvent): void {
-        for (const plugin of this.plugins) plugin.onScriptCallback?.(event);
-    }
-
     onWidgetDragComplete(event: WidgetDragEvent): boolean {
         return this.plugins.some((plugin) => plugin.onWidgetDragComplete?.(event) === true);
     }
@@ -824,9 +814,13 @@ export class ClientPluginManager {
     }
 
     widgetOverlays(): WidgetOverlay[] {
+        // In plugin order: tooltips and the overlay renderer come last and must draw last.
+        const single = new Set(this.implementing("widgetOverlay")), several = new Set(this.implementing("widgetOverlays"));
         const overlays: WidgetOverlay[] = [];
-        for (const plugin of this.implementing("widgetOverlay")) if (plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
-        for (const plugin of this.implementing("widgetOverlays")) overlays.push(...plugin.widgetOverlays!());
+        for (const plugin of this.plugins) {
+            if (single.has(plugin) && plugin.widgetOverlay) overlays.push(plugin.widgetOverlay);
+            if (several.has(plugin)) overlays.push(...plugin.widgetOverlays!());
+        }
         return overlays;
     }
 
@@ -913,12 +907,14 @@ export class ClientPluginManager {
         }
     }
 
-    objectSettings(): { smoothLocAnimations: boolean; smoothLocAnimationSteps: number } | undefined {
+    /** What every scene build takes along. */
+    objectSettings(): { smoothLocAnimations?: boolean; smoothLocAnimationSteps?: number; hiddenLocs?: ReadonlySet<string> } | undefined {
+        const hiddenLocs = this.hiddenLocs();
         for (const plugin of this.implementing("objectSettings")) {
             const settings = plugin.objectSettings!();
-            if (settings) return settings;
+            if (settings) return hiddenLocs ? { ...settings, hiddenLocs } : settings;
         }
-        return undefined;
+        return hiddenLocs && { hiddenLocs };
     }
 
     smoothsPlayer(seqId: number): boolean {
@@ -983,6 +979,12 @@ export class ClientPluginManager {
     locOutlines(): LocOutline[] {
         const outlines: LocOutline[] = [];
         for (const plugin of this.implementing("locOutlines")) outlines.push(...plugin.locOutlines!());
+        return outlines;
+    }
+
+    playerOutlines(): PlayerOutline[] {
+        const outlines: PlayerOutline[] = [];
+        for (const plugin of this.implementing("playerOutlines")) outlines.push(...plugin.playerOutlines!());
         return outlines;
     }
 

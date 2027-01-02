@@ -1,0 +1,10 @@
+{
+  "item": "Raids/Chambers of Xeric",
+  "note": "2027-01-01, issue #10529 (branch fix/coloured-npc-immunities): Vespula's Abyssal portal (7533) can no longer be poisoned or envenomed. Seven NPCs whose cache names carry a colour tag (7533, 7568, 11751, 12334, 16653, 16662, 16676) now have the Wiki's stats and immunities, imported from osrsreboxed-db; the Inert Guardian (16662) also can't be frozen. The Blade (16676) keeps its +12.5% combat XP, now set by Ocellus' room, as the formula would give 25% on its 100,000 hitpoints there. From the formula the Obelisk (11751) now gives +5% combat XP at 260 hitpoints and the Animated Sword (16653) +2.5%. Verified with server/tests/npc-poison-immunity.test.cjs, combat-xp-bonus.test.cjs and tfa-ocellus-soul-fragment-heal.test.cjs, not in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-status-immunities.json",
+    "server/data/definitions/monsters-complete.json",
+    "server/data/definitions/npc-combat-xp-bonuses.json",
+    "server/tests/npc-poison-immunity.test.cjs"
+  ]
+}

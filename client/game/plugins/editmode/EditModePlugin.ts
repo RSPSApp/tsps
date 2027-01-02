@@ -1,3 +1,4 @@
+import { hasValidCoverage, zoneContains } from "./WorldZoneGeometry";
 import { areaPasteEdits, oversizedRegionPacks } from "./RegionPack";
 import type { Camera } from "../../Camera";
 import { planAreaStamp, previewAreaStamp, stampSize, type AreaStamp, type AreaStampOptions } from "./AreaStamp";
@@ -35,6 +36,7 @@ import {
     type EditModeTool,
     type EditModeWorldDefinition,
     type EditModeBoundedWorldZone,
+    type ZoneResize,
 } from "./types";
 
 type EditModePluginListener = () => void;
@@ -315,8 +317,7 @@ export class EditModePlugin {
         const world = this.getWorldDefinitionForSave();
         if (world?.membersWorld !== false) return;
         const { x, y } = world.spawn;
-        if (!world.zones.some((zone) => zone.tags.includes("f2p") &&
-            (zone.minX === undefined || (x >= zone.minX && x <= zone.maxX && y >= zone.minY && y <= zone.maxY)))) {
+        if (!world.zones.some((zone) => zone.tags.includes("f2p") && zoneContains(zone, x, y))) {
             return "The spawn must be inside a Free-to-play zone.";
         }
     }
@@ -336,22 +337,27 @@ export class EditModePlugin {
             ? { zones: definition.zones } : {};
     }
 
-    resizeWorldZone(index: number, bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">): void {
+    resizeWorldZone(index: number, bounds: ZoneResize): void {
         const definition = this.world.definition;
         if (!definition || index < 0 || index >= definition.zones.length) return;
         const zones = [...definition.zones];
         const zone = zones[index];
-        if (zone.minX === undefined) return;
-        zones[index] = { ...zone, ...bounds };
+        if ("polygon" in bounds) {
+            if (!zone.polygon || !hasValidCoverage(bounds.polygon)) return;
+            zones[index] = { ...zone, polygon: bounds.polygon };
+        } else {
+            if (zone.minX === undefined) return;
+            zones[index] = { ...zone, ...bounds };
+        }
         this.world = { ...this.world, definition: { ...definition, zones } };
         this.worldDefinitionDirty = true;
         this.commit();
     }
 
-    addWorldZone(bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY">, tag: EditModeWorldDefinition["zones"][number]["tags"][number] = "pvp"): void {
+    addWorldZone(bounds: Pick<EditModeBoundedWorldZone, "minX" | "maxX" | "minY" | "maxY"> & { z?: number }, tag: EditModeWorldDefinition["zones"][number]["tags"][number] = "pvp"): void {
         const definition = this.world.definition;
         if (!definition) return;
-        this.world = { ...this.world, definition: { ...definition, zones: [...definition.zones, { ...bounds, z: this.config.heightLevel, tags: [tag] }] } };
+        this.world = { ...this.world, definition: { ...definition, zones: [...definition.zones, { ...bounds, z: bounds.z ?? this.config.heightLevel, tags: [tag] }] } };
         this.worldDefinitionDirty = true;
         this.setConfig({ [tag === "duel" ? "showDuelZones" : tag === "safe" ? "showSafeZones" : tag === "f2p" ? "showF2pZones" : tag === "pvp" ? "showPvpZones" : "showMultiCombatZones"]: true });
     }
@@ -396,6 +402,10 @@ export class EditModePlugin {
         } finally {
             this.undoRestoring = false;
         }
+    }
+
+    requiresObjectSpawns(): boolean {
+        return this.host?.requiresObjectSpawns?.(this.config.edits) ?? false;
     }
 
     exportObjectSpawns(saveToJson = this.config.saveObjectSpawns) {
@@ -1493,7 +1503,7 @@ export class EditModePlugin {
         return { sampled, steep, worst };
     }
 
-    alignEdge(edge: MapEdge, blend = 3): number {
+    alignEdge(edge: MapEdge, blend = 3): number | undefined {
         const edits: EditModeEdit[] = [];
         for (const { dx, dy, ...tile } of this.regionEdge(edge)) {
             const outside = this.host?.getTerrainHeight?.({ ...tile, tileX: tile.tileX + dx, tileY: tile.tileY + dy });
@@ -1508,8 +1518,7 @@ export class EditModePlugin {
                 if (next !== before) edits.push({ kind: "height", ...inside, locId: next, shape: 0, rotation: 0 });
             }
         }
-        this.commitEdits(edits, false);
-        return edits.length;
+        return this.commitEdits(edits, false) ? edits.length : undefined;
     }
 
     clearTileFlagOverlays(): void {
@@ -1770,7 +1779,7 @@ export class EditModePlugin {
                 }
                 const items = plan.items.length ? this.stampItemHistory?.(plan.items) : undefined;
                 if (plan.items.length && !items) throw new Error("Open Ground items before stamping item spawns");
-                this.commitEdits(plan.edits, false);
+                if (!this.commitEdits(plan.edits, false)) return;
                 if (items) {
                     if (!plan.edits.length) this.recordItemUndo(items);
                     else {
@@ -2548,8 +2557,21 @@ export class EditModePlugin {
     }
 
     /** `index`: where the edits go in the list (and so in the saved patch); the end by default. */
-    private commitEdits(edits: EditModeEdit[], applyImmediately = true, index = this.config.edits.length): void {
-        if (edits.length === 0) return;
+    private blocksPluginTerrain(edits: readonly EditModeEdit[]): boolean {
+        if (!this.host?.isPluginRegion) return false;
+        for (const edit of edits) {
+            if (edit.kind === "place" || edit.kind === "delete" || edit.kind.startsWith("npc")) continue;
+            const id = regionIdOf(edit.tileX, edit.tileY);
+            if (!this.host.isPluginRegion(id)) continue;
+            this.noticeListener?.(`Region ${id} has read-only plugin terrain. You can still edit objects and NPCs.`);
+            return true;
+        }
+        return false;
+    }
+
+    private commitEdits(edits: EditModeEdit[], applyImmediately = true, index = this.config.edits.length): boolean {
+        if (this.blocksPluginTerrain(edits)) return false;
+        if (edits.length === 0) return true;
         for (const edit of edits) {
             if (applyImmediately || edit.kind === "npc") this.dispatch(edit);
         }
@@ -2560,6 +2582,7 @@ export class EditModePlugin {
             if (entry) entry.rebuildOnly = true;
         }
         this.refreshSpecialRegions(edits, next, false, !applyImmediately);
+        return true;
     }
 
     private recordItemUndo(items: NonNullable<UndoEntry["items"]>): void {
@@ -2678,7 +2701,7 @@ export class EditModePlugin {
         const scatter = this.config.tool === "scatter";
         const edits = scatter ? this.scatterEdits(path, stroke) : this.terrainStrokeEdits(path, stroke);
         stroke.applied = stroke.path.length;
-        if (!edits.length) return;
+        if (!edits.length || this.blocksPluginTerrain(edits)) return;
         stroke.rebuildOnly = scatter || this.terrainBrush.action !== "overlay";
         for (const edit of edits) stroke.tileEdits.set(brushTileKey(edit), edit);
         if (!stroke.rebuildOnly) {

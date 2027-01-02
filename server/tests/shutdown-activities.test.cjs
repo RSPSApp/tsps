@@ -6,6 +6,7 @@ process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("shutdown-activities");
 require("./helpers/clean-hook-log.cjs");
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, beforeEach, afterEach, test } = require("node:test");
@@ -660,3 +661,43 @@ test("a TzHaar-Ket-Rak challenge with one of two Jads down: a stop called off le
   await ticks(4);
   assert.deepEqual([tokkul(client), savedAmount(client, I.TOKKUL)], [TOKKUL[1], TOKKUL[1]]);
 });
+
+for (const interruption of ["bank interface", "cancelled shutdown"]) {
+  test("Mage Arena: queued walk is cleared on a win interrupted by " + interruption, async t => {
+    const bank = [2541, 4717, 0];
+    const { player, name } = await enter({ at: bank, quests: { mage_arena_i: 5 } });
+    player.moveTo(new core.Location(3105, 3934, 0));
+    PM.updatePlayerZones(player);
+    await ticks(7);
+    const demon = [...World.getNpcs()].find(npc => npc?.getOwner() === player && npc.getId() === 1609);
+    assert.ok(demon);
+    demon.setHitpoints(0);
+    const queue = player.getMovementQueue();
+    queue.walkStep(1, 0);
+    assert.equal(queue.size(), 1);
+    const destination = new core.Location(...bank);
+    if (interruption === "bank interface") {
+      player.getPacketSender().sendInterface(12);
+    } else {
+      const cancellation = new Error("Intentional cancellation after saving");
+      const report = console.error;
+      t.mock.method(console, "error", (...args) => {
+        if (!args.includes(cancellation)) report(...args);
+      });
+      const reasons = [];
+      await Server.gracefulShutdown("test", "exit", {
+        afterPersist() { throw cancellation; },
+        onCancelled(reason) { reasons.push(reason); },
+      });
+      assert.deepEqual(reasons, [cancellation.message]);
+      assert.equal(Server.isShuttingDown(), false);
+      assert.ok(saves().load(name).getPosition().equals(destination));
+    }
+    await ticks(6);
+    assert.equal(queue.size(), 0);
+    assert.ok(player.getLocation().equals(destination));
+    assert.equal(player.getAttribute("quest.mage_arena_i.stage"), 6);
+    assert.ok(![...World.getNpcs()].includes(demon));
+    if (interruption === "bank interface") assert.equal(player.getInterfaceId(), 12);
+  });
+}

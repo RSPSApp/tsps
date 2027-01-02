@@ -8,6 +8,7 @@
  * It ends by closing its own chatbox alone. Another feature's box, menu or window stays and works as its own.
  */
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 
 /** Where every chatbox is mounted, a make menu (group 270) included. */
 const CHATBOX_TARGET = (162 << 16) | 568;
@@ -63,7 +64,8 @@ function createGuard(api) {
     const sender = player.getPacketSender(), current = ownedMount(sender);
     // Either end of a replacement can be ours, including the Apothecary's custom picker.
     // Direct dispatch has no metadata. A queued click on an absent group carries null.
-    if (clickedMount !== undefined && clickedMount !== current && (mounts.has(clickedMount) || current?.groupId === group)) {
+    const next = onNextLine(input);
+    if (!next && clickedMount !== undefined && clickedMount !== current && (mounts.has(clickedMount) || current?.groupId === group)) {
       input.handled = true;
     }
   }
@@ -190,6 +192,12 @@ function createGuard(api) {
     if (talk) talk.serial = player.getTeleportSerial();
   }
 
+  /** Lets go of the talk, for a scene that starts from its line. */
+  function release(player) {
+    const talk = talks.get(player);
+    if (talk?.owner) end(player, talk);
+  }
+
   /**
    * Every Continue comes through here before the dialogue under it hears of it. With the talk over, a Continue of its own
    * box closes that; one of another's box is left to that box, with no talk behind it to go on.
@@ -267,7 +275,7 @@ function createGuard(api) {
     api.onCustomEvent("npc-dialogue:choice", checkPick);
   }
 
-  return { play, showBox, carried, rememberBox, register };
+  return { play, showBox, carried, rememberBox, release, register, own };
 }
 
-module.exports = { createGuard };
+module.exports = { createGuard, covered };

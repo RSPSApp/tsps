@@ -136,7 +136,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     crandor: new Location(2835, 3235, 0),
     // Where the ruin entrance lands in the lair (rev242 capture tick 3436, after the intro).
     crandorLair: new Location(2833, 9658, 0),
-    crandorSurface: new Location(2833, 3256, 0),
+    // Beside the hole (rsprox 2951 tick 117, 1858 tick 20886).
+    crandorSurface: new Location(2834, 3258, 0),
   };
 
   /** Melzar's Maze plays "The Maze" on all three floors (rev242 capture); the map's own region track is Emperor. */

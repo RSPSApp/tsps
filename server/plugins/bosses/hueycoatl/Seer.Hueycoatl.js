@@ -8,7 +8,7 @@
 const Shared = require("./Shared.Hueycoatl");
 
 /** Her runs, as captured tile by tile. */
-const TO_BODY = Object.freeze([[1530, 3282], [1529, 3278], [1527, 3276]]);
+const TO_BODY = Object.freeze([[1530, 3282], [1530, 3280], [1529, 3278], [1527, 3276]]);
 const TO_GATE = Object.freeze([[1525, 3275], [1523, 3273], [1521, 3272], [1519, 3272], [1518, 3271]]);
 const TO_PILLARS = Object.freeze([[1516, 3271], [1512, 3271], [1510, 3272], [1510, 3284], [1508, 3286], [1506, 3288]]);
 const STEADY_TICKS = 5;
@@ -26,6 +26,8 @@ function seerOf(session) {
 function spawn(session) {
   const seer = session.spawnNpc(Shared.NPC.ARENA_SEER, Shared.SEER_TILE);
   seer.setMovementSteps(2);
+  // She runs straight through players standing on her route (captured: rsprox 3399 t862+5).
+  seer.setFlag("movement:ignore-clipping");
   return seer;
 }
 
@@ -87,8 +89,27 @@ function defeated(session) {
   say(session, "We did it! Well done!");
 }
 
-function remove(session) {
-  session.removeNpc(session.fight?.seer);
+/**
+ * Forced down the mountain with everyone else at the reset (+50): she telejumps to her post at
+ * (1530, 3284) with human_knockdown_loop, says "Oof!" and gets up a tick later, the same NPC
+ * (rsprox 237/04052 t242-243, 235/03399 t1479-1480 and the Wiki transcript). False when she is
+ * gone, so the caller spawns a fresh seer instead.
+ */
+function knockBack(session) {
+  const seer = seerOf(session);
+  if (!seer) return false;
+  seer.getMovementQueue().reset();
+  // telejump, not moveTo: a plain moveTo needs placement and World.updateLocalNpcs drops her for
+  // this tick — the very tick that should show the knockdown and the "Oof!".
+  seer.telejump(session.tile(Shared.SEER_TILE));
+  seer.performAnimation(new core.Animation(Shared.SEQ.KNOCKDOWN));
+  say(session, "Oof!");
+  session.schedule(1, () => {
+    if (session.fight?.seer === seer && seer.isRegistered()) {
+      seer.performAnimation(new core.Animation(Shared.SEQ.GETUP));
+    }
+  });
+  return true;
 }
 
 function attach(pluginApi) {
@@ -96,5 +117,5 @@ function attach(pluginApi) {
 }
 
 module.exports = {
-  attach, spawn, say, runToBody, bodyLine, tailLine, runToPillars, orb, light, charge, stopCharging, defeated, remove,
+  attach, spawn, say, runToBody, bodyLine, tailLine, runToPillars, orb, light, charge, stopCharging, defeated, knockBack,
 };

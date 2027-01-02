@@ -106,12 +106,17 @@ function placeBase(player, kind, centre) {
   player.getPacketSender().sendVarbit(Data.VARBIT.BUSY, 0);
   if (player.isRegistered?.() === false || !player.getLocation().equals(centre) || refusal(player, kind)) return;
   const sw = centre.transform(-1, -1);
-  const recovered = player.getAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE);
+  // The balls of several lost cannons can be more than one holds: the rest wait for the next.
+  const recovered = Cannon.recoveredAmmo(player);
+  const capacity = Cannon.capacity(player);
+  const steel = Math.min(recovered.steel, capacity);
+  const granite = Math.min(recovered.granite, capacity - steel);
   const cannon = {
-    owner: player.getUsername(), player, kind, sw, centre, area: player.getPrivateArea?.() ?? null, stage: 0, steel: recovered?.steel ?? 0, granite: recovered?.granite ?? 0,
+    owner: player.getUsername(), player, kind, sw, centre, area: player.getPrivateArea?.() ?? null, stage: 0, steel, granite,
     direction: 0, firing: false, firedAt: 0, age: 0, broken: false, gone: false, object: null, setupTime: 0,
   };
-  player.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, null);
+  const left = { steel: recovered.steel - steel, granite: recovered.granite - granite };
+  player.setAttribute(Cannon.RECOVERED_AMMO_ATTRIBUTE, left.steel || left.granite ? left : null);
   Cannon.cannons.set(cannon.owner, cannon);
   addPart(cannon);
   runOff(player, cannon);

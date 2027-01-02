@@ -82,7 +82,7 @@ function methodClass() {
     }
 
     attackDistance() {
-      return 10;
+      return Common.SPINOLYP_DISTANCE;
     }
 
     attackSpeed() {

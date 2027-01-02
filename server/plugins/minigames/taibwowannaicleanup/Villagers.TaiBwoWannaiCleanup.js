@@ -19,6 +19,7 @@
  */
 const Common = require("./Common.TaiBwoWannaiCleanup");
 const { startTranscript } = require("../../quests/QuestRuntime");
+const { onNextLine } = require("../../world/NextLine");
 const Favour = require("./Favour.TaiBwoWannaiCleanup");
 
 const { ATTR } = Common;
@@ -132,7 +133,7 @@ function talkTo(event) {
   const npcId = Common.core.CacheDefinitions.getNpcId(villager.npc);
   const offer = Common.action(player, player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    villageLine(new NpcDialogue(0, npcId, Common.message(villager.first && Common.progress(player) < Common.data.progress.claimed ? "firstClaim" : "claim"))),
+    villageLine(new NpcDialogue(0, npcId, Common.message(villager.first && Common.progress(player) < Common.data.progress.claimed ? "firstClaim" : "claim")), {}),
     new ActionDialogue(1, { execute: () => !Common.interrupted(player, offer) && grant(player, villager) }),
   ));
   return true;
@@ -272,23 +273,25 @@ function answerCondition(event) {
 // Native chatboxes bypass interface:opened. Remember every page when it is
 // sent, even if another dialogue replaces it before its first reply arrives.
 const CHATBOX = (162 << 16) | 568;
-const mounts = new WeakSet();
+/** Mount -> the talk it is a line of. Most of these talks have no owner. */
+const mounts = new WeakMap();
 const menuMounts = new WeakSet();
 const offers = new WeakMap();
 
-function villageLine(dialogue) {
+function villageLine(dialogue, talk) {
   const send = dialogue.send.bind(dialogue);
   dialogue.send = player => {
     send(player);
     const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-    if (mount) mounts.add(mount);
+    if (mount) mounts.set(mount, talk);
   };
   return dialogue;
 }
 
 function trackLine(event) {
   if (!villagerNamed(event)) return;
-  event.onPage = villageLine;
+  // One object throughout one transcript.
+  event.onPage = dialogue => villageLine(dialogue, event.startedOn ?? {});
   const before = event.before;
   event.before = () => {
     before?.();
@@ -321,7 +324,8 @@ function checkContinue(input) {
     : packet.type === "widget_action" ? packet.groupId : -1;
   if (group !== 231 && group !== 217 && group !== 229) return;
   const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-  if (clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount) || mounts.has(mount))) {
+  const next = onNextLine(input, mounts.get(mount));
+  if (!next && clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount) || mounts.has(mount))) {
     input.handled = true;
   } else if (mounts.has(mount) && player.isLeavingWorld?.()) {
     input.handled = true;

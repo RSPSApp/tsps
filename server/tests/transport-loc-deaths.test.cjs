@@ -9,7 +9,7 @@ const h = require("./quest-capture-harness.cjs");
 
 /**
  * [name, loc, its tile, option, the tile it is clicked from, its landing]. The option is a number on a loc whose
- * options come with the player's own state; the landing is given where it is only a tile or two away.
+ * options come with the player's own state; the landing is given where it is only a tile or two away, or is a recorded one.
  */
 const WAYS = [
   ["Ladder, Climb-down", 10042, [2833, 3542], "Climb-down", [2832, 3542, 0]],
@@ -30,7 +30,7 @@ const WAYS = [
   ["Chasm, Use", 21035, [2657, 10423], "Use", [2656, 10423, 0]],
   ["Avalanche, Use", 21158, [2638, 4011], "Use", [2637, 4011, 1]],
   ["Door, Open", 21170, [2643, 4032], "Open", [2642, 4032, 1]],
-  ["Door, Open (21171)", 21171, [2658, 10370], "Open", [2658, 10371, 0]],
+  ["Door, Open (21171)", 21171, [2658, 10370], "Open", [2658, 10371, 0], [2638, 4009, 1]],
   ["Crack, Use", 21245, [2631, 4013], "Use", [2630, 4013, 1]],
   ["Wilderness Ditch", 23271, [2951, 3521], "Cross", [2951, 3520, 0]],
   ["Rope, Climb-up", 2352, [3352, 9752], "Climb-up", [3351, 9752, 0]],
@@ -211,4 +211,14 @@ for (const way of WAYS) test(`a death on the way: ${way[0]}`, async (t) => {
     h.ticks(f, LONGEST);
     assert.equal(carried(home, tileOf(f.player)), false, `died on tick ${death}: carried on after the respawn, to ${tileOf(f.player)}`);
   }
+});
+
+test("the penguins' door says the player has left as it is opened, three ticks before they land", async (t) => {
+  const way = WAYS.find(([name]) => name === "Door, Open (21171)");
+  const f = await click(t, way);
+  // A game message: PacketSender.sendMessage's, not one with a type of its own.
+  const told = () => f.messages.filter(({ text }) => text === "You exit the secret lair.").map(({ tick, type }) => [tick, type]);
+  let landed = 0;
+  for (let n = 1; n <= LONGEST && !landed; n++) { h.tick(f); if (same(tileOf(f.player), way[5])) landed = f.tick; }
+  assert.deepEqual(told(), [[landed - 3, undefined]]);
 });

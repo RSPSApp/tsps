@@ -52,7 +52,7 @@ class FightTypeClass {
         private readonly childId: number,
         private readonly bonusType: number,
         private readonly style: FightStyle,
-        private readonly attackSound: Sound,
+        private readonly attackSound: Sound | null,
         private readonly rapid: boolean,
         private readonly npcAnimation: number = -1,
     ) {}
@@ -65,7 +65,7 @@ class FightTypeClass {
                 definition.childId,
                 ATTACK_TYPE_BY_NAME[definition.attackType] ?? ATTACK_CRUSH,
                 STYLE_BY_NAME[definition.style] ?? FightStyle.ACCURATE,
-                (Sound as any)[definition.sound] ?? Sound.WEAPON,
+                definition.sound === null ? null : (Sound as any)[definition.sound] ?? Sound.WEAPON,
                 definition.rapid === true,
                 definition.npcAnimation ?? -1,
             );
@@ -180,7 +180,8 @@ class FightTypeClass {
         }
     }
 
-    public getAttackSound(): Sound {
+    /** Null for a style that makes no sound. */
+    public getAttackSound(): Sound | null {
         return this.attackSound;
     }
 

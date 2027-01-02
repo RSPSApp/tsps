@@ -23,6 +23,8 @@ const KINDS = {
 };
 
 const ATTACK_SPEED = 5;
+/** From an attack to the scream of a new style, whatever its style and distance (rsprox 237/1150, 1156, 1157: 120 of 120). */
+const STYLE_CHANGE_TICKS = 2;
 /** Not on the Wiki: how far it casts and throws from. */
 const RANGED_DISTANCE = 7;
 /** Not on the Wiki: ticks in Melee without reaching its target before it changes style. */
@@ -96,7 +98,7 @@ const MONKEY_MADNESS_II = "monkey_madness_ii";
 const CAVERN = { minX: 2050, maxX: 2167, minY: 5640, maxY: 5695, z: 0 };
 
 module.exports = {
-  DEMONIC_FAMILIES, DEMONIC_IDS, TORTURED_IDS, STYLES, KINDS, ATTACK_SPEED, RANGED_DISTANCE,
+  DEMONIC_FAMILIES, DEMONIC_IDS, TORTURED_IDS, STYLES, KINDS, ATTACK_SPEED, STYLE_CHANGE_TICKS, RANGED_DISTANCE,
   UNREACHABLE_TICKS, STYLE_CHANGE_SHOUT, PRAYER_SWITCH_HITS, PRAYER_SWITCH_DAMAGE, SEQ, RANGED,
   MAGIC, MELEE_SOUND, BOULDER, MONKEY_MADNESS_II, CAVERN,
 };

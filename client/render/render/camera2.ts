@@ -136,6 +136,7 @@ import {
 import type { TileMarkersPluginConfig } from "../../game/plugins/tilemarkers/types";
 import { computeRoofPlaneLimit } from "../../game/roof/RoofVisibility";
 import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { placeWithoutFreeCamera } from "../../game/camera/FreeCamera";
 import { playerFootprint } from "../../game/scene/ActorFootprint";
 import {
     BridgePlaneStrategy,
@@ -224,6 +225,7 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
             px = cameraTarget.x;
             py = cameraTarget.y;
         }
+        const free = cameraTarget?.height !== undefined;
         const playerX = px / 128;
         const playerZ = py / 128;
 
@@ -254,10 +256,10 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
         const onWorldEntity = host.getControlledPlayerWorldViewId() >= 0;
         // Pitch pressure eases on the client-cycle timebase like the focal point;
         // per-frame easing would converge several times faster than OSRS at high refresh rates.
-        if (!onWorldEntity) {
+        if (!onWorldEntity && !free) {
             host.updateCameraTerrainPitchPressure(focalSubX, focalSubZ, basePlane, smoothingCycles);
         } else {
-            // On a world entity (ship) the deck is flat; let pressure decay to the minimum
+            // On a world entity (ship) the deck is flat, and a free camera doesn't mind hills; let pressure decay to the minimum
             // so it doesn't artificially restrict the camera pitch.
             for (let i = 0; i < smoothingCycles; i++) {
                 const current = host.cameraTerrainPitchPressure | 0;
@@ -270,21 +272,24 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
         const targetZ = focalSubZ / 128;
 
         const camera = host.osrsClient.camera;
+        // A plugin's camera goes first, and the free one ends.
+        const player = (free && placeWithoutFreeCamera(host.osrsClient, host.mapManager, playerEcsIndex)) || { x: playerX, z: playerZ, plane: basePlane, ground: playerHeightSample };
         if (
             host.osrsClient.clientPlugins.handleCameraFollow({
                 camera,
-                playerX,
-                playerY: playerHeightSample.valid ? playerHeightSample.height : undefined,
-                playerZ,
-                plane: basePlane,
+                playerX: player.x,
+                playerY: player.ground.valid ? player.ground.height : undefined,
+                playerZ: player.z,
+                plane: player.plane,
                 groundHeightAt: (x, z) => {
-                    const sample = sampleBridgeHeightForWorldTile(host.mapManager, x, z, basePlane,
+                    const sample = sampleBridgeHeightForWorldTile(host.mapManager, x, z, player.plane,
                         BridgePlaneStrategy.RENDER);
                     return sample.valid ? sample.height : undefined;
                 },
                 collisionFlagAt: (plane, tileX, tileY) => host.osrsClient.renderer.getCollisionFlagAt(plane, tileX, tileY),
             })
         ) {
+            if (free) host.osrsClient.freeCamera.setActive(false);
             return;
         }
         camera.nearClip = NATIVE_NEAR_CLIP;
@@ -350,12 +355,12 @@ function followPlayer(host: WebGLOsrsRendererHost, deltaTime?: number, timeSec?:
 
         // If height data isn't valid yet (map not loaded), skip Y updates entirely.
         // This prevents the camera from snapping to height=0 then jumping when data loads.
-        if (!playerHeightSample.valid) {
+        if (!playerHeightSample.valid && !free) {
             return;
         }
 
         const focusHeightTiles = (host.osrsClient.camFollowHeight | 0) / 128.0;
-        const targetY = playerHeightSample.height - focusHeightTiles;
+        const targetY = cameraTarget?.height ?? playerHeightSample.height - focusHeightTiles;
         camera.setFocalPoint(targetX, targetY, targetZ);
         // Camera Y is purely the orbit position around the focal point; terrain clipping is
         // handled by the pitch clamp pressure, never by raising the camera off its orbit.

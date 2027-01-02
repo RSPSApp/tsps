@@ -134,7 +134,9 @@ const TRIPS = {
     attributes: { "quest.swan_song.bones-given": 7, "quest.swan_song.crafter-told": 1 }, picks: [/spoken to the master crafter/], once: true },
   "Lletya from the valley": { npc: [8897, 3051, 4486, 0], at: [3051, 4485, 0], op: "Talk-to", stages: { song_of_the_elves: 120 }, attributes: { "quest.song_of_the_elves.valley-figure": true }, picks: ["Beautiful."], to: [2333, 3172, 0] },
   "Burthorpe from the Sphinx": { npc: [4209, 3300, 2784, 0], at: [3300, 2783, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 6 }, worn: [CATSPEAK], picks: [/^Ask/, /^View/, /teleport me/] },
-  "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [] },
+  "Burthorpe after Bob's voyage": { npc: [8034, 3186, 3423, 0], at: [3186, 3422, 0], op: "Talk-to", stages: { a_tail_of_two_cats: 50, dragon_slayer_ii: 0 }, worn: [CATSPEAK], picks: [],
+    // From tick 6 the scene is a copy of the map, which a death leaves for Unferth's house: tail-of-two-cats-holiday.
+    deaths: [1, 2, 3, 4, 5] },
   "Dondakan's mine": { npc: [4891, 2822, 10167, 0], at: [2822, 10166, 0], op: "Talk-to", with: (f) => { wear(f, "HEAD_SLOT", GOLD_HELMET); evenly(f); }, picks: [/shoot me/], ticks: 80 },
   "mansion by the directions": { read: [DIRECTIONS, "Read"], at: [2563, 3320, 0], stages: { ratcatchers: 4 }, items: [GROWN_CAT], picks: [/^Follow/], to: [2848, 5064, 0] },
   "West Ardougne, the first time": { npc: [8804, 2559, 3266, 0], at: [2559, 3265, 0], op: "Talk-to", stages: { biohazard: 4 }, with: (f) => wear(f, "HEAD_SLOT", GAS_MASK), picks: [/let'?s do it/i] },
@@ -148,7 +150,8 @@ const TRIPS = {
     // From tick 5 the scene is a copy of the map, which a death leaves for the headquarters: quest-scene-return-state.
     deaths: [1, 2, 3, 4] },
   "Keldagrim, without the scene": { npc: [2432, 2842, 10129, 0], at: [2842, 10128, 0], op: "Talk-to", stages: { giant_dwarf: 0 }, with: able, once: true, picks: [/deal/, "Yes.", /^Skip/] },
-  "Keldagrim from Thurgo": { npc: [4733, 3001, 3144, 0], at: [3001, 3143, 0], op: "Talk-to", stages: { giant_dwarf: 20 }, items: [AXE, IRON_BAR, REDBERRY_PIE, SAPPHIRE, SAPPHIRE, SAPPHIRE], picks: [/axe/, /redberry pie/, /axe/, /^Return/], once: true },
+  // He works on the axe first, and holds the player meanwhile.
+  "Keldagrim from Thurgo": { pauses: true, npc: [4733, 3001, 3144, 0], at: [3001, 3143, 0], op: "Talk-to", stages: { giant_dwarf: 20 }, items: [AXE, IRON_BAR, REDBERRY_PIE, SAPPHIRE, SAPPHIRE, SAPPHIRE], picks: [/axe/, /redberry pie/, /axe/, /^Return/], once: true },
   "the Hollows": { obj: [6969, 3523, 3284], at: [3522, 3285, 0], option: "Board", picks: [() => pause(219, 1, 1)], cost: 10, to: [3498, 3380, 0], ticks: 60 },
   "airship platform": { npc: [6811, 2801, 2707, 0], at: [2801, 2706, 0], op: "Talk-to", stages: { monkey_madness_ii: 80 }, picks: [/going on/, /platform\?/, /visit/] },
   "Grand Tree from Zooknock": { npc: [7113, 2130, 5646, 0], at: [2130, 5645, 0], op: "Talk-to", stages: { monkey_madness_ii: 170 }, items: [GREEGREE], picks: ["Yes."], to: [2465, 3496, 0] },
@@ -264,9 +267,11 @@ async function click(f, trip, before = () => {}) {
   const from = place(f).join();
   const picks = [...trip.picks];
   let clicks = 0;
-  for (let idle = 0; clicks < 90 && idle < 5;) {
-    if ((f.player.getMovementQueue().isMovementBlocked() || place(f).join() !== from) && !(trip.movesMidTalk && showing(f))) break;
+  for (let idle = 0; clicks < 90 && idle < (trip.pauses ? 12 : 5);) {
+    const blocked = f.player.getMovementQueue().isMovementBlocked();
+    if (((blocked && !(trip.pauses && picks.length)) || place(f).join() !== from) && !(trip.movesMidTalk && showing(f))) break;
     const line = h.shown(f);
+    if (trip.pauses && blocked && !line) { idle++; h.tick(f); continue; }
     if (!line && !showing(f)) { idle++; h.tick(f); continue; }
     idle = 0;
     if (before(clicks) === false) return clicks;

@@ -1,0 +1,44 @@
+{
+  "item": "Quests/Bone Voyage",
+  "note": "2027-01-01, Bone Voyage at sea. The bar and the bearing step together, every four ticks with full sails, eight with half and twelve with lowered ones, by the sails set at the step before. The barge lands one step after the bar fills. The crew's first box opens on the barge at sea and the Junior Navigator speaks two ticks after the second; a click on the world in either wait does nothing, one in the inventory works and ends the briefing. A player who dies after the bar fills stays where they respawn, also after logging in again, and the quest completes. All four tasks remain done.",
+  "implementedIn": [
+    "server/tests/bone-voyage-sailing.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "barge-sailing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:abbde8cdc9d8490abb20892c39cdb62c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 409",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Set-off: answer at t2330, fade t2331, barge and first box t2334, fade in t2343, Junior Navigator t2345, controls 604 and overlay 603 t2401.",
+              "A click on the barge controls at t2344, before the Junior Navigator speaks, does nothing.",
+              "With script 1993 at throttle 1, varbit 5798 and the bearing change every eight ticks from t2408 to t2688. Both panels close at t2696, script 1996 runs at t2699 and varbit 5795 reaches 50 at t2702."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/abbde8cdc9d8490abb20892c39cdb62c/?from=2520&to=2712"
+          }
+        ],
+        "uncovered": [
+          "The wait before the landing with lowered sails (12 ticks), and after a change of the sails since the last step, is inferred from half and full sails.",
+          "The steps after a change of the sails, and lowered sails (a step and a move of the bearing every 12 ticks), come from a private revision 242 capture (local 1002275): no public recording found.",
+          "A click in the inventory during the two waits of the briefing: no recording found.",
+          "That a click on the world does nothing in the three ticks before the crew's first box is inferred from the wait before the Junior Navigator speaks.",
+          "A death while the barge comes in: no public recording found.",
+          "The wind, the rudder's strength, Abort and a lost voyage: no public recording found.",
+          "Live turns varbit 5795 to 35 when the barge is reached, ours at the answer (rsprox.com abbde8cd t2334).",
+          "Live opens the controls on the briefing's last Continue, ours a tick later (rsprox.com abbde8cd t2401).",
+          "Seven of the 17 losses in the recording pass without a call, ours always has one (rsprox.com abbde8cd t2424-2624).",
+          "Live keeps varbit 12393 at 1 from the talk before the set-off to the end of the trip, ours does not send it (rsprox.com abbde8cd t2306-2713).",
+          "The Junior Navigator says \"unconscious\" on live, \"unconcious\" in ours (rsprox.com abbde8cd t2349)."
+        ]
+      }
+    ]
+  }
+}

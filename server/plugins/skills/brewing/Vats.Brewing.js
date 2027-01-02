@@ -18,8 +18,9 @@
  * - The barrel: Check, eight beer glasses (one a use) or calquat kegs of up to four pints each.
  *
  * Kelda stout is Forgettable Tale's brew in the Keldagrim vat, on its own timer. Its events:
- * - "brewing:quest-brew" { player, brewery, brew, allow, refusal, durationMs }: asked when its ingredient
- *   goes in; the quest sets `allow` and the brew time, or a `refusal` line.
+ * - "brewing:quest-brew" { player, brewery, brew, allow, refusal, durationMs, secondStageMs }: asked when its
+ *   ingredient goes in, where the quest sets `allow` or a `refusal` line, and again when the yeast does, for the
+ *   brew time and when brewing_2 shows (halfway when it does not say).
  * - "brewing:brewed" { player, brewery, brew } when it has fermented, "brewing:valve" { player, brewery, brew }
  *   when the valve moves it to the barrel, "brewing:poured" { player, brewery, brew, itemId } when a glass
  *   takes it.
@@ -126,8 +127,8 @@ function outcome(brew, stuff) {
 
 /**
  * Brings each of the player's brews up to `now`: an ale's growth ticks (brewing_2 after the first, the
- * outcome after the last) and a quest brew's timer (brewing_2 halfway, Ours: so both of the cache's
- * brewing stages show during the 15 minutes; done at its end). An ale
+ * outcome after the last) and a quest brew's timer (brewing_2 at `halfAt`, done at `doneAt`, both set with
+ * the yeast). An ale
  * started at another growth rate first takes this one: the rest of its current tick and the ticks after
  * it run at the new speed (Farming's applyGrowthRate does the same for its patches).
  */
@@ -374,11 +375,16 @@ function pluralName(brew, itemName) {
   return /s$/.test(name) || /dust$/.test(name) ? name : `${name}s`;
 }
 
+function askQuest(player, brewery, brew) {
+  const request = { player, brewery: brewery.key, brew: brew.key, allow: false, refusal: null, durationMs: null, secondStageMs: null };
+  Common.api.emitCustomEvent("brewing:quest-brew", request);
+  return request;
+}
+
 /** A quest's brew (Kelda stout): the quest allows it, and its vat values are the Keldagrim vat's own. */
 function addQuestIngredient(player, brewery, brew, event) {
   const { ItemDefinition } = core();
-  const request = { player, brewery: brewery.key, brew: brew.key, allow: false, refusal: null, durationMs: null };
-  Common.api.emitCustomEvent("brewing:quest-brew", request);
+  const request = askQuest(player, brewery, brew);
   if (request.refusal) return refuse(player, request.refusal);
   if (!request.allow || brewery.key !== brew.brewery) {
     event.handled = false;
@@ -394,6 +400,7 @@ function addQuestIngredient(player, brewery, brew, event) {
     play: () => sprinkle(player),
     commit: (entry) => {
       take(player, brew.ingredientId, brew.amount);
+      // Only for a yeast the quest no longer answers.
       entry.brewMs = Number(request.durationMs) > 0 ? request.durationMs : null;
       Common.setVat(player, brewery, entry, brew.vat);
       Common.itemBox(player, brew.ingredientId, TEXT.ingredient(itemName));
@@ -411,8 +418,9 @@ function addYeast(player, brewery) {
       take(player, I.ALE_YEAST, 1, I.POT);
       const now = Date.now();
       if (contents.brew === Common.keldaBrew()) {
-        const duration = Number(entry.brewMs) > 0 ? entry.brewMs : 0;
-        entry.halfAt = now + Math.floor(duration / 2);
+        const { durationMs, secondStageMs } = askQuest(player, brewery, contents.brew);
+        const duration = [durationMs, entry.brewMs].find((ms) => Number(ms) > 0) ?? 0;
+        entry.halfAt = now + (secondStageMs > 0 && secondStageMs < duration ? secondStageMs : Math.floor(duration / 2));
         entry.doneAt = now + duration;
       } else {
         const clock = growthClock(player, now);

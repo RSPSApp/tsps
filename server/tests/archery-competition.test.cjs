@@ -94,6 +94,7 @@ function player({ ranged = 60, coins = 1000, arrows = 0, weapon = 841, at = IN_P
       getCurrentLevel: (skill) => (skill === CORE.Skill.RANGED ? ranged : 1),
       addExperiences: (_, xp) => { p.xp += xp; },
     }),
+    getMovementQueue: () => ({ isMovementBlocked: () => false, getBlockMovementGeneration: () => 0 }),
     getPacketSender: () => ({
       sendInterfaceRemoval() {},
       sendConfig: (id, value) => { p.varps[id] = value; },

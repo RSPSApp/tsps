@@ -15,8 +15,7 @@
  * - Phantom Muspah Manipulator: all three of those. It also fails, with no line, when an attack
  *   reaches the player without its protection prayer on, whatever it deals (Wiki).
  * - Versatile Drainer: three different sources drained the prayer shield. Smite, enchanted sapphire
- *   bolts and the Ancient mace's special do here; the corruption spells, the Wiki's fourth, only
- *   work on players on this server.
+ *   bolts, the Ancient mace's special and the corruption spells do here.
  * - More than just a ranged weapon: every point of damage came from a salamander, on the shield too.
  * - Essence Farmer: ten kills in one stay in the lair.
  */

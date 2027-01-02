@@ -31,6 +31,8 @@ function player(t, attack = 81) {
   t.mock.method(p, 'getSession', () => ({ sendClientPacket: () => true, write() {} }));
   p.messages = [];
   t.mock.method(p, 'sendMessage', (text) => p.messages.push(text));
+  p.sounds = []; // each private sound, with how many lines had come by then
+  t.mock.method(p.getPacketSender(), 'sendSoundEffect', (id) => { p.sounds.push([id, p.messages.length]); return p.getPacketSender(); });
   p.getSkillManager().setMaxLevel(core.Skill.ATTACK, 81);
   p.getSkillManager().setCurrentLevel(core.Skill.ATTACK, attack, false);
   p.setLocation(new core.Location(AT.x, AT.y, 0));
@@ -104,6 +106,7 @@ test('a landed cast lowers Attack 81 -> 76 on its tick, holds the player as it l
   assert.deepEqual(p.messages, ['You feel weakened.']);
   tick();
   assert.deepEqual(p.messages, ['You feel weakened.', druid._test.FADE_MESSAGE], 'the fade line 6 ticks after the cast');
+  assert.deepEqual(p.sounds.filter(([id]) => id === 2380), [[2380, 2]], 'with bell1, once');
 });
 
 test('from three tiles the hold lands two ticks after the cast', (t) => {

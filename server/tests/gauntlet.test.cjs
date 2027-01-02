@@ -1757,6 +1757,25 @@ test('the stomp: its line and sounds at once, the damage 2 ticks on (rsprox 3276
   }
 });
 
+// rsprox 3276: 4,456 tile changes, each a loc_add_change with no loc_del. The client can show that without a rebuild.
+test('a floor tile changes colour in one send, with no removal', (t) => {
+  const { World } = require('../dist/game/World');
+  const { player, run, fight } = duel('Painter');
+  try {
+    fight.stop();
+    const sent = [], sender = player.getPacketSender();
+    sender.sendObject = (object) => { sent.push(['add', object.getId()]); return sender; };
+    sender.sendObjectRemoval = (object) => { sent.push(['remove', object.getId()]); return sender; };
+    t.mock.method(player, 'getPacketSender', () => sender);
+    t.mock.method(World, 'forEachNetworkPlayer', (send) => send(player));
+    for (const look of [1, 2, 0]) fight.setFloor(5, 5, look);
+    assert.deepEqual(sent, [['add', 36150], ['add', 36151], ['add', 36149]]);
+  } finally {
+    t.mock.restoreAll();
+    run.end('exit', { fade: false });
+  }
+});
+
 test('the floor: blue for 8 / 6 / 4 ticks (corrupted 7 / 5 / 3), the first a tick more, orange for twice that, then the next at once', () => {
   for (const corrupted of [false, true]) {
     const { player, run, fight } = duel(corrupted ? 'DancerC' : 'Dancer', { corrupted });
@@ -2139,6 +2158,37 @@ test('a completed chest: shards and two (corrupted three) main rolls, the cape o
   assert.ok(lucky.some((item) => item.id === Rewards.ID.YOUNGLLEF), 'every tertiary item rolls on its own');
   assert.equal(Rewards.rollReward({ mode: 'regular', kind: 'junk' }, false, seeded(1)).length, 1);
   assert.equal(Rewards.rollReward({ mode: 'regular', kind: 'incomplete' }, false, seeded(1)).length, 1);
+});
+
+// Wiki, Reward Chest (The Gauntlet) Tertiary: the elite clue is 1/25 (regular) and 1/20
+// (corrupted), and 5% likelier with the Elite Combat Achievements tier (1/23 and 1/19).
+// Driven through the real chest delivery (openChest -> deliverChest -> eliteCaMet), with a
+// combat-achievements:tier stand-in like the Barrows chest test's: deleting that wiring
+// (or the tier question) makes the tiered deliveries miss the clue and fails here. Each
+// mode's draw lies inside its tiered odds but outside its base odds.
+test('the Elite Combat Achievements tier improves the chest elite clue odds', () => {
+  bindPrep();
+  const origEmit = Shared.api().emitCustomEvent;
+  Shared.api().emitCustomEvent = (name, event) => {
+    if (name === 'combat-achievements:tier') Object.assign(event, event.player?.caTiers?.[event.tier] ?? {});
+    return origEmit?.(name, event);
+  };
+  try {
+    for (const [mode, draw] of [['regular', 0.042], ['corrupted', 0.051]]) {
+      const lootOf = (eliteCa) => {
+        const player = fakePlayer(`Clue${mode}${eliteCa}`);
+        if (eliteCa) player.caTiers = { elite: { currentThresholdMet: true } };
+        Rewards.setReward(player, mode, 'completed');
+        Rewards.openChest(player, () => draw); TaskManager.process(); // the loot a tick after the open
+        assert.equal(Rewards.waitingReward(player), null, `${mode} chest delivered`);
+        return player.inventory.getAmount(Rewards.ID.CLUE_ELITE);
+      };
+      assert.equal(lootOf(false), 0, `${mode} clue misses at the base odds`);
+      assert.equal(lootOf(true), 1, `${mode} clue hits with the tier`);
+    }
+  } finally {
+    Shared.api().emitCustomEvent = origEmit;
+  }
 });
 
 test('points come from kills, crafting and cooking', () => {

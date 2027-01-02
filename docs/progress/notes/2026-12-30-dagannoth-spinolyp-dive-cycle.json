@@ -1,0 +1,16 @@
+{
+  "item": "Bosses/Dagannoth Kings",
+  "note": "2026-12-30, branch fix/gaps20-classic: spinolyps now match the captures' cycle and reach. They stay submerged 35 ticks (5947), 45 (5961) or 50 (5963), the exact peaks of 146/123/197 paired dive-to-emerge spans in rsprox 1856, 1863 and 3433; a dive and an emerge are bare transformations with no sequence (2866 is the death animation, 2864 never appears) and no emerge hop, the water wandering under and surfacing in place. Spinolyps spawned as suspicious water surface on the same cycle instead of staying water forever. Their attack range is the captured 15 tiles, not 10. Verified by server/tests/dagannoth-kings.test.cjs. Trigger chances (1/3 on damage, 1/7 after its own attacks) remain ReasonPS estimates.",
+  "implementedIn": [
+    "server/plugins/bosses/dagannothkings/Dive.Spinolyp.DagannothKings.js",
+    "server/tests/dagannoth-kings.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "removeUncovered": ["Spinolyp dive/re-emerge cadence is an unsourced estimate."]
+      }
+    ]
+  }
+}

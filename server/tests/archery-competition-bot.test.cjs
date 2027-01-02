@@ -20,8 +20,9 @@ before(async () => {
   PluginManager.spawnNpc({ id: judge.id, x: judge.x, y: judge.y, z: 0 }, "ArcheryCompetitionBot");
 });
 
-async function shoot(t, { seed, rounds, setup = {} }) {
+async function shoot(t, { seed, rounds, setup = {}, person = false }) {
   const s = await scenario(t, { at: [2663, 3430, 0], seed });
+  if (person) s.player.isPlayerBot = () => false;
   for (const part of Plan.expandSetup({ script: SCRIPT, params: {} })) applySetup(s.player, part, s.core);
   applySetup(s.player, setup, s.core);
   const carried = (name) => s.player.getInventory().getValidItems().filter((item) => item.getDefinition().getName() === name).reduce((sum, item) => sum + item.getAmount(), 0);
@@ -47,4 +48,12 @@ test("under the level the competition asks for, it does not pay", async (t) => {
   const { run, paid } = await shoot(t, { seed: 1, rounds: 1, setup: { skills: { ranged: 39 } } });
   assert.deepEqual(run.logs, ["The competition asks for 40 ranged"]);
   assert.equal(paid, 0);
+});
+
+test("run on a person, it plays as it does on a bot", async (t) => {
+  const { run, paid, tickets } = await shoot(t, { seed: 1, rounds: ROUNDS, person: true });
+  assert.equal(run.status, "finished", run.error);
+  assert.equal(run.logs.length, ROUNDS);
+  assert.equal(paid, ROUNDS * FEE);
+  assert.ok(tickets > 0);
 });

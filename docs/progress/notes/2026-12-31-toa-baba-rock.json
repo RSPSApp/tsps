@@ -1,0 +1,4 @@
+{
+  "item": "Raids/Tombs of Amascut",
+  "note": "2026-12-31, branch fix/toa-baba-rock: a raider behind cover no longer takes half of Ba-Ba's rock off somebody beside them, who takes all of it, as in rsprox.net 1852 tick 28034 (revision 227, Leagues V, before the update of 25 June 2025). A hit's highest damage isn't one too low any more where the product is whole (base 20 at raid level 305). Verified by server/tests/toa-baba-rock.test.cjs. Existing task statuses are unchanged."
+}

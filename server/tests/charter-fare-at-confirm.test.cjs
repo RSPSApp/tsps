@@ -189,7 +189,7 @@ test("one coin short at Yes charges nothing and says what it costs", (t) => {
   f.inv.setItem(0, new core.Item(I.COINS, fare - 1));
   click(f);
   assert.equal(f.inv.getAmount(I.COINS), fare - 1);
-  assert.match(f.p.getDialogueManager().getCurrent().getTitle(), /costs/);
+  assert.equal(f.p.getDialogueManager().getCurrent().getTitle(), "You need 1,600 coins to sail to Brimhaven.");
 });
 
 test("a normal double Yes with the fare unchanged charges once", (t) => {

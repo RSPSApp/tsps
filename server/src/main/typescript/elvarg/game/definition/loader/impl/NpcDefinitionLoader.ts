@@ -2,7 +2,7 @@ import fs = require("fs");
 import path = require("path");
 import { CacheDefinitions } from "../../../cache/CacheDefinitions";
 import { GameConstants } from "../../../GameConstants";
-import { NpcDefinition, NpcProjectileArc } from "../../NpcDefinition";
+import { NpcDefinition, NpcAgainstNpcs, NpcProjectileArc } from "../../NpcDefinition";
 import { DefinitionLoader } from "../DefinitionLoader";
 import { CombatType } from "../../../content/combat/CombatType";
 import { loadMeasuredRegenRates } from "../../../entity/impl/npc/NpcRegenRates";
@@ -62,8 +62,12 @@ type CombatAnimation = {
     projectile?: number;
     /** The spotanim the npc plays on its own tick when it fires a ranged shot (an arrow drawn on a bow). */
     launchGraphic?: number;
+    /** The height of that spotanim; 96, an archer's drawn arrow, when absent. */
+    launchGraphicHeight?: number;
     /** Its ranged shot's recorded flight, where it differs from the shared NPC arrow flight. */
-    projectileArc?: { startHeight?: number; endHeight?: number; angle?: number; progress?: number };
+    projectileArc?: NpcProjectileArc;
+    /** Its attack on another npc, where that was recorded differing from the one on a player. */
+    againstNpcs?: NpcAgainstNpcs;
     /** Ticks from the death animation to the death itself; 2 when absent. */
     deathTicks?: number;
     /** Ticks from removal to respawn; 25 when absent, 0 to disable. */
@@ -363,10 +367,11 @@ export class NpcDefinitionLoader extends DefinitionLoader {
     /** A `projectileArc` entry with its finite numbers only; null when it gives none. */
     public static projectileArc(source: any): NpcProjectileArc | null {
         if (!source || typeof source !== "object") return null;
-        const arc: Record<string, number> = {};
-        for (const key of ["startHeight", "endHeight", "angle", "progress"]) {
+        const arc: Record<string, number | true> = {};
+        for (const key of ["startHeight", "endHeight", "angle", "progress", "delay", "end", "perTile", "minEnd"]) {
             if (Number.isFinite(source[key])) arc[key] = source[key];
         }
+        if (source.hitsOnLandingTick === true) arc.hitsOnLandingTick = true;
         return Object.keys(arc).length ? Object.freeze(arc) as NpcProjectileArc : null;
     }
 
@@ -618,8 +623,12 @@ export class NpcDefinitionLoader extends DefinitionLoader {
             }
             if (Number.isInteger(launchGraphics[key])) {
                 definition.launchGraphicId = launchGraphics[key];
+                const height = animationFile.npcs?.[key]?.launchGraphicHeight;
+                if (Number.isInteger(height)) definition.launchGraphicHeight = height;
             }
             if (projectileArcs[key]) definition.projectileArc = projectileArcs[key];
+            const againstNpcs = animationFile.npcs?.[key]?.againstNpcs;
+            if (againstNpcs) definition.againstNpcs = Object.freeze({ ...againstNpcs });
 
             // A hand-set respawn wins, then the recorded one; the definition's 25 otherwise.
             const respawn = animationFile.npcs?.[key]?.respawn ?? capturedRespawns[key]?.ticks;

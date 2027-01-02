@@ -36,8 +36,6 @@ const OVERRIDES_FILE = "npc-drop-overrides.json";
 const CUSTOM_FILE = "npc-drops-custom.json";
 const MAX_STACK = 2147483647;
 const CURRENCY_IDS = new Set([995, 6529, 21555]);
-/** loottracker_add_loot (npc, key, obj, count); cache script 7192. */
-const LOOT_TRACKER_SCRIPT = 7192;
 /**
  * A monster's drop lasts 200 ticks, tradeable (rsprox_transcripts/224/01463.txt tick 3491: fiendish ashes and a bolt)
  * or not (242/920003.txt tick 14620: a mossy key; 242/920024.txt ticks 4153 and 6073: a hard clue's scroll box and an
@@ -86,6 +84,10 @@ const QUEST_REQUIREMENT_BY_ITEM = new Map([
   // Sunstone crystal: "always drops if the bank chest is not built and a crystal is not already
   // owned" (Wiki, Mad Angel); Fallen From Grace answers the verdict.
   [34032, { key: "fallen_from_grace", mode: "Owed" }],
+  // Ancient blood ornament kit: each awakened Forgotten Four boss answers
+  // `npc-drops:quest-item` for it (ForgottenFour.OrnamentKit) once all four
+  // awakened bosses have been beaten and no kit is already held.
+  [28336, { key: "forgotten_four_awakened", mode: "Owed" }],
 ]);
 /**
  * The dumper's quest condition for a row, still free text until the export carries it as a
@@ -405,6 +407,54 @@ function withoutOtherLocations(table, npc) {
     && groupRows(groups) === groupRows(table.tertiary_groups || [])
     ? table
     : { ...table, entries, tertiary, ...(table.tertiary_groups ? { tertiary_groups: groups.filter((group) => group.entries.length > 0) } : {}) };
+}
+
+/**
+ * A row's own rate on a Slayer task, from the Wiki footnote the export keeps as free text: "The drop rate of a basilisk
+ * jaw is increased to 1/1,000 while on a basilisk Slayer task". Rows whose note gives no number (the hydra's) or adds
+ * conditions of its own (the mossy key's) do not match, and keep the rate they have.
+ */
+const TASK_RATE_NOTE = /\b1\/([\d,]+) while on an? .+? Slayer task\b/;
+
+/** How many times likelier a row is on task (the jaw's 1/5,000 to 1/1,000 is 5), or null. */
+function taskMultiplier(entry) {
+  const match = (entry.notes || []).map((note) => TASK_RATE_NOTE.exec(note)).find(Boolean);
+  return match ? Number(entry.out_of) / ((entry.weight ?? 1) * Number(match[1].replaceAll(",", ""))) : null;
+}
+
+/**
+ * Reads the on-task multipliers from the Wiki's tables and returns what marks the rows with them. Read before a world's
+ * own edits and marked after, so an edited rate is as many times likelier on task as the Wiki's.
+ */
+function taskMultipliers(tableById) {
+  const found = [];
+  for (const [tableId, table] of Object.entries(tableById)) {
+    for (const field of ["entries", "tertiary"]) {
+      for (const entry of table[field] || []) {
+        const multiplier = taskMultiplier(entry);
+        if (multiplier !== null) found.push({ tableId, field, itemId: entry.item_id, multiplier });
+      }
+    }
+  }
+  return () => {
+    for (const { tableId, field, itemId, multiplier } of found) {
+      for (const entry of tableById[tableId]?.[field] || []) if (entry.item_id === itemId) entry.task_multiplier = multiplier;
+    }
+  };
+}
+
+/**
+ * The table with its rows' on-task rates, when the kill is on the player's task. Drops roll before the kill is
+ * counted, so the last kill of a task has them too.
+ */
+function withTaskRates(table, player, npc) {
+  const fields = ["entries", "tertiary"].filter((field) => (table[field] || []).some((entry) => entry.task_multiplier));
+  if (!player || !npc || fields.length === 0) return table;
+  const request = { player, npc, onTask: false };
+  pluginApi?.emitCustomEvent("slayer:on-task", request);
+  if (request.onTask !== true) return table;
+  const onTask = (entry) => entry.task_multiplier ? { ...entry, weight: (entry.weight ?? 1) * entry.task_multiplier } : entry;
+  return { ...table, ...Object.fromEntries(fields.map((field) => [field, table[field].map(onTask)])) };
 }
 
 const isMainRow = (entry) => !entry.always && !entry.pre_roll && !entry.separate_roll;
@@ -745,7 +795,9 @@ function loadDrops() {
   }
   const subtables = readJson(SUBTABLES_FILE) || {};
   const overrides = readJson(OVERRIDES_FILE) || {};
+  const markTaskMultipliers = taskMultipliers(tableById);
   applyCustomDrops(dump, readJson(CUSTOM_FILE) || {});
+  markTaskMultipliers();
   applyOverrides(dump, subtables, overrides);
   bossNpcIds = new Set(
     Object.keys(overrides.bossNpcs ?? {}).map(Number).filter(Number.isInteger),
@@ -1352,6 +1404,7 @@ function questItemVerdicts(player, npc, table) {
  */
 function rollTable(table, player, npc, context = killContext(player, npc), source = sourceName(npc), location = npc?.getLocation?.()) {
   table = withSouthWestTile(withoutOtherPlayers(withoutOtherLocations(table, npc), player), player, location);
+  table = withTaskRates(table, player, npc);
   const chance = chanceRules(player, npc, source);
   const questVerdicts = questItemVerdicts(player, npc, table);
   const selected = OrderedRewards.select(table, player, pluginApi, Math.random,
@@ -1546,13 +1599,15 @@ function dropFor(player, npc, npcId, location, damagers = [], killer = player) {
   const area = groundArea(npc, where.area);
   landing(player, npc, npcId, drops, { location: where.location, area });
   const landed = [];
-  const items = lostInDeath(where) ? []
+  const lost = lostInDeath(where);
+  const items = lost ? []
     : placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, area, landed);
   markLanded(landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
-  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
-  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items });
+  // for a plugin that takes them through the ground pickup path (the League minion's auto-loot). `lost`: nothing was
+  // placed, as the player died with the NPC.
+  pluginApi.emitCustomEvent("npc-drops:placed", { player, npc, npcId, drops, items, lost });
   return drops.length;
 }
 
@@ -1580,24 +1635,10 @@ function validDrop(drop) {
   return Number.isInteger(drop?.itemId) && drop.itemId >= 0 && Number.isSafeInteger(drop.amount) && drop.amount > 0;
 }
 
-/**
- * Tells the killer's client what the kill dropped: live runs loottracker_add_loot (script 7192)
- * once per item with the NPC, the kill's key, the item and its amount, and RuneLite's loot
- * tracker counts NPC loot only from that script.
- */
+/** One kill is one tracker entry, including noted drops as they landed. */
 function reportLoot(player, npcId, drops) {
-  const sender = player.getPacketSender?.();
-  if (!sender) return;
-  // The player's one loot tracker count, shared with pickpockets, stalls, laps and Forestry as live's is
-  // (241/1001683.txt: 7192 key 8531, then 7197 key 8536, then 7192 key 8594).
-  const request = { player, key: undefined };
-  pluginApi?.emitCustomEvent("loot-tracker:next-key", request);
-  if (!Number.isInteger(request.key)) return;
-  const key = request.key;
-  for (const drop of drops) {
-    if (!validDrop(drop)) continue;
-    sender.sendClientScript(LOOT_TRACKER_SCRIPT, npcId, key, droppedItemId(drop), drop.amount);
-  }
+  const items = drops.filter(validDrop).map(drop => [droppedItemId(drop), drop.amount]);
+  if (items.length) pluginApi?.emitCustomEvent("loot-tracker:add-npc", { player, npcId, items });
 }
 
 /** The item a drop lands as: its note when the table drops it noted and a note exists. */

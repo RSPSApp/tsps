@@ -1,0 +1,60 @@
+{
+  "item": "Minigames/Archery Competition",
+  "note": "2026-12-31: The Judge uses the finishing transcript for an unaffordable replay. Protect fee offers, in-flight shots and ticket claims from interruptions, and recover outstanding arrows on save and shutdown. All four tasks stay done. Public rsprox.com sightings 1e79dc6a24014881a6d6e55b26f38681 t119 and 5d8751f1b97845be940ff5f35135d7bc t2008 confirm NPC 6070 only.",
+  "implementedIn": [
+    "server/plugins/minigames/archerycompetition/Guard.ArcheryCompetition.js",
+    "server/tests/archery-targets-native.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "judge-dialogue",
+        "state": "wiki-verified",
+        "notes": "https://oldschool.runescape.wiki/w/Transcript:Competition_Judge?oldid=15255762 distinguishes the first offer from the finishing offer. The latter ends with the player's short refusal when under 200 coins. Checked through native dialogue packets.",
+        "removeUncovered": [
+          "Replay without money says \"Oops, I don't have enough coins on me...\" and a come-back line; the Wiki's finishing branch says \"I haven't got the money.\" and ends."
+        ]
+      },
+      {
+        "id": "archery-tickets",
+        "notes": "https://oldschool.runescape.wiki/w/Target_(Ranging_Guild)?oldid=15333864 gives one ticket per ten points. The existing full-pack ground delivery is a server choice."
+      },
+      {
+        "id": "leaving-and-cleanup",
+        "notes": "Interruption and loan recovery are server safeguards. No live exit behaviour inferred from the Wiki."
+      },
+      {
+        "id": "ids",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:1e79dc6a24014881a6d6e55b26f38681",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 563",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 119: Competition Judge NPC 6070 appears at (2669, 3418, 0). NPC identity only."
+            ]
+          },
+          {
+            "id": "rsprox.com:5d8751f1b97845be940ff5f35135d7bc",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 2008: Competition Judge NPC 6070 appears at (2669, 3418, 0). NPC identity only."
+            ]
+          }
+        ],
+        "notes": "The two public NPC additions confirm the Judge id only. The Target page (oldid=15333864) lists object 11663. Neither addition shows a competition interaction.",
+        "uncovered": [
+          "No public round checked for object, ticket, interface, varp or shot animation ids."
+        ]
+      }
+    ]
+  }
+}

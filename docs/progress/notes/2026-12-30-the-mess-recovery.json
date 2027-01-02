@@ -1,0 +1,12 @@
+{
+  "item": "Minigames/The Mess",
+  "note": "2026-12-30, branch fix/the-mess-rsprox-parity: Keep the world appreciation timer running when a failed save cancels shutdown. Verified by server/tests/the-mess.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "cooking-state-machine",
+        "notes": "Recovery after a cancelled shutdown is a server safeguard. The live idle rate, serving adjustments and XP formula remain unresolved."
+      }
+    ]
+  }
+}

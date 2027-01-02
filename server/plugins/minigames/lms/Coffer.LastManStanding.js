@@ -6,6 +6,8 @@
  *   the coffer." and "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to
  *   deposit? (500,000)", "How much do you wish to withdraw? (500,000 coins)"; varbit br_coffer in
  *   thousands. Wiki: in steps of 1,000 up to 262,143,000;
+ *   Wiki: "You must talk to Lisa before using the coffer." Here only an empty coffer asks for it: one with coins in it
+ *   opens, as Lisa is closed on permanent Deadman and they could not come out there;
  * - the reward chest (Claim): "You have nothing to claim." Wiki: High Stakes winnings wait in it.
  * - High Stakes (Wiki): 500,000 from the coffer to play, a free next game for 3rd to 5th.
  * Inferred: the claim and prize lines; with coins to deposit and some stored, the menu offers both.
@@ -39,7 +41,8 @@ function deposit(player) {
       return;
     }
     const room = MAX - Profile.coffer(player);
-    const coins = Math.min(room, inventory.getAmount(coinId()), Math.floor(amount / STEP) * STEP);
+    // Whole thousands of what is held, also when more was asked for (Wiki: "down to the thousands place").
+    const coins = Math.floor(Math.min(room, inventory.getAmount(coinId()), amount) / STEP) * STEP;
     if (coins < STEP) return;
     inventory.delete(coinId(), coins);
     inventory.refreshItems();
@@ -78,8 +81,15 @@ function withdraw(player) {
     refreshed(player);
     // A successful withdrawal sounds synth 2115 (rsprox-428 tick 2272), then the menu reopens.
     player.getPacketSender().sendSound(Common.data.sounds.coffer, 100, 0);
-    menu(player);
+    if (!asksForLisa(player)) menu(player);
   });
+}
+
+/** Before Lisa's introduction an empty coffer only asks for her: clicked, or emptied in its own menu. */
+function asksForLisa(player) {
+  if (Profile.coffer(player) > 0 || Profile.tutorialDone(player)) return false;
+  refuseBox(player, Common.message("cofferNeedsLisa"), null);
+  return true;
 }
 
 function menu(player) {
@@ -97,8 +107,8 @@ function menu(player) {
   }
 }
 
-/** The multiples refusal: a plain message box (229:3 in the recording), Continue back to the menu. The opening balance above keeps its item box. */
-function refuseBox(player, line) {
+/** A refusal: a plain message box (229:3 in the recording). Continue goes back to the menu, or nowhere with `next` null. The opening balance above keeps its item box. */
+function refuseBox(player, line, next = menu) {
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Common.core;
   const chain = new DialogueChainBuilder();
   chain.add(new StatementDialogue(0, line));
@@ -106,7 +116,7 @@ function refuseBox(player, line) {
     execute: () => {
       player.getDialogueManager().reset();
       player.getPacketSender().sendInterfaceRemoval();
-      menu(player);
+      next?.(player);
     },
   }));
   player.getDialogueManager().startDialogues(chain);
@@ -129,6 +139,7 @@ function box(player, line, done) {
 }
 
 function use({ player }) {
+  if (asksForLisa(player)) return true;
   const stored = Profile.coffer(player);
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   const amount = stored.toLocaleString("en-GB");
@@ -160,6 +171,12 @@ function pay(player, fee) {
   return true;
 }
 
+/** Gives back what `pay` took: the free entry, or the fee. */
+function refund(player, fee, free) {
+  if (free) player.setAttribute(Common.ATTRIBUTES.freeHighStakes, true);
+  else Profile.setCoffer(player, Profile.coffer(player) + fee);
+}
+
 function award(player, coins) {
   Common.add(player, Common.ATTRIBUTES.winnings, coins);
   player.sendMessage(Common.message("prize", { amount: coins.toLocaleString("en-GB") }));
@@ -177,11 +194,11 @@ function claim({ player }) {
     return true;
   }
   const inventory = player.getInventory();
-  if (!inventory.contains(coinId()) && inventory.getFreeSlots() <= 0) {
+  const room = MAX_STACK - inventory.getAmount(coinId());
+  if (room <= 0 || (!inventory.contains(coinId()) && inventory.getFreeSlots() <= 0)) {
     player.sendMessage(Common.message("noRoomCoins"));
     return true;
   }
-  const room = MAX_STACK - inventory.getAmount(coinId());
   const taken = Math.min(coins, room);
   player.setAttribute(Common.ATTRIBUTES.winnings, coins - taken);
   inventory.add(new Common.core.Item(coinId(), taken), true);
@@ -202,4 +219,4 @@ function attachCoffer(api) {
   api.onObjectFirstClick([Common.locId("br_reward_chest")], claim);
 }
 
-module.exports = { attachCoffer, use, menu, withdraw, claim, canPay, pay, award, grantFreeEntry, freeEntry, wipeForGroupIronman };
+module.exports = { attachCoffer, use, menu, withdraw, claim, canPay, pay, refund, award, grantFreeEntry, freeEntry, wipeForGroupIronman };

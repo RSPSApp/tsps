@@ -38,7 +38,7 @@ function caster(slots) {
     getIndex: () => 1,
     getPrivateArea: () => null,
     getLocation: () => new (require('../dist/game/model/Location').Location)(3200, 3200, 0),
-    getPacketSender: () => ({ sendSoundEffect() {} }),
+    getPacketSender: () => ({ sendSoundEffect() {}, getVarbit: () => 1 }), // no Plank Make confirmation
     isRegistered: () => true,
     performAnimation() {}, performGraphic() {},
     getSkillManager: () => ({

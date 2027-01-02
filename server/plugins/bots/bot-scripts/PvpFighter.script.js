@@ -40,6 +40,8 @@ const pvpFighter = {
     kit: { type: "string", label: "Kit (a kit id, or 'any')", default: ANY },
     style: { type: "choice", label: "Style", choices: [ANY, "melee", "range", "hybrid"], default: ANY },
     hotspot: { type: "choice", label: "Hotspot", choices: [ANY, "roaming", ...HOTSPOT_SETTINGS.map((spot) => spot.id)], default: ANY },
+    patrolArea: { type: "json", label: "Patrol area", hidden: true },
+    engagement: { type: "choice", label: "Between fights", choices: ["roam", "stand and seek", "wait for attack"], default: "roam" },
     until: { type: "choice", label: "Until", choices: ["forever", "fight over"], default: "forever" },
     briefing: { type: "json", label: "Briefing from the plan", hidden: true, default: {} },
     retreatChance: { type: "number", label: "Chance (percent) it teleports away when it retreats; empty for the default", min: 0, max: 100 },
@@ -67,7 +69,9 @@ const pvpFighter = {
       retreatChance: params.retreatChance,
       smarterPrayer: params.smarterPrayer === "on",
       smiteOnly: settings.smite === true,
-      bounds: boundsFor(sdk, params.hotspot, state.home),
+      seek: params.engagement !== "wait for attack",
+      wander: !params.engagement || params.engagement === "roam",
+      bounds: params.patrolArea ? { ...params.patrolArea, wilderness: true } : boundsFor(sdk, params.hotspot, state.home),
       nowMs: nowMs ?? Date.now(),
     });
     // "fight over": it ends once it has fought and nobody is on it.

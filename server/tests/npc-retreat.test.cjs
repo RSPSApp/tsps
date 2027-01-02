@@ -337,7 +337,7 @@ test("a splash's arrival neither ends nor starts a retreat", (t) => {
   // The caster stops and steps into range before the splash arrives.
   s.player.getCombat().reset();
   s.player.setLocation(loc(3260, 3284));
-  const arrivals = t.mock.method(core.CombatFactory, "handleRetaliation");
+  const arrivals = t.mock.method(core.CombatFactory, "executeHit");
   for (let i = 0; i < 6 && arrivals.mock.callCount() === 0; i++) s.tick();
   assert.equal(arrivals.mock.callCount(), 1, "the splash arrived");
   s.ticks(2);

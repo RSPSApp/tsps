@@ -185,7 +185,7 @@ function newState() {
   return {
     // The agent MCP's per-call views: emptied by takeMessages / takeClient.
     messages: [], client: { ...emptyClientLog(), varbits: null },
-    animatedAtValue: -Infinity, consumed: null, vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
+    animatedAtValue: -Infinity, consumed: [], vengeanceCastAt: -Infinity, vengeanceSpentAt: -Infinity,
     // The SDK's mirror.
     chat: [], chatSeen: 0, chatSerial: 0, senderCalls: 0, clans: {}, chatChannel: null,
     // Ground-item stacks the client was sent (Frames.PlayerSdk: GROUND_ITEMS, GROUND_ITEMS_DELTA), by stack id.
@@ -416,11 +416,13 @@ function track(player, World) {
       if (typeof containerOrWidget === "number") return;
       const next = itemList(containerOrWidget?.getItems?.() ?? []);
       if (widget === INVENTORY_WIDGET) {
-        // An item that left a slot (eaten, drunk, dropped): the client's own memory of what it just used.
+        // An item that left a slot (eaten, drunk, dropped): the client's own memory of what it just used in the last 3 ticks.
         const now = new Map(next.map((entry) => [entry.slot, entry]));
         for (const old of state.widgetItems.get(widget) ?? []) {
           const entry = now.get(old.slot);
-          if (!entry || entry.id !== old.id || entry.amount < old.amount) state.consumed = { tick: tick(), id: old.id };
+          if (!entry || entry.id !== old.id || entry.amount < old.amount) {
+            state.consumed = [...state.consumed.filter((used) => tick() - used.tick < 3), { tick: tick(), id: old.id }];
+          }
         }
       }
       state.widgetItems.set(widget, next);

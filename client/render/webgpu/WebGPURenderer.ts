@@ -799,6 +799,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
                     this.overlays?.onMapLocsRefreshed(partial.mapX, partial.mapY);
                 }
                 this.locUpdates.applied(partial.mapX, partial.mapY);
+                square.showLocLooks(this.addedLocs);
             }
             return;
         }
@@ -816,6 +817,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
         const square = WebGPUMapSquare.load(this.device, world, mapData, -1, frameCount);
         square.initAnimatedLocs(mapData, this.osrsClient.seqTypeLoader, getClientCycle() | 0);
         LocAnimated.carryOver(carried, square.locsAnimated);
+        square.showLocLooks(this.addedLocs);
         world.uploadMapTextures(mapData.loadedTextures);
         this.mapManager.addMap(mapX, mapY, square);
         this.actors?.onMapAdded(square, mapData);
@@ -1045,6 +1047,7 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override render(time: number, deltaTime: number, _resized: boolean): void {
         GearVisualRegistry.setTime(time);
+        this.osrsClient.runeLite?.postBeforeRender();
         const world = this.world;
         if (!this.device || !this.depthView) return;
         const width = this.canvas.width;
@@ -1643,6 +1646,10 @@ export class WebGPURenderer extends GameRenderer<WebGPUMapSquare> {
 
     override onLocAddChange(locId: number, tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {
         this.locUpdates.onLocAddChange(locId, tile, level, shape, rotation);
+    }
+
+    override reloadLoc(tile: { x: number; y: number }, locId: number): void {
+        this.locUpdates.reloadLoc(tile, locId);
     }
 
     override onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {

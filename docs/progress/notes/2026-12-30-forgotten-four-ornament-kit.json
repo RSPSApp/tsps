@@ -1,0 +1,12 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-30, branch fix/gaps20-dt2: the Ancient blood ornament kit now drops. Wiki (Ancient blood ornament kit): kill all four bosses at least once awakened, the kit awarded from the final awakened boss, and regained from any awakened kill if lost. NpcDrops maps item 28336 so each boss's fight answers npc-drops:quest-item (ForgottenFour.OrnamentKit: the other three awakened kill counts held, this fight awakened, no kit in inventory or bank); the current boss counts before its kill count lands, so roll order cannot lose it. An awakened Leviathan kill now also rolls the tradeable unique table at 3/96 instead of 1/96 (Wiki, The Leviathan), through the same npc-drops:chance stage rule the other three awakened fights use; its normal and quest fights stay 1/96. Verified by server/tests/forgotten-four-ornament-kit.test.cjs. Task statuses unchanged: awakened balance evidence stays as recorded in docs/leviathan.md and docs/duke-sucellus.md.",
+  "implementedIn": [
+    "server/plugins/bosses/ForgottenFour.OrnamentKit.js",
+    "server/plugins/bosses/leviathan/Rewards.Leviathan.js",
+    "server/plugins/bosses/vardorvis/Fight.Vardorvis.js",
+    "server/plugins/bosses/dukesucellus/Fight.DukeSucellus.js",
+    "server/plugins/bosses/whisperer/Fight.Whisperer.js",
+    "server/tests/forgotten-four-ornament-kit.test.cjs"
+  ]
+}

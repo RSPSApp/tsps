@@ -26,7 +26,7 @@ Ticks count from the action named; captured gamevals are in brackets.
 - **No fires:** "It's far too damp for you to light a fire here." (Wiki), through Firemaking's `firemaking:can-light` event.
 - **Graves:** a death in the lair leaves the grave beside Historian Aldo (Wiki), at (3276, 9871) (the tile is an estimate; no capture shows one), through Gravestones' `gravestones:grave-location`.
 - **Instances** are a PrivateArea over the lair's tiles. Leaving one (the water, a teleport, death, logging out) ends it with its Scurrius and rats; logging back in after a logout there puts the player outside the water.
-- **Respawn:** Scurrius appears at (3301, 9867) facing south with `npc_rat_boss_spawn_01` (10686), and attacks 4 ticks later. He is removed 5 ticks into his death animation (`npc_rat_boss_death_01`, 10705), and the next one comes 29 ticks after that (live: 5 of 5; Wiki: 30).
+- **Respawn:** Scurrius appears at (3301, 9867) facing south with `npc_rat_boss_spawn_01` (10686), and attacks 4 ticks later. He is removed 5 ticks into his death animation (`npc_rat_boss_death_01`, 10705), and the next one comes 29 ticks after that (live: 5 of 5; Wiki: 30). His menu options go off (`enabled_ops` 0) on his death animation's tick, so "Attack" leaves his menu; respawn spawns a fresh NPC, so no mask restore is needed.
 - **Aggression:** the public lair is a scripted arena, not open-world hunting. Its Scurrius is spawned with `combat:no-retreat`, the same exemption a private instance already gets from being a `PrivateArea`, so a player anywhere in the room stays his target even when a phase gives him melee reach (between feeding rounds). Target validity still ends the fight when the player leaves, and the death/respawn cycle is unchanged.
 - **The boss HUD** appears as he attacks, 4 ticks after the spawn, and starts fading 4 ticks after he is removed (clearing 4 ticks later), as live.
 - **Historian Aldo** stands at (3275, 9871), facing south, as `rat_boss_biologist` (12606), which the cache shows by varbit 9586 (`rat_boss_biologist_npc`): 7226 (Talk-to) at 0, 7615 (Talk-to, Trade) at 1. Live, a new account sees 7226; the varbit is set as the player continues past his lamp line ("If you don't want a bone weapon, I can also trade you a lamp...") in "Can you tell me about Scurrius' spine?" (recording 83). It is kept as a saved attribute and sent again at login.
@@ -97,7 +97,7 @@ Ticks count from the action named; captured gamevals are in brackets.
   - The impact is sent with the cast, delayed to the projectile's end: 2646 at height 124 with area sound 7617 (`rat_boss_bone_staff_defend_1`) on a hit, or 85 at height 124 with area sound 227 on a splash. The hit lands `ceil(end / 30)` ticks after the cast, 2, 3, 3, 3, 4 and 4 ticks at 1 to 6 tiles. The engine's usual magic hit delay shows it then, so the staff sets none of its own.
   - A cast spends one charge and says nothing: Check read 3,980 and then 3,975 after five casts (`20261220T072816`, ticks 33-326), and none of the 36 casts in the two recordings sent a message. "Your weapon has N charges remaining." on every cast was captured only on a Leagues world that never used up charges (always 20,000).
   - With no off-hand it blocks with `human_stafforb_block` (420), all 14 blocks in `20261220T072816`; a defender or shield shows its own block.
-- **The bone shortbow** (`20261220T072816`, 59 shots with rune arrows, in all three styles): `human_bow` (426), `rune_arrow_launch` (24, height 96), synth sound `arrowlaunch2` (2693) and projectile 15 (cycles 41 to 46 + 5 a tile). Hits land 2 ticks after a shot from 1 tile, 3 from 4 and 7, 4 from 9. It blocks with `human_unarmedblock` (424). Only the sound differed from the shortbow type's (2702).
+- **The bone shortbow** (`20261220T072816`, 59 shots with rune arrows, in all three styles): `human_bow` (426), `rune_arrow_launch` (24, height 96), synth sound `arrowlaunch2` (2693) and projectile 15 (cycles 41 to 46 + 5 a tile). Hits land 2 ticks after a shot from 1 tile, 3 from 4 and 7, 4 from 9. It blocks with `human_unarmedblock` (424). All of it is the shortbow type's.
   - "Your Bone staff has no charges left." for an empty staff was not captured.
 
 ## Sewer rat patrol
@@ -139,6 +139,3 @@ patrol tile and the dialogue and inventory controls.
   to server startup. The recordings show that tile and angle but do not establish
   a phase for a fresh server or a location farther west.
 
-## Not built
-
-- His options hidden on death: live sends `enabled_ops` 0 on his death animation's tick, so "Attack" leaves his menu. Needs NPC enabled-ops support in the engine first.

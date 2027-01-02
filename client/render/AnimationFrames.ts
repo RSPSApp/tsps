@@ -20,4 +20,6 @@ export type AnimationFrames = {
     npcSnowContact?: NpcGroundContact | null;
     /** The unanimated model OSRS draws after a one-shot loc sequence ends. */
     baseFrame?: number;
+    /** A floor tile's looks (LocLooks) instead of a sequence: `frames` holds one range per object id here. */
+    looks?: readonly number[];
 };

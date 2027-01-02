@@ -122,12 +122,21 @@ test("using the tablet on the talisman crumbles it and opens Honour, kept across
 });
 
 // #4905 review: the Wiki's (Ancient tablet) whole Inspect line.
-test("Inspect gives the Wiki's whole line", async (t) => {
+test("Inspect gives the Wiki's whole line, in two boxes", async (t) => {
   const f = actor(t);
   f.p.getInventory().setItem(0, new core.Item(TABLET, 1));
   await f.c.dispatch([{ type: "inventory_action", slot: 0, itemId: TABLET, widgetId: 3214, option: "Inspect" }]);
   f.c.processTurnPackets();
-  assert.deepEqual(f.messages, ["You inspect the tablet, and sense a magical power, running your fingers over the inscriptions, they tingle as you get a feel for Xeric's power. He must have stored one of his best spells in this tablet, perhaps he has some sort of device which could utilise it?"]);
+  const lines = [];
+  for (let box = f.p.getDialogueManager().getCurrent(); box; box = f.p.getDialogueManager().getCurrent()) {
+    assert.ok(box instanceof core.ItemStatementDialogue, "an item box");
+    lines.push(box.getText());
+    f.p.getDialogueManager().advance();
+  }
+  assert.deepEqual(lines, [
+    "You inspect the tablet, and sense a magical power, running your fingers over the inscriptions, they tingle as you get a feel for Xeric's power.",
+    "He must have stored one of his best spells in this tablet, perhaps he has some sort of device which could utilise it?",
+  ]);
 });
 
 test("a second tablet does nothing and isn't taken", async (t) => {

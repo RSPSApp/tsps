@@ -155,10 +155,10 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
 | `league:area-at` | `{ x, y, player \| league, orBase? } -> { area: id \| null, name }` (`orBase`: the cache's areas for a league without its own) | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
-| `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
+| `league:near-bank` | `{ player, distance?, chestDistance?, chests?, except? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given, bank chests and bankers within `chestDistance`, the same unless given; `chests: false` leaves bank chests out, `except` names bankers who don't count; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
-| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
+| `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line); a tick before it in the Theatre of Blood and the Tombs of Amascut, whose respawn comes a tick later (core, PlayerDeathTask) | Last Stand listens |
 | `ironman:set-mode` | `{ player, mode } -> { handled }` (the Ironman plugin's) | LeagueMode emits at a league login |
 | `ironman:change-mode` | `{ player, from, to, allowed, reason }` (the Ironman plugin asks before a setup choice) | LeagueMode refuses for a league character |
 
@@ -248,6 +248,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `treasure-trails:requirement-waived` | Treasure Trails | `{ player, kind, waived }`: `kind` "emote" (what to wear), "falo" (the item to show) or "charlie" (the item to bring) |
 | `slayer:task-only` | Melee pacts, before Thorns | `{ player, npc, refused }`: a monster that may only be fought on a Slayer task the player doesn't have |
 | `slayer:always-on-task` | Slayer, for a Slayer monster the task does not cover | `{ player, npc, npcId, name, onTask }`: counted as on task everywhere `slayer:on-task` is asked, and a kill gives its Slayer XP and superior chance without counting down the task (`offTask` on `slayer:task-kill`; keys only through `slayer:keys-anywhere`) |
+| `slayer:task-waived` | Content with a monster Slayer-task requirement at a boss door or lair | `{ player, waived }`: a relic that leaves the player always on task (Slayer Master) waives the requirement |
 | `slayer:keys-anywhere` | Keys.Slayer.js, for every Slayer kill (merged with the task master's own key) | `{ player, masters }`: a relic pushes the masters (8 Konar, 7 Krystilia) whose key may drop from the kill |
 | `slayer:superior-again` | Slayer's superiors, as one dies | `{ player, npc, chance }`: the chance (0 to 1, 0 unless answered) of another of the same superior where it died |
 | `slayer:helmet` | SlayerHelmet, Slayer's protective equipment, when no mask or helmet is worn | `{ player, worn }`: set `worn` to `imbued` or `plain` for that helmet's on-task boosts and protection |
@@ -1085,17 +1086,18 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   since every before-death hook runs. A prevented death counts for nothing in a raid (Wiki: no
   raid death penalties): core never starts the death task, so the Chambers, Theatre, Tombs and
   Archive death handlers, which take points, count deaths, jail, ghost and check wipes, never run.
-- **The Arcane grimoire** (`ArcaneGrimoire.LeagueRelics.js`), the item Superior Sorcerer and Raging
-  Echoes' Grimoire relic grant: for a league character its cache options, from the inventory or
-  worn, are Change Spellbook (a chat choice of the other three books), Previous Spellbook (back
-  to the book the last change left; it toggles) and Check Previous (ours: "Your previous
-  spellbook was the Ancient spellbook."). The swap is the altars' (`MagicSpellbook.changeSpellbook`:
+- **The Arcane grimoire** (`ArcaneGrimoire.LeagueRelics.js`), the item Superior Sorcerer, Raging
+  Echoes' Grimoire and Grid Master's Grimoire perk grant: for a league or Grid Master character its
+  cache options, from the inventory or worn, are Change Spellbook (a chat choice of the other
+  three books), Previous Spellbook (back to the book the last change left; it toggles) and Check
+  Previous (ours: "Your previous spellbook was the Ancient spellbook."). The swap is the altars'
+  (`MagicSpellbook.changeSpellbook`:
   Lunar's 40 Defence, autocast cleared, the tab, "You have changed your magic spellbook."); this
   server's altars gate the books on nothing else, so neither does the grimoire where the
   Trailblazer Reloaded relics page says "providing players have unlocked them". The previous book
   is the attribute `league:grimoire-previous-spellbook`, remembered only when a swap went through.
   Holding the item is the only check (it is untradeable and only a relic grants it; a spawned one
-  works for any league character). It also acts as a Book of the Dead for the
+  works for any league or Grid Master character). It also acts as a Book of the Dead for the
   resurrection spells, worn or carried (Wiki; core `ArceuusSpells`). Raging Echoes' Grimoire unlocks every prayer
   too (`prayer:unlocks-bypass`, Wiki, no rsprox); the prayer level still counts. It also opens the Arceuus, Ancient and Lunar
   books with no Tyss, Desert Treasure I or Lunar Diplomacy (`magic:spellbook-unlocked` { player, book, unlocked } from core `lockingQuest`;
@@ -1430,10 +1432,13 @@ Animal Wrangler's Hunter and cooking ones) do not. Wielded, they have the dragon
   its table has one (the rarest the player can take now, by its chance), three times the unique chance and a roll on the bloodthirsty
   table (Wiki, Bloodthirsty Nechryarch). The expeditious bracelet and the bracelet of slaughter (`slayer:bracelet`) are covered.
   Not here: the variants' stronger stats, names and icon (no NPCs of their own in this cache).
-- **Slayer Master** (Raging Echoes tier 5): every Slayer monster counts as on task
+- **Slayer Master** (Raging Echoes tier 5, and Grid Master's perk of the same name): every Slayer monster counts as on task
   (`slayer:always-on-task`; a monster some task counts, not one only a boss task gives): its Slayer
   XP, its superior (with Bigger and Badder), the slayer helmet's bonus and every "on task" check,
-  without counting down the real task. So combat achievements done "without a Slayer task" cannot
+  without counting down the real task. A boss door that asks for a monster task is waived too
+  (`slayer:task-waived`): Araxxor's web tunnel and lair and the Dagannoth Kings' Slayer entrance let
+  the player through. The Wilderness boss lairs are not: their gate is the medium Wilderness Diary
+  or a boss task of that boss, not a monster's task (a bear task does not count either). So combat achievements done "without a Slayer task" cannot
   be done on those monsters with the relic (ours: the Wiki does not say); the reward
   shop's unlocks, extensions, cancels and blocks and its rune pouch, herb sack and looting bag cost
   no points (`slayer:reward-cost`; unlocks still take a click: ours); and the 100th kill of each
@@ -2367,7 +2372,7 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   names is open to everyone: instances, Death's Office, the POH, random events, the essence mine,
   Tutorial Island (the Wiki's accommodations). The surface-offset fallback remains an
   approximation of entrance ownership, not an authoritative dungeon map. Known approximations
-  of the remaining grid: map square 44,53 (Catherby's beach and Harry's Fishing Shop) is wholly Kandarin, including White Wolf Mountain's southern slopes and the white wolves there, since the Wiki puts the mountain on the Kandarin/Asgarnia border and gives no tile outline (Asgarnia's rect starts at 44,54), the River Salve's east bank at Paterdomus with Misthalin, the Citharede Abbey and the
+  of the remaining grid: map square 44,53 (Catherby's beach and Harry's Fishing Shop) is wholly Kandarin, including White Wolf Mountain's southern slopes and the white wolves there, since the Wiki puts the mountain on the Kandarin/Asgarnia border and gives no tile outline (Asgarnia's rect starts at 44,54, whose west edge holds Catherby's wheat field, Kandarin by its own outline), the River Salve's east bank at Paterdomus with Misthalin, the Citharede Abbey and the
   Giants' Plateau east of Al Kharid (the map square holding the abbey's own cabbage field) with the
   desert while the Abandoned Mine in the square below stays Morytania, Tutorial Island's eastern
   tip with the desert. `league:area-at { x, y }` answers for any tile.
@@ -2430,9 +2435,9 @@ is `select_button` 512:84 and the unlock `confirm_button` 512:62 (rev 227's echo
   client's `game/worldMap/WorldMapLockedAreas.ts`): the live client draws it itself from state this
   server never sent (the recorded world map opens with no league packet, 227/00070 tick 258), so
   here the server sends the ground the character may not enter: whole locked map squares, and
-  8 x 8 blocks of the mixed squares (judged at each block's centre tile), surface only, adjacent
-  rects joined (about 100 for a new character, about 2 KB). It is sent with the league's content
-  at login and again at each unlock. The client shades them dark grey (ours: no recording shows
+  the locked part of the squares two areas share, to the tile. Surface only, never ground open to
+  everyone (Zanaris, the Abyss), adjacent rects joined (about 225 for a new Demonic Pacts character,
+  about 5 KB). It is sent with the league's content at login and again at each unlock. The client shades them dark grey (ours: no recording shows
   the colour), cut to the part of each rect that is on the map. Seen working in a browser:
   Misthalin shaded, Varlamore and Tutorial Island not. Transports that ask
   `TeleportHandler.checkReqs` or `destinationAllowed` on their landing (the ferries, charter ships,
@@ -3092,7 +3097,8 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   `runecrafting:success` (rolls x runes per essence), whatever the skill, and from `items:made`
   { player, itemId, amount } for what is made outside those loops (see "Items made outside the
   skills' loops" below), `crystal-singing:sung`, `sawmill:planks-made` and `magic:plank-make`; `hunt { npcs, count }`
-  from `hunter:success`; `pickpocket { npcs, count }` from `thieving:success` (pickpockets only);
+  from `hunter:success`; `pickpocket { npcs, count }` from `thieving:success` (pickpockets only), by the
+  kind of target (`target`: "man") or the NPC's own name (`npcId`: both cities' knights are a "knight");
   `clue { tier, count }` from `treasure-trails:casket-opened`; `agility-laps { courses, count }`
   from `agility:lap` (its `count`: a lap reward of several counts them all; "Complete a lap of /
   N laps of the X Agility Course", the course from the description's link or, where that names

@@ -103,7 +103,7 @@ test('rubbing a lamp: any skill for 500, a combat skill or Prayer for 1,000; the
     const p = {
       getAttribute: (key) => attributes.get(key),
       setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => ({ get: () => item, deleteAtSlot: (slot, n) => removed.push([slot, n]) }),
+      getInventory: () => ({ get: () => item, getItems: () => [null, null, null, item], deleteAtSlot: (slot, n) => removed.push([slot, n]) }),
       getSkillManager: () => ({ getExperience: () => experience, addExperience: (skill, amount) => { experience += amount; gained.push([skill, amount]); } }),
       sendMessage() {},
     };

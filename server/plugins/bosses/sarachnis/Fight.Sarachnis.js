@@ -410,11 +410,33 @@ function defineCombatMethod() {
   };
 }
 
+/**
+ * The spawns' attack feedback, played when their hit lands (rsprox 3932, isolated
+ * ticks: the melee spawn's 537 on 562/562 of its swings). The mage spawn's 227 is
+ * SPELL_FAIL_SPLASH, not a bolt impact sound: it goes out only on a splashed bolt,
+ * with the failedspell_impact graphic (85, height 124) the capture schedules at the
+ * cast for the landing tick (1088 ticks with both, 212 landed bolts with neither);
+ * a landed bolt sends neither here. 543 in the same ticks is the family's hit
+ * sound, not a cast sound.
+ */
+function minionHitSound({ attacker, target, hit }) {
+  if (!attacker?.isNpc?.() || !target?.isPlayer?.()) return;
+  const id = attacker.getId?.();
+  if (id === Common.MELEE_SPAWN_ID) {
+    target.getAsPlayer()?.getPacketSender()?.sendSound(SOUND.minionMelee, 1, 0);
+    return;
+  }
+  if (id !== Common.MAGE_SPAWN_ID || hit?.isAccurate?.() === true) return;
+  target.getAsPlayer()?.getPacketSender()?.sendSound(SOUND.minionMageSplash, 1, 0);
+  target.performGraphic?.(new core.Graphic(SOUND.minionMageSplashGraphic, 0, 124));
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.onNpcHitModify(modifyHit);
   pluginApi.onNpcDeath(onBossDeath);
+  pluginApi.onCombatHitResolved(minionHitSound);
   pluginApi.registerNpcCombatMethodProvider(
     [core.NpcIdentifiers.SARACHNIS],
     defineCombatMethod(),
@@ -434,6 +456,7 @@ module.exports = {
   webRoom,
   modifyHit,
   onBossDeath,
+  minionHitSound,
   defineCombatMethod,
   _test: { stateOf, isAdjacent, shotTicks, edgeDistance, checkSpawns, spawnMinions, setCreateMinion: (fn) => { createMinion = fn; }, resetCreateMinion: () => { createMinion = (id, tile) => core.NPC.create(id, tile); } },
 };

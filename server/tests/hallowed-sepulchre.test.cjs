@@ -41,12 +41,14 @@ before(async () => {
     onNpcsInteraction() {},
     onInterfaceActionClick() {},
     onInterfaceActionButton() {},
-    onCustomEvent() {},
+    // A shard's landing is told by the real TeleportHandler.
+    onCustomEvent: (name, handler) => { if (name === 'teleport:landed') PluginManager.createApi('SepulchreTest').onCustomEvent(name, handler); },
     onPlayerDeathDrops() {},
     onObjectRoute: (handler) => { hooks.route = handler; },
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),
     emitCustomEvent: (name, request) => {
       if (name === 'quest:is-complete' && request.key === 'sins_of_the_father') request.complete = questDone;
+      if (name === 'godwars:god-items') request.count = Number(request.god === 'saradomin' && request.player.getEquipment().getItems()[0].getId() === 3840);
       if (name === 'collection-log:obtain') collectionObtains.push(request);
       if (name === 'hallowed-sepulchre:floor-completed') floorsCompleted.push(request);
     },
@@ -118,7 +120,7 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
     },
     sendMessage: (m) => p.messages.push(m),
     performAnimation: (a) => p.anims.push(a.getId()),
-    performGraphic: (g) => p.graphics.push(g.getId()),
+    performGraphic: (g) => { if (g) p.graphics.push(g.getId()); },
     faces: [],
     forcePositionToFace(location) {
       const dx = location.getX() - p.location.getX();
@@ -133,8 +135,8 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
     isDyingReturn: () => p.dying,
     blockGeneration: 0,
     getMovementQueue: () => ({
-      reset() {},
-      setBlockMovement(v) { p.blocked = v; p.blockGeneration++; },
+      reset() {}, resetFollow() {},
+      setBlockMovement(v) { p.blocked = v; p.blockGeneration++; return this; },
       getBlockMovementGeneration: () => p.blockGeneration,
       handleRegionChange() {},
     }),
@@ -151,7 +153,10 @@ function fakePlayer({ agility = 99, thieving = 99, ring = null, amulet = null, w
     getSkillManager: () => ({
       addExperience: (skill, amount) => { const name = String(skill.getName?.() ?? skill); p.xp[name] = (p.xp[name] ?? 0) + amount; },
       getCurrentLevel: (skill) => (String(skill.getName?.() ?? skill).toUpperCase().includes('THIEV') ? thieving : agility),
+      stopSkillable() {},
     }),
+    interactionCleared() {}, getClickDelay: () => ({ reset() {} }), teleporting: false, untargetable: false,
+    setTeleporting(v) { p.teleporting = v; }, isTeleportingReturn: () => p.teleporting, setUntargetable(v) { p.untargetable = v; },
     getDialogueManager: () => ({ startDialogues: (chain) => p.boxes.push(chain), reset() {} }),
     getPacketSender() {
       const sender = {
@@ -586,7 +591,7 @@ test('the floor stairs: the completion, time and PB lines, the XP, and floor 2 w
 });
 
 test('the obelisk: Activate restores full energy and sends it to the orb', () => {
-  const p = fakePlayer();
+  const p = fakePlayer({ shield: 3840 });
   const run = startRun(p, 0);
   run.pause();
   click(p, 38451, 1, locOf(run, 38451, [2277, 5982, 1]));

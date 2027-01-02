@@ -204,9 +204,11 @@ test("Vasa Nistirio takes nothing at a crystal, rebounds included, and nothing w
   const crystal = room.crystals[0];
   crystal.setNeedsPlacement(false);
   const reach = () => {
-    vasa.moveTo(crystal.getLocation().clone());
+    vasa.moveTo(room.standAt(0));
     vasa.setNeedsPlacement(false);
     room.state = "walking";
+    room.arrived = false;
+    room.walking(); // there: he siphons from the tick after
     room.walking();
   };
   room.state = "returning";
@@ -418,7 +420,7 @@ test("a crystal takes nothing once Vasa has left it, until it is gone", (t) => {
   room.vasa.setNpcTransformationId(7567);
   room.lightCrystal(0);
   const crystal = room.crystals[0];
-  Object.assign(room, { current: 0, state: "siphoning", siphonTicks: 0, siphoned: 0, timer: 1 });
+  Object.assign(room, { current: 0, state: "siphoning", siphonTicks: 0, siphoned: 0, timer: 1, pulse: 1 });
   beside(f.player, crystal);
   hurts(f, crystal, "melee", "while he is at it");
   room.siphon();
@@ -513,4 +515,45 @@ test("rebounds do nothing to the Olm's head until the final stand, though attack
   room.leftClaw = null;
   room.rightClaw = null;
   assert.equal(rebounded(f, head), REBOUND, "the final stand");
+});
+
+test("a landed vespine soldier and a lux grub never restore drained stats, a flying soldier does", (t) => {
+  const f = startRaid(t);
+  const room = f.room("VESPULA");
+  room.enter(f.player);
+  const defence = core.Skill.DEFENCE;
+
+  const grub = room.grubs[1];
+  const grubBase = grub.getMaxLevel(defence);
+  assert.ok(grubBase > 0, "the grub has a Defence level to drain");
+  grub.setCurrentLevels(defence, grubBase - 1);
+  core.World.processCycle += 500;
+  assert.equal(grub.getCurrentLevel(defence), grubBase - 1, "a grub's stats never come back (Wiki: Lux grub, 1 per 10,000 ticks)");
+
+  room.sting(room.grubs[0]);
+  room.grubs[0].setHitpoints(1);
+  // Alone, a stung grub loses 1 every 5 ticks.
+  for (let i = 0; i < 20 && !room.grubs[0].__coxSoldier; i++) {
+    room.raid.ticks++;
+    room.tickGrubs();
+  }
+  const soldier = room.grubs[0].__coxSoldier;
+  assert.ok(soldier?.isRegistered(), "the burst grub hatched a soldier");
+  const base = soldier.getMaxLevel(defence);
+  soldier.setCurrentLevels(defence, base - 10);
+  core.World.processCycle += 16;
+  assert.equal(soldier.getCurrentLevel(defence), base - 9, "flying, a soldier restores 1 per 16 ticks");
+
+  soldier.setCurrentLevels(defence, base - 10);
+  room.modifyHit(soldier, {
+    getTotalDamage: () => soldier.getMaxHitpoints(),
+    getAttacker: () => null,
+    getCombatType: () => core.CombatType.MELEE,
+    getHits: () => [],
+  });
+  assert.equal(soldier.getNpcTransformationId(), 7539, "the soldier lands");
+  soldier.setCurrentLevels(defence, soldier.getMaxLevel(defence) - 10);
+  const landedBase = soldier.getMaxLevel(defence);
+  core.World.processCycle += 500;
+  assert.equal(soldier.getCurrentLevel(defence), landedBase - 10, "walking, a soldier's stats never come back (Wiki: Vespine soldier, 1 per 10,000 ticks)");
 });

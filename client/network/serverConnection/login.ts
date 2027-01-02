@@ -31,6 +31,11 @@ export function getSessionLoginFlags(): number {
     return state.sessionLoginFlags;
 }
 
+/** The name the last login was sent with. */
+export function getSessionUsername(): string | null {
+    return state.sessionUsername;
+}
+
 /**
  * Subscribe to logout response events from server.
  */

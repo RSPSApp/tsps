@@ -10,7 +10,7 @@ nets, rumours, pursuit charges) is persisted and restored on login.
 - **Trap families** (`Traps.Hunter.js`, `Rabbits.Hunter.js`, `Broavs.Hunter.js`): bird snares, box traps, deadfalls,
   net traps (swamp/orange/red/black/tecu salamanders), magic boxes/imp banking, monkey deadfall,
   rabbit snares flushed by ferret, and pitfalls with teasing (`Pitfalls.Hunter.js`).
-- **Sandworm castings** (`Sandworms.Hunter.js`): Dig with a spade and bucket at 15 Hunter; a bucket of sandworms (10 XP, 59% at 15 to 70% at 99) or else sand (Wiki). Dig animation and messages are ours.
+- **Sandworm castings** (`Sandworms.Hunter.js`): Dig with a spade and bucket at 15 Hunter; a bucket of sandworms (10 XP, 59% at 15 to 70% at 99) or else sand (Wiki). Dig animation and messages are ours. Take-grubs on the bucket gives 1 to 5 sandworms and the bucket back (Wiki; the even odds are ours).
 - **Imp-in-a-box** (`MagicBoxes.Hunter.js`): use it on an item, or "Bank" opens the Imp Release
   Negotiation Form (widget 478, rsprox recording 2256). The imp banks two items or stacks, then
   becomes a magic box. It refuses under Tele Block, above Wilderness level 30, in the Chambers of
@@ -58,8 +58,14 @@ nets, rumours, pursuit charges) is persisted and restored on login.
   the sea floor is reached by the rowboats in `plugins/areas/FossilIslandUnderwater.plugin.js`), two anchors,
   Annette's 2,000-net storage, active chase and passive capture, fish/fossil/clue rewards and
   bank-for-5-numulite, 44 Hunter/47 Fishing level-gated.
-- **Crab traps** (`Crabs.Hunter.js`): red/blue/rainbow traps built with Construction, baiting,
-  auto-rebait, crab meat/paste cutting.
+- **Crab traps** (`Crabs.Hunter.js`): red, blue and rainbow traps, built once with Construction. A crab only the
+  trapper sees comes up near a baited trap and walks to it 15 ticks after the bait (rainbow 25). The lid falls for
+  everyone nearby 3 ticks after that, 4 at the Pandemonium's third and fifth trap, and the trap is full 3 ticks later. Emptying is at once and
+  sends the loc again, lid up. The trap baits itself 3 ticks after, or sooner with a click, without looking at the
+  Hunter level. Bait can't be taken out. Leaving, dying or logging out empties the traps. Timings from rsprox captures
+  3834 (rev 235), rsprox.com e4743648d0064c71a0e470612b472269 and fd0bac444d80456e8e231693d3fd0b26 (rev 243), the waits
+  from the Wiki, and when the crab emerges and starts to drop from its animations' lengths in the cache. Ours: the messages, where the crab comes up, the building animation and the walk on the other islands.
+  Crushing a crab is Herblore's (docs/herblore.md, "Grinding"), cutting one Cooking's (docs/cooking.md).
 - **Dungeon** (`Dungeon.Hunter.js`): seven Chambers of Xeric bats and the Neypotzli moss-lizard rope traps (docs/moons-of-peril.md).
 - **Rumours** (`Rumours.Hunter.js`): six guild hunters, eligibility and consecutive-rumour settings,
   rare-part pity/outfit rates, four loot sacks, quetzal-whistle blueprints and guild armour.

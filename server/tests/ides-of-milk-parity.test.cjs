@@ -53,7 +53,8 @@ function harness({ npcDrops = false, nativeNpc = false, refuseNpcId = null, pend
         return npc;
       }
       let area, at = new core.Location(definition.x, definition.y, definition.z);
-      const npc = { ...definition, getId: () => definition.id, getArea: () => area, setArea: value => { area = value; },
+      const npc = { ...definition, attributes: new Map(), getId: () => definition.id, getArea: () => area, setArea: value => { area = value; },
+        getAttribute: key => npc.attributes.get(key), setAttribute: (key, value) => npc.attributes.set(key, value),
         getSize: () => 3, isPlayer: () => false,
         getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: noop }),
         getHitpoints: () => 58, getLocation: () => at, moveTo: value => { at = value; }, exactMove: value => { at = value; },
@@ -268,6 +269,7 @@ test('Demonic Brutus is a post-quest, Desert Treasure II-gated potato upgrade in
   assert.equal(regular.removed, true);
   assert.equal(demonic.getId(), N.DEMONIC_BRUTUS);
   assert.equal(demonic.getArea(), arena);
+  assert.equal(demonic.getAttribute('combat:enchanted-bolt-immune'), true, 'the upgrade flags enchanted-bolt immunity (Mobile.setAttribute on a real NPC)');
 
   h.hooks.onNpcDeath[0]({ killer: p, npc: demonic, npcId: N.DEMONIC_BRUTUS });
   assert.equal(h.eventCounts.get('combat-achievements:kill') ?? 0, 0, 'the hard variant does not report a standard Brutus kill');
@@ -530,6 +532,25 @@ test('a charge can pass through the field plant while distant blocked charges re
   blocked.npc.moveTo(new core.Location(3261, 3287, 0)); blocked.p.moveTo(new core.Location(3265, 3288, 0));
   assert.equal(blocked.method.nextAttack(blocked.npc, blocked.p), null);
   assert.equal(blocked.method.attackDistance(blocked.npc), 1, 'the normal combat cycle must pursue instead of attacking from sixteen tiles');
+});
+
+test('after 15 ticks out of range Brutus charges through obstacles toward a safespotted player, landing clean (Wiki: Brutus/Strategies)', () => {
+  const { h, p, npc, arena, method } = fight();
+  // The player stands east of the pen's east fence, where the 3x3 bull can never walk (probed on the cache
+  // collision map: canMove east from (3265, 3287) is false); pursuit cannot reach him there.
+  npc.moveTo(new core.Location(3261, 3287, 0)); p.moveTo(new core.Location(3267, 3288, 0));
+  assert.equal(core.RegionManager.canMove(3265, 3287, 3266, 3287, 0, 3, 3, arena), false, 'the east fence bars the bull');
+  arena.meleeRemaining = 0; arena.nextSpecial = 'charge';
+  assert.equal(method.nextAttack(npc, p), null, 'first sighting: the blocked charge is still refused');
+  arena.outOfRangeSince = core.World.getProcessCycle() - 15;
+  assert.equal(method.nextAttack(npc, p), 'charge', '15 ticks out of range: the charge goes through the obstacle');
+  method.start(npc, p); h.tick(4);
+  const at = [npc.getLocation().getX(), npc.getLocation().getY()];
+  assert.equal(at[1], 3287, 'the dash stays on its eastward line');
+  assert.ok(at[0] > 3261 && at[0] < 3265, `the dash lands short of the fence, at ${at[0]}: never straddling it`);
+  for (const [dx, dy, label] of [[-1, 0, 'west'], [0, 1, 'north'], [0, -1, 'south']]) {
+    assert.equal(core.RegionManager.canMove(at[0], at[1], at[0] + dx, at[1] + dy, 0, 3, 3, arena), true, `he is not wedged: he can still move ${label} from the landing`);
+  }
 });
 
 test('a valid sidestep cannot pull Brutus out of his charge windup', () => {

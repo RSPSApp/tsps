@@ -5,11 +5,15 @@
  */
 const Common = require("./Common.HallowedSepulchre");
 const Run = require("./Run.HallowedSepulchre");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 
 const STRANGER_IDS = [9806, 9639, 9640];
 const SHARDS_GIVEN = 5;
-/** Recorded: a shard's teleport lands 3 ticks after the cast. */
+/** Recorded (3299 T25323 to T25326): a shard's teleport lands 3 ticks after the click, and is heard 5 tiles round. */
 const SHARD_TICKS = 3;
+const SHARD_SOUND_RANGE = 5;
+/** A shard works up to this Wilderness level, as other teleports do. */
+const SHARD_WILDERNESS_LEVEL = 20;
 
 function flag(player, name) {
   return player.getAttribute(Common.data.attributes[name]) === true;
@@ -83,30 +87,32 @@ function talkTo({ player }) {
   return true;
 }
 
-/** Activate on a crystal shard: back to the lobby, ending a run; outside one the teleport rules apply. */
-function activateShard(event) {
-  const { player } = event;
-  const { Animation, TeleportHandler, TeleportType } = Common.core;
+let shardType = null;
+
+/** The recorded teleport: the cast and its graphic and sound on the click, and the animation ended on landing. */
+function shardTeleport() {
+  const { Animation, Graphic, Priority, Sound, TeleportType } = Common.core;
+  shardType ??= new TeleportType(SHARD_TICKS, new Animation(Common.seq("castTeleport"), Priority.HIGH), null, Animation.DEFAULT_RESET_ANIMATION,
+    new Graphic(Common.data.spotanims.teleportCasting, 0, 92), null, null,
+    { sound: new Sound(Common.data.sounds.shardTeleport, 1, 0, 0), areaSoundRange: SHARD_SOUND_RANGE });
+  return shardType;
+}
+
+/** Activate on a crystal shard: back to the lobby by the server's own teleport, whose landing ends a run. Outside one its checks apply. */
+function activateShard({ player }) {
+  const { TeleportHandler } = Common.core;
+  const { shard } = Common.data.items;
   const run = Run.runOf(player);
   if (!run && !questDone(player)) {
     player.sendMessage(Common.message("needQuest"));
     return true;
   }
   const destination = Common.toLocation(Common.data.lobby.shardTile);
-  if (!run && TeleportHandler?.checkReqs && !TeleportHandler.checkReqs(player, destination)) return true;
-  player.getInventory().delete(Common.data.items.shard, 1);
-  Common.animate(player, "castTeleport");
-  Common.graphic(player, "teleportCasting", 92);
-  player.getPacketSender().sendSound(Common.data.sounds.shardTeleport, 1, 0);
-  player.getMovementQueue().reset();
-  Common.later(SHARD_TICKS, () => {
-    if (!player.isRegistered?.()) return;
-    const current = Run.runOf(player);
-    if (current) current.toLobby(Common.data.lobby.shardTile);
-    else player.moveTo(destination);
-    player.performAnimation(new Animation(-1));
-    Common.song(player, "lobby");
-  });
+  if (!run && !TeleportHandler.checkReqs(player, destination, SHARD_WILDERNESS_LEVEL)) return true;
+  TeleportHandler.confirm(player, destination, () => {
+    player.getInventory().delete(shard, 1);
+    TeleportHandler.teleport(player, destination, shardTeleport(), false, () => Common.song(player, "lobby"));
+  }, SHARD_WILDERNESS_LEVEL, { item: shard });
   return true;
 }
 
@@ -129,44 +135,126 @@ function activateToken({ player }) {
 
 // ------------------------------------------------------------------ obelisks
 
-/** Wearing another god's item (the Wiki: only Saradomin's followers may use the obelisks). */
-function faithless(player) {
-  const others = /\b(zamorak|guthix|armadyl|bandos|ancient|zaros)/i;
-  for (const item of player.getEquipment().getItems?.() ?? []) {
-    const name = item?.getId?.() > 0 ? Common.core.CacheDefinitions.getItem(item.getId())?.name : null;
-    if (name && others.test(name)) return true;
-  }
-  return false;
+/** The gods whose worn items the obelisk answers, and what a rival's take (Wiki, Magical Obelisk): run energy in percent, and hitpoints. */
+const RIVALS = [["zamorak", { energy: 100, hitpoints: 3 }], ["armadyl", { energy: 25, hitpoints: 1 }], ["bandos", { energy: 25, hitpoints: 1 }], ["guthix", { energy: 25, hitpoints: 1 }]];
+/**
+ * Guthix has no army in the God Wars Dungeon, whose lists give the other gods' items. His are the ones
+ * the Wiki's Guthix page lists as recognised by Juna; the druids' robes and the Mask of Balance aren't.
+ */
+const GUTHIX = /\bguthix\b|^(elite )?void (knight|mage|ranger|melee|top|robe|seal)|^(book of balance|peaceful blessing|staff of balance)/i;
+
+/** Whether a worn item is the god's: on the Wiki's list of his affiliated items. */
+function isOf(god, item) {
+  const { CacheDefinitions } = Common.core;
+  if (Common.data.obeliskItems[god]?.includes(item.getId())) return true;
+  if (god === "guthix") return GUTHIX.test(CacheDefinitions.getItem(item.getId())?.name ?? "");
+  const query = { player: { getEquipment: () => ({ getItems: () => [item] }) }, god, count: 0 };
+  Common.api.emitCustomEvent("godwars:god-items", query);
+  return query.count > 0;
 }
 
-/** Activate: recorded +1 pray, +3 the restore (or the refusal). */
+/**
+ * What the player's worn items are to the obelisk: a rival's penalty, "loyal", or null with no god's item on.
+ * A rival's item counts whatever else is worn. Ours: an item of Saradomin's and a rival's too (the Staff of Light) is his.
+ * Zaros' have no effect (Wiki).
+ */
+function faith(player) {
+  const worn = (player.getEquipment().getItems() ?? []).filter((item) => item?.getId() > 0);
+  const others = worn.filter((item) => !isOf("saradomin", item));
+  const rival = RIVALS.find(([god]) => others.some((item) => isOf(god, item)));
+  return rival?.[1] ?? (others.length < worn.length ? "loyal" : null);
+}
+
+function restoreEnergy(player) {
+  player.setRunEnergy?.(100);
+  // The tick only sends energy while it is below full, so the full orb is sent here.
+  player.getPacketSender().sendRunEnergy?.();
+}
+
+/** The energy a rival's item costs, with its sound: on Activate and on the way out alike. */
+function takeEnergy(player, { energy }) {
+  Common.sound(player, "obeliskRival");
+  player.setRunEnergy(Math.max(0, player.getRunEnergy() - energy));
+  player.getPacketSender().sendRunEnergy?.();
+}
+
+/** Players at prayer: clicked again meanwhile, the obelisk answers once. */
+const praying = new WeakSet();
+
+/**
+ * Activate: +1 pray, +3 the answer to what is worn then. Recorded: the restore with an item of
+ * Saradomin's on, only the refusal's line with no god's item on (3299 T28397-T28409: an infernal
+ * cape and flippers), and with Guthix's on the rival's line, graphic, sound and hit (a maintainer's
+ * recording, local 1000598, Leagues V: T20706 the prayer, T20708 the answer). Inferred: the other
+ * rivals' answer is the same. What each takes is the Wiki's.
+ */
 function activateObelisk({ player }) {
-  if (!Run.runOf(player)) return false;
+  const run = Run.runOf(player);
+  if (!run) return false;
+  // On the way out the arrival answers. Not `transitioning`, which the stairs down set too: there Activate still answers.
+  if (run.leaving || praying.has(player)) return true;
+  praying.add(player);
   Common.later(1, () => Common.animate(player, "pray"));
   Common.later(3, () => {
-    if (faithless(player)) {
+    praying.delete(player);
+    const worn = faith(player);
+    if (worn === null) {
       player.sendMessage(Common.message("obeliskFaithless"));
       return;
     }
+    if (worn !== "loyal") {
+      // Not once they have left: a teleport away takes nothing from them, so nothing says it does.
+      if (!Run.runOf(player)) return;
+      const { HitDamage, HitMask } = Common.core;
+      player.sendMessage(Common.message("obeliskRival"));
+      Common.graphic(player, "obeliskRival", 128);
+      takeEnergy(player, worn);
+      const hit = player.decrementHealth(new HitDamage(worn.hitpoints, HitMask.RED));
+      player.addTickHit(hit);
+      // In the same recording, one of 518 to 521 at delay 20 with each of its ten hits: the player's own hurt voice.
+      if (hit.getHealthLost() > 0) PlayerHitSounds.playOwnHurtSound(player);
+      return;
+    }
     Common.graphic(player, "obelisk", 92);
-    player.getPacketSender().sendSound(Common.data.sounds.obelisk, 1, 0);
-    player.setRunEnergy?.(100);
-    // The tick only sends energy while it is below full, so the full orb is sent here.
-    player.getPacketSender().sendRunEnergy?.();
+    Common.sound(player, "obelisk");
+    restoreEnergy(player);
     player.sendMessage(Common.message("obeliskLoyal"));
   });
   return true;
 }
 
+/**
+ * Out by the obelisk, crediting a finished floor, or back up the stairs at the floor's start, doing neither.
+ * The obelisk also answers what is worn on arrival: an item of Saradomin's restores the energy (Wiki, Strategies), a
+ * rival's takes it, with the sound but no hit, line or graphic (local 1000598, Guthix's only: T21897, T23225, T24703).
+ * Two sounds come with the arrival, both at delay 0: the obelisk's 2655, also with no god's item on, or a rival's 1659 in
+ * its place; then 200 (1862 T20049, T20952, T22382; 3299 T28450; local 1000598 as above). All three are special worlds.
+ * The player faces north there (1862 and 3299, the same ticks). The stairs get neither: no recording uses them.
+ */
+function leave(run, byObelisk) {
+  const { player } = run;
+  run.leave(byObelisk && run.paused, () => {
+    if (!byObelisk) return;
+    Common.face(player, "north");
+    const worn = faith(player);
+    if (worn !== null && worn !== "loyal") takeEnergy(player, worn);
+    else {
+      Common.sound(player, "obelisk");
+      if (worn === "loyal") restoreEnergy(player);
+    }
+    Common.sound(player, "lobbyArrival");
+  });
+}
+
 /** Exit: "Are you sure you wish to leave?", then the floor credited if it was finished. */
-function exit({ player }, credit = true) {
+function exit({ player }, byObelisk = true) {
   const run = Run.runOf(player);
   if (!run) return false;
   if (run.transitioning) return true;
   Common.menu(player, Common.message("exitQuestion"), [
     [Common.message("exitYes"), () => {
       Common.closeChat(player);
-      if (Run.runOf(player) === run && !run.transitioning) run.leave(credit && run.paused);
+      if (Run.runOf(player) === run && !run.transitioning) leave(run, byObelisk);
     }],
     [Common.message("exitNo"), () => Common.closeChat(player)],
   ]);
@@ -174,15 +262,16 @@ function exit({ player }, credit = true) {
 }
 
 /** Quick-exit: recorded with no menu, a tick later than Exit's Yes. */
-function quickExit({ player }, credit = true) {
+function quickExit({ player }, byObelisk = true) {
   const run = Run.runOf(player);
   if (!run) return false;
   if (run.transitioning) return true;
   run.transitioning = true;
+  run.leaving = true;
   Common.later(1, () => {
     if (Run.runOf(player) !== run) return;
     run.transitioning = false;
-    run.leave(credit && run.paused);
+    leave(run, byObelisk);
   });
   return true;
 }
@@ -352,4 +441,4 @@ function attachLobby(api) {
   api.onPlayerLogin(restoreVarbits);
 }
 
-module.exports = { attachLobby, faithless };
+module.exports = { attachLobby };

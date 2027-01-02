@@ -23,6 +23,8 @@ const RADIUS = 4;
 const DRINK_MESSAGE = "You drink some of your goading potion.";
 const WARNING_MESSAGE = "<col=ff3045>Your Goading potion has almost run out!";
 const WORN_OFF_MESSAGE = "<col=ff3045>The effects of your Goading potion have worn off.";
+/** dragon_potion_finished, with every worn-off line (98 of 98); the warning at 3 has no sound (88 of 88). */
+const WORN_OFF_SOUND = 2607;
 const DOSE_KEYS = ["GOADING_POTION_4_", "GOADING_POTION_3_", "GOADING_POTION_2_", "GOADING_POTION_1_"];
 const DRUNK_AT_ATTRIBUTE = "goading-potion:drunk-at";
 
@@ -43,7 +45,9 @@ function stop(player, message) {
   if (drunkAt(player) === null) return;
   player.setAttribute(DRUNK_AT_ATTRIBUTE, null);
   sendTimer(player, 0);
-  if (message) player.sendMessage(WORN_OFF_MESSAGE);
+  if (!message) return;
+  player.sendMessage(WORN_OFF_MESSAGE);
+  player.getPacketSender().sendSoundEffect(WORN_OFF_SOUND, 1, 0, 1);
 }
 
 /** A dose was drunk: the timer starts again at 100, whether or not one was running. */

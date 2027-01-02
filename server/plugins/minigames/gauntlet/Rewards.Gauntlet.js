@@ -10,6 +10,8 @@
  * - the tertiary items are rolled each on their own. A league's boosted drops ("drops:chance"
  *   with source "The Gauntlet" or "The Corrupted Gauntlet", the Wiki's Boosted drops rows) make
  *   the crystal seeds' own 1-in-n rolls that many times as likely; the clue and Youngllef are not.
+ *   Reaching the Elite Combat Achievements tier makes the elite clue 5% likelier (the Wiki's
+ *   Reward Chest (The Gauntlet) Tertiary footnotes: 1/25 to 1/23, 1/20 to 1/19).
  *
  * Points: a demi-boss or an attuned-to-perfected upgrade 10; a strong monster or a basic-to-
  * attuned upgrade 5; a weak monster or a basic item 2; cooking a paddlefish or adding crystals
@@ -108,16 +110,24 @@ function dropBoost(player, mode) {
   };
 }
 
+/** Whether the player has reached the Elite Combat Achievements tier (its current points, as Sailing's salvage clues ask). */
+function eliteCaMet(player) {
+  const request = { player, tier: "elite", currentThresholdMet: false };
+  Shared.api()?.emitCustomEvent?.("combat-achievements:tier", request);
+  return request.currentThresholdMet === true;
+}
+
 /** The items a waiting reward gives, as { id, amount, noted }; `boost(id)` is dropBoost's. */
-function rollReward(reward, ownsCape, random = Math.random, boost = null) {
+function rollReward(reward, ownsCape, random = Math.random, boost = null, eliteCa = false) {
   const items = [];
   if (reward.kind === "completed") {
     items.push({ id: ID.CRYSTAL_SHARD, amount: randomInt(random, ...SHARDS[reward.mode]) });
     if (reward.mode === "corrupted" && !ownsCape) items.push({ id: ID.GAUNTLET_CAPE, amount: 1 });
     for (let i = 0; i < ROLLS[reward.mode]; i++) items.push(rollWeighted(MAIN[reward.mode], random));
     for (const [id, chance] of TERTIARY[reward.mode]) {
+      const effective = id === ID.CLUE_ELITE && eliteCa ? Math.floor(chance * 95 / 100) : chance;
       const multiplier = boost ? boost(id) : 1;
-      const hit = multiplier > 1 ? random() * chance < multiplier : Math.floor(random() * chance) === 0;
+      const hit = multiplier > 1 ? random() * effective < multiplier : Math.floor(random() * effective) === 0;
       if (hit) items.push({ id, amount: 1 });
     }
   } else if (reward.kind === "incomplete") {
@@ -190,7 +200,8 @@ function deliverChest(player, reward, random) {
   const inventory = player.getInventory();
   const { Item, ItemDefinition } = Shared.core();
   const boost = reward.kind === "completed" ? dropBoost(player, reward.mode) : null;
-  const items = rollReward(reward, ownsItem(player, ID.GAUNTLET_CAPE), random, boost);
+  const items = rollReward(reward, ownsItem(player, ID.GAUNTLET_CAPE), random, boost,
+    reward.kind === "completed" && eliteCaMet(player));
   if (reward.echo && Array.isArray(reward.echoDrops)) items.push(...reward.echoDrops.map(drop => ({ ...drop, id: drop.id ?? drop.itemId })));
   // Pets turns a rolled Youngllef into a follower/backpack item and removes it here; a completed
   // Corrupted Gauntlet names its boss as the source (league echo orbs).

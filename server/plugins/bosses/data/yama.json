@@ -1283,6 +1283,7 @@
       ]
     ],
     "farValue": 2,
+    "fadeSound": 5062,
     "messages": {
       "absorb": {
         "fire": "<col=ff8e32>You absorb a Glyph of Fire.",
@@ -1848,7 +1849,7 @@
     ]
   },
   "kill": {
-    "about": "Captured: 12161 with spot 3284; five ticks later the success messages and Yama back on his throne (12165, spot 3286), with no jingle (none in 4 of 4); his line four ticks after that; the loot two ticks later in front of the throne, with the special-loot sound only when it holds a unique (2 of 4 kills: the dossier and the shards; the other two, certificates, were silent). uniqueItems: the Wiki's Unique section.",
+    "about": "Captured: 12161 with spot 3284; five ticks later the success messages and Yama back on his throne (12165, spot 3286), with no jingle (none in 4 of 4); his line four ticks after that; the loot two ticks later in front of the throne, with a sound only when it holds a unique (Wiki, Yama: the soulflame horn and the oathplate armour have a deeper one of their own). lootSounds: the first whose items are in the loot. 10224 in 5 of 5 kills with a piece or the horn (rsprox 3285, 3340, 3347, 3386), 6765 with a dossier or the shards (799, 3389); certificates are silent. Items: the Wiki's Unique section.",
     "anim": 12161,
     "spot": 3284,
     "throneTicks": 5,
@@ -1861,10 +1862,9 @@
       10088,
       0
     ],
-    "uniqueItems": [30750, 30753, 30756, 30759, 30763, 30765, 30803],
-    "lootSound": {
-      "id": 6765,
-      "delay": 30
-    }
+    "lootSounds": [
+      { "id": 10224, "delay": 30, "items": [30750, 30753, 30756, 30759] },
+      { "id": 6765, "delay": 30, "items": [30763, 30765, 30803] }
+    ]
   }
 }

@@ -49,7 +49,7 @@ The Doom needs The Final Dawn. Here it is open to everyone, like Zulrah. The rui
 
 | What | Where | Notes |
 | --- | --- | --- |
-| Entrance (56613/56616) | (1310, 9533, 1) | Fades out (script 948 on interface 174) and puts you in the lobby at (1311, 9540). |
+| Entrance (56613/56616) | (1310, 9533, 1) | Fades out (script 948 on interface 174) and puts you in the lobby at (1311, 9540). Here as on every jump the fade closes two ticks after it came back in, or later with the jump's box (rsprox 1164, a Leagues VI world; no normal-world recording found). |
 | Exit (56618) | (1310, 9539) | Back outside the entrance (guess). |
 | Gap (57289, Jump-over) | (1310, 9557) | The jump (anim 12196) and "You jump the gap...", into the arena. |
 | Scoreboard (57288) | (1314, 9547) | See [The scoreboard](#the-scoreboard). |
@@ -99,12 +99,12 @@ Five ticks later the burrow hole (57285) opens where the Doom was, with loc anim
 | 3 | 575 | 5 | 50 | 175 | 15 | 2 | 2 | any prayer | 60 | 7 |
 | 4 | 600 | 5 | 50 | 175 | 17 | 3 | 2 | coloured | 80 | 7 |
 | 5 | 625 | 5 | 53 | 145 | 18 | 3 | 3 | 2× coloured | 80 | 7 |
-| 6 | 650 | 5 | 53 | 145 | 19 | 3 | 3 | 2× coloured | 99 | 7 |
-| 7 | 650 | 4 | 57 | 145 | 20 | 3 | 4 | 2× coloured | 99 | 6 |
-| 8 | 675 | 4 | 65 | 145 | 21 | 2×3 | 5 | giant | 99 | 6 |
-| 9+ | 625 | 4 | 65 | 145 | 21 | 2×3 | 5 | giant | 99 | 6 |
+| 6 | 650 | 5 | 53 | 145 | 18–21 | 3 | 3 | 2× coloured | 99 | 7 |
+| 7 | 650 | 4 | 57 | 145 | 20–24 | 3 | 4 | 2× coloured | 99 | 6 |
+| 8 | 675 | 4 | 65 | 145 | 22–26 | 2×3 | 5 | giant | 99 | 6 |
+| 9+ | 625 | 4 | 65 | 145 | 21–24 | 2×3 | 5 | giant | 99 | 6 |
 
-The rock-piece column from delve 6 on is a guess; the orb column's 145 from delve 5 is the recordings' (58 orbs at delves 5-8 and 14 at 9+), not the Wiki's 115. The punish delay is the Wiki's, counted from the attack; the captures show the next attack that many ticks less one after the hit lands.
+Rock pieces from delve 6: counted debris projectiles (3388–3395) per split (3386/3387) in recordings 1164 and 1168 (Leagues VI) and 3285, 3342 and 3343 (Grid Master) — 18–21 at delve 6, 20–24 at delve 7, 22–26 for the first rock at delve 8 (the second rock 15–20), and 21–24 for the first rock at delve 9+ (second still 15–20; 3342 reaches delve 49). The count is uniform in the recorded range; the uniform distribution is an assumption (too few throws to measure one). No normal-world recording at these delves exists in the index. The orb column's 145 from delve 5 is the recordings' (58 orbs at delves 5-8 and 14 at 9+), not the Wiki's 115. The punish delay is the Wiki's, counted from the attack; the captures show the next attack that many ticks less one after the hit lands.
 
 ## Attacks
 
@@ -151,6 +151,7 @@ The Doom's own combat does nothing; the run attacks on its own timer. None of it
   - **Crawl:** a tile every 2 ticks, melee ones too (every larva step in rsprox 1164, 1168, 3285, 3340 and 3342), to the Doom's centre. Every step is sent as an NPC crawl (`npc.setCrawling`), which clients play at half walking speed, so a larva keeps moving instead of walking a tile and waiting. They path around rocks (seen in game), over the arena floor, and go into the Doom over the last stretch. There the charge varbit 17758 goes up, the player takes graphic 3426 and a hit of the charge, at most 12 (20 from delve 8, 30 for a giant; seen in game), and the Doom heals 9 plus the charge, shown as a heal hitsplat (type 6).
   - **Killed:** they play 12459 with graphic 3374 over their 3×3, with area sound 163 (range 7), and go the next tick. Wiki: up to 21 to the player, or 5–10 to the Doom instead (a type-17 hitsplat in the capture).
   - **Hit with the style they pray:** "The demonic larva seems resistant to your attack."
+  - **Walled in:** a larva with no way round the rocks to the Doom stays put and despawns after about 20 seconds, like one left behind when the Doom burrows elsewhere (Wiki).
   - **Demons** (Wiki): demonbane spells are cast on them, so `monsters-complete.json` lists them (14710–14713, giants 14788/14789) with the demon attribute; without it the spells were refused.
   - **Attack timer:** larvae and volatile earth can be attacked while the player's attack is on cooldown (Wiki). The capture (a demonbane bow, speed 4) shows how the timer moves:
     - a larva shot on cooldown leaves the timer as it was (Doom 359, larva 360, Doom 363);
@@ -272,14 +273,13 @@ Where the sources leave it open, here:
   - the chest's "The chest is empty.";
   - a unique coming on top of the regular roll;
   - the moon key half (30105).
-- **Delves 6+:** rock pieces (one more a delve; the recordings show 18-21 at delve 6, 20-24 at 7, 22-26 for the first rock at 8, so slightly more).
+- **Delves 6+:** rock pieces are no longer a guess — see the rule under "The Doom by delve" (uniform in the recorded range, second rock 15–20).
 - **Burrowing:**
   - 24–28 rocks at delves 5–7 (24 and 26 seen), 16 from delve 8, never on the player's tile, and 3 ticks of grace;
   - speeds from delve 9 (8, as at delve 8);
   - the car slam's damage (26–42; 1168 shows hits up to 37).
 - **Larvae:** a giant one in three at delve 8, adding one charge.
 - **Holy water:** seven projectiles (holy water's, 192) up to four tiles from the Doom's centre, landing a tick apart.
-- **Larvae walled in by rocks** crawl straight on, through them.
 - **Shockwaves:** at delves 1–4, a repeat 100 ticks after the last.
 - **Not done:** the collection log (the server tracks none yet).
 

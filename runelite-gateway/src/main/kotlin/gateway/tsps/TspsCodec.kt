@@ -8,7 +8,7 @@ class TspsPacket(val opcode: Int, val payload: ByteArray) {
     fun reader() = TspsReader(payload)
 }
 
-/** The charset of the text tsps sends (ClientProtocol.ts, cp1252). */
+/** The charset of the text tsps sends and reads (util/ClientText.ts). */
 val CP1252: Charset = Charset.forName("windows-1252")
 
 /** Big-endian reader for tsps payloads; strings are cp1252, NUL-terminated. */
@@ -107,7 +107,8 @@ class TspsWriter {
     /** `shortAddLE`: the high byte, then low byte + 128. */
     fun u16AddLE(value: Int) = u8(value ushr 8).u8(value + 128)
 
-    fun string(value: String) = apply { out.writeBytes(value.toByteArray(Charsets.ISO_8859_1)).also { out.write(0) } }
+    /** NUL-terminated cp1252, as tsps reads it. */
+    fun string(value: String) = apply { out.writeBytes(value.toByteArray(CP1252)).also { out.write(0) } }
 
     fun fixed(opcode: Int): ByteArray = byteArrayOf(opcode.toByte()) + out.toByteArray()
 

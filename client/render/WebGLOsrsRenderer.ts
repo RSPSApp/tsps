@@ -1,4 +1,5 @@
 import { attachedGfxMeshes } from "./gfx/AttachedGfxPick";
+import { modelGeometry } from "./render/interact/modelGeometry";
 import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
 import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "./npc/NpcGroundContact";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
@@ -398,6 +399,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     // Uniforms
     sceneUniformBuffer?: UniformBuffer;
+    /** The matrices in it. The camera itself is back from a shake before the overlays draw. */
+    drawnCamera?: { view: Float32Array; projection: Float32Array };
 
     cameraPosUni: vec2 = vec2.fromValues(0, 0);
     playerPosUni: vec2 = vec2.fromValues(0, 0);
@@ -907,13 +910,20 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 plane: 0,
             });
         this.osrsClient.sceneGeometry = {
+            ...modelGeometry(this, () => this.gfxManager),
             tileHeight: (x, y, plane, anchorX, anchorY) => sceneTileHeight(this, x, y, plane, anchorX, anchorY),
             worldToScreen: (x, height, y) => {
                 const p = this.worldToScreen(x, height, y);
                 return p ? [p[0], p[1]] : undefined;
             },
+            tileAt: (screenX, screenY) => this.computeTileAt(screenX, screenY),
             npcModelPoints: (ecsId, serverId) => this.sceneRaycaster?.npcTrianglesProvider?.(ecsId, serverId) ?? undefined,
             npcHeight: (npcTypeId) => this.getNpcDefaultHeight(npcTypeId),
+            actorHealth: (type, serverId) => {
+                const bar = (type === "npc" ? this.npcHealthBars : this.playerHealthBars).get(serverId)?.bars[0];
+                return bar && { ratio: this.healthBarGet(bar, getClientCycle())?.health2 ?? -1, scale: bar.def.width };
+            },
+            actorGraphics: (type, serverId) => this.gfxManager?.getActorInstances(type, serverId) ?? [],
             locModelPoints: (loc) => render.buildLocModelHighlightParts(this, {
                 kind: "loc",
                 locId: loc.id,
@@ -2151,6 +2161,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.buildNpcModelHighlightTriangles(this, target);
     }
 
+    public buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return render.buildPlayerModelHighlightTriangles(this, pid);
+    }
+
     public buildModelTrianglePoints(
         model: Model,
         mapVertex: (index: number) => { x: number; y: number; z: number },
@@ -2716,6 +2730,10 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         rotation: number,
     ): void {
         return render.onLocAddChange(this, locId, tile, level, shape, rotation);
+    }
+
+    reloadLoc(tile: { x: number; y: number }, locId: number): void {
+        this.reloadLocAnimationTile(tile, locId);
     }
 
     onLocDel(tile: { x: number; y: number }, level: number, shape: number, rotation: number): void {

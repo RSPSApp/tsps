@@ -1,7 +1,7 @@
 {
   "id": "wilderness-pvp",
-  "name": "Wilderness PvP",
-  "description": "Keeps PKers at Wilderness hotspots and adds roamers in each region occupied by players.",
+  "name": "PvP - Hotspots",
+  "description": "Traditional OSRS PVP hotspots, for regular wilderness and PvP worlds.",
   "category": "combat",
   "requires": {
     "scripts": [
@@ -21,6 +21,7 @@
         "z": 0
       },
       "keep": true,
+      "near": "wilderness-hotspot",
       "prefix": "Pker"
     },
     {
@@ -35,6 +36,7 @@
         "z": 0
       },
       "keep": true,
+      "near": "wilderness-hotspot",
       "prefix": "Pker"
     },
     {
@@ -49,6 +51,7 @@
         "z": 0
       },
       "keep": true,
+      "near": "wilderness-hotspot",
       "prefix": "Pker"
     },
     {
@@ -63,16 +66,48 @@
         "z": 0
       },
       "keep": true,
+      "near": "wilderness-hotspot",
       "prefix": "Pker"
     },
     {
-      "script": "pvp_fighter",
-      "params": {
-        "hotspot": "roaming"
-      },
-      "near": "wilderness-players",
-      "density": "busy",
-      "prefix": "Pker"
+      "id": "grand-exchange",
+      "name": "Grand Exchange",
+      "rows": [
+        {
+          "script": "pvp_fighter",
+          "count": 72,
+          "params": {
+            "hotspot": "grand_exchange",
+            "engagement": "wait for attack"
+          },
+          "spawnHotspot": "grand_exchange",
+          "keep": true,
+          "prefix": "Pker",
+          "near": "pvp-hotspot",
+          "nearLocation": {
+            "x": 3164,
+            "y": 3490,
+            "z": 0
+          }
+        },
+        {
+          "script": "pvp_fighter",
+          "count": 12,
+          "params": {
+            "hotspot": "grand_exchange",
+            "engagement": "stand and seek"
+          },
+          "spawnHotspot": "grand_exchange",
+          "keep": true,
+          "prefix": "Pker",
+          "near": "pvp-hotspot",
+          "nearLocation": {
+            "x": 3164,
+            "y": 3490,
+            "z": 0
+          }
+        }
+      ]
     }
   ]
 }

@@ -32,11 +32,13 @@ test("Araxxor access requires boosted Slayer 92, Priest in Peril and an araxyte 
       events.push(name);
       if (name === "quest:is-complete") request.complete = request.player.priestInPeril;
       if (name === "slayer:current-task") request.task = request.player.task;
+      if (name === "slayer:task-waived") request.waived = request.player.waived === true;
     },
   });
-  const player = (level, priestInPeril, task) => ({
+  const player = (level, priestInPeril, task, waived = false) => ({
     priestInPeril,
     task,
+    waived,
     getSkillManager: () => ({ getCurrentLevel: skill => skill === core.Skill.SLAYER ? level : 1 }),
   });
   assert.match(Area._test.entryReason(player(91, true, { name: "Araxytes" })), /92/);
@@ -44,7 +46,11 @@ test("Araxxor access requires boosted Slayer 92, Priest in Peril and an araxyte 
   assert.match(Area._test.entryReason(player(92, true, { name: "Vampyres" })), /araxyte|spider/i);
   assert.equal(Area._test.entryReason(player(92, true, { name: "Spiders" })), null);
   assert.equal(Area._test.entryReason(player(92, true, { name: "Araxytes" })), null);
-  assert.equal(events.filter(name => name === "slayer:current-task").length, 3,
+  // Wiki (Araxxor): Konar's boss task can be specifically Araxxor, named "araxxor" here.
+  assert.equal(Area._test.entryReason(player(92, true, { name: "Araxxor" })), null);
+  // Slayer Master (relic) waives the task requirement.
+  assert.equal(Area._test.entryReason(player(92, true, null, true)), null);
+  assert.equal(events.filter(name => name === "slayer:current-task").length, 5,
     "the Slayer task is queried only after level and quest checks pass");
 });
 
@@ -1182,5 +1188,64 @@ test("her brood, the bar's fade and the kill's start follow her death animation,
     assert.deepEqual(kill(0), { deathAt: 3, brood: 3, egg: 4, fade: 12 }, "stepped on T: T+3");
   } finally {
     World.processCycle = savedCycle;
+  }
+});
+
+test("a primed Ruptura and a clicked corpse hide menu options (enabled_ops 0)", () => {
+  const Minions2 = require("../plugins/bosses/araxxor/Minions.Araxxor");
+  Minions2.attach({
+    core: {
+      Task: class { constructor(ticks) { this.ticks = ticks; } stop() {} },
+      TaskManager: { submit(task) { rupturaTasks.push(task); } },
+      NpcIdentifiers: { EGG_10: 1, EGG_11: 2, EGG_12: 3, MIRRORBACK_ARAXYTE: 4, RUPTURA_ARAXYTE: 5, ACIDIC_ARAXYTE: 6 },
+      CombatMethod: class {},
+    },
+    onNpcHitModify() {}, onPlayerDealtDamage() {}, onCustomEvent() {},
+    registerNpcCombatMethodProvider() {}, getBonusManager: () => null,
+  });
+  const attrs = new Map();
+  const rupturaTasks = [];
+  let rupturaMask;
+  const ruptura = {
+    getAttribute: (k) => attrs.get(k),
+    setAttribute: (k, v) => attrs.set(k, v),
+    getMovementQueue: () => ({ setBlockMovement() { return this; }, reset() {} }),
+    setMobileInteraction() {},
+    getCombat: () => ({ reset() {} }),
+    setEnabledOps(mask) { rupturaMask = mask; },
+    isRegistered: () => true,
+    getHitpoints: () => 58,
+  };
+  Minions2.primeRuptura(ruptura);
+  assert.equal(rupturaMask, undefined, "options still on at the prime tick");
+  rupturaTasks.find((task) => task.ticks === 1).execute();
+  assert.equal(rupturaMask, 0, "options 0 one tick after priming, one tick before the burst");
+  assert.ok(rupturaTasks.some((task) => task.ticks === 2), "the burst is still scheduled a tick later");
+
+  const Corpse2 = require("../plugins/bosses/araxxor/Corpse.Araxxor");
+  Corpse2.attach({
+    core: {
+      Animation: class {}, Item: class {},
+      ItemDefinition: { forId: () => ({ getNoteId: () => -1, isNoted: () => false, isStackable: () => false }) },
+      World: { getRemoveNPCQueue: () => ({ push() {} }), getProcessCycle: () => 0 },
+      Task: class { stop() {} },
+      TaskManager: { submit() {} },
+      ChatType: { SPAM: 105 },
+    },
+    persistAttribute() {}, onNpcBeforeDeath() {}, onNpcDeath() {}, onCustomEvent() {}, onNpcInteraction() {},
+    emitCustomEvent() {},
+    getItemOnGroundManager: () => ({ registerLocation() {} }),
+  });
+  const player = { performAnimation() {}, getPacketSender: () => ({ sendTypedMessage() {}, sendSoundEffect() {} }) };
+  for (const act of ["harvest", "destroyConfirmed"]) {
+    let mask;
+    const npc = {
+      getId: () => Shared.CORPSE_ID, isRegistered: () => true, getLocation: () => ({}),
+      performAnimation() {}, setEnabledOps(m) { mask = m; },
+    };
+    const session = { corpse: npc, stash: [] };
+    npc.getAttribute = () => session;
+    Corpse2[act]({ player, npc });
+    assert.equal(mask, 0, `corpse ${act}: enabled_ops 0 when clicked`);
   }
 });

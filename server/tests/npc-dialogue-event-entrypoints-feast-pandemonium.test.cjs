@@ -1193,7 +1193,8 @@ const REJECTED_START_ROUTES = [
   // Live starts Haunted Mine as the Zealot's history ends (rsprox.com 73c0ea1a t711); its Crafting level is not asked for there.
   { page: 'Haunted Mine', key: 'haunted_mine', npc: 'ZEALOT', quests: ['priest_in_peril'], startsAfterLines: 12,
     route: ['I follow the path of Saradomin.', 'I come seeking challenges and quests.', 'Yes.'] },
-  { page: 'Between a Rock...', key: 'between_a_rock', npc: 'DONDAKAN_THE_DWARF', skills: true, quests: ['dwarf_cannon', 'fishing_contest'],
+  // "Yes." only opens "Sure, sounds interesting!"; its continue starts it (rsprox.com 0aa6caa3 ticks 849-854, 899ba6a3 ticks 1790-1793).
+  { page: 'Between a Rock...', key: 'between_a_rock', npc: 'DONDAKAN_THE_DWARF', skills: true, quests: ['dwarf_cannon', 'fishing_contest'], startsAfterLines: 1,
     route: ['Why are you firing a cannon at a wall?', 'Yes.'] },
   // Sigmund's reply starts it, once the player's own line is continued (rsprox.com 30e858e7 ticks 2642-2645).
   { page: 'The Lost Tribe', key: 'the_lost_tribe', npc: 'SIGMUND_13', skills: true, quests: ['goblin_diplomacy', 'rune_mysteries'], startsAfterLines: 1,
@@ -1242,10 +1243,21 @@ for (const definition of REJECTED_START_ROUTES) test(`${definition.page} normal 
   startSkillLevels(f.player, 99);
   if (definition.skills) await refuse();
   completePrerequisites(f.player, definition.quests);
+  const quest = registeredQuest(definition.key), stages = [];
+  const setStage = quest.setStage;
+  t.mock.method(quest, 'setStage', function (player, value) {
+    if (player === f.player) stages.push([this.getStage(player), value]);
+    return setStage.call(this, player, value);
+  });
   await followNativeStartRoute(f, definition);
-  for (let n = 0; n < (definition.startsAfterLines ?? 0); n++) await nextLine(f);
-  assert.ok(registeredQuest(definition.key).getStage(f.player) > 0);
+  for (let n = 0; n < (definition.startsAfterLines ?? 0); n++) {
+    assert.deepEqual(stages, [], `not started with ${n} of the lines after the last answer continued`);
+    await nextLine(f);
+  }
+  assert.ok(quest.getStage(f.player) > 0);
   assert.ok(f.player.getDialogueManager().getCurrent() ?? MultiChatboxPrompt.getPending(f.player), 'eligible acceptance still plays its source branch');
+  for (let n = 0; n < 40 && f.player.getDialogueManager().getCurrent() && !MultiChatboxPrompt.getPending(f.player); n++) await nextLine(f);
+  assert.equal(stages.filter(([, to]) => to === stages[0][1]).length, 1, 'started once');
 });
 
 for (const mode of ['missing quests', 'skills only', 'drained skills']) test(`Rum Deal normal choice rejects ${mode} without knockout, items or quest points`, async t => {

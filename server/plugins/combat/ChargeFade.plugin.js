@@ -8,6 +8,7 @@
  * travel among them) and would otherwise end it. A recast replaces the earlier task, and logout cancels it.
  */
 const FADE_MESSAGE = "<col=ef1020>Your magical charge fades away.</col>";
+const FADE_SOUND = 1650; // with the line, in the same recording
 
 let core;
 const KEYS = new WeakMap();
@@ -32,6 +33,7 @@ function charged({ player, until }) {
       this.stop();
       KEYS.delete(player);
       player.sendMessage(FADE_MESSAGE);
+      player.getPacketSender().sendSoundEffect(FADE_SOUND, 1, 0, 1);
     }
   })());
 }

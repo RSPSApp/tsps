@@ -1,0 +1,46 @@
+{
+  "item": "Quests/Druidic Ritual",
+  "note": "2027-01-02, branch fix/druidic-ritual-rsprox-parity: the 31 lines of Kaqemeex, Sanfew and the player on the recorded route have their recorded chat heads; 21 had another one. From rsprox.com 3dd07e20f24e4a20a3072093368e7bac (t272-315, t366-396, t552-569, t627-679) and 8ccd46aa7e174081b84ee5ea597a41aa (t551-590, t653-679, t834-850, t911-958), revision 243, normal worlds, which agree on every line. Verified by server/tests/druidic-ritual-recorded-talks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/data/druidic-ritual-chatheads.json"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3dd07e20f24e4a20a3072093368e7bac",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 489",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The quest's talks: the words, rows, menus and chat head of each line (t272-315, t366-396, t552-569, t627-679).",
+              "Varp 80 is 1 with Kaqemeex's \"Excellent...\" line (t307), 2 with Sanfew's cauldron menu (t386), 3 with his last line (t564) and 4 as Kaqemeex's last line is continued (t679)."
+            ]
+          },
+          {
+            "id": "rsprox.com:8ccd46aa7e174081b84ee5ea597a41aa",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 514",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The quest's talks: the same words, menus and chat head on each line (t551-590, t653-679, t834-850, t911-958).",
+              "Varp 80 is 1, 2, 3 and 4 on the same lines (t582, t670, t845, t958)."
+            ]
+          }
+        ],
+        "notes": "The route both recordings take plays with their words, rows, menus and chat heads.",
+        "uncovered": [
+          "Kaqemeex's \"Who are you?\", \"Did you build this?\" and \"No.\" answers, his talk while the quest is under way, and Sanfew's \"Where can I find this cauldron?\", \"Actually, I don't need to speak to you.\" and \"No, not yet...\" talks: no public recording of them during the quest found. Their own lines keep the default chat head.",
+          "Kaqemeex after the quest: recorded in rsprox.net 3131 (revision 232, t10468-12122), not compared line by line; his lines there keep the default chat head."
+        ]
+      }
+    ]
+  }
+}

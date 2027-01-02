@@ -70,7 +70,6 @@ const PROJECTILE = {
 };
 /** Captured area sounds: an exhumed rising, its orb, the orb landing, it sinking, a new pool, the stare. */
 const SOUND = { EXHUMED_RISE: 3230, ORB: 3231, ABSORB: 3956, EXHUMED_GONE: 3995, POOL: 4005, STARE: 4007 };
-const HEAL_SPLAT = 6;
 
 /**
  * Hitpoints at the start of the fight before team scaling (Wiki infoboxes). Captured: it starts
@@ -320,7 +319,7 @@ class XarpusRoom extends Raid.Room {
     const hitpoints = Math.min(this.hitpointCap, npc.getHitpoints() + Math.floor(amount * this.raid.difficulty.hitpoints));
     npc.setMaxHitpoints(hitpoints);
     npc.setHitpoints(hitpoints);
-    npc.showHitsplat?.(amount, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
+    npc.showHitsplat?.(amount, Shared.HEAL_SPLAT);
     Shared.areaSound(this.area, centreTile(), SOUND.ABSORB);
   }
 

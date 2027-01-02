@@ -1,3 +1,5 @@
+const { raiseBusy, endBusy } = require("./BondBusy");
+
 // Old school bond (13190) trades; any transfer turns it into the untradeable
 // variant (13192). The cache already carries both names, examines, options and
 // the 1 gp price on the untradeable copy; only the behaviour lives here.
@@ -29,17 +31,22 @@ const POUCH_QUANTITY_ATTRIBUTE = "bonds:pouch-quantity";
 const POUCH_CAPACITY = 100;
 const POUCH_FULL_MESSAGE = "Your bonds pouch is full. Please empty it before buying more.";
 const ACCOUNT_INTERFACE = 109;
+const REFUSING_INTERFACES = new Set([465, 213]); // ge_offers, bankpin_keypad
+const NPC_LINE_INTERFACE = 231; // chat_left
 const BOND_MAIN_INTERFACE = 861;
 const BOND_CONVERT_INTERFACE = 862;
 const BOND_MANAGEMENT_INTERFACE = 863;
 const uid = (group, child) => (group << 16) | child;
-const BOND_POUCH_BUTTON = uid(ACCOUNT_INTERFACE, 37); // action "Bond Pouch"
-// settings_side:bondoptions, "Open Bond Pouch" on the Settings tab. Recorded (rsprox 1375, 1376, 2517, 2979,
-// 211, local 1001841-1001848): it opens bond_main as the Account tab's button does, or with a PIN not yet
-// entered this session, the Bank PIN keypad titled "Old School Bonds" first.
+// account:bond_button, action "Bond Pouch". With a PIN not yet entered this session it opens the Bank PIN keypad titled
+// "Old School Bonds" first (rsprox 2246 t489).
+const BOND_POUCH_BUTTON = uid(ACCOUNT_INTERFACE, 37);
+// settings_side:bondoptions, "Open Bond Pouch" on the Settings tab: the same, the keypad included (rsprox 1375, 1376,
+// 2517, 2979, 211, local 1001841-1001848).
 const SETTINGS_SIDE_INTERFACE = 116;
 const SETTINGS_BOND_BUTTON = uid(SETTINGS_SIDE_INTERFACE, 33);
-const VIEW_BONDS_BUTTON = uid(BOND_MAIN_INTERFACE, 8); // bond_main:bond_pouch_body (7 before rev 242), script 1146: "View Your Bonds"
+// bond_main:bond_pouch_top and bond_pouch_body (7 before rev 242), "View Your Bonds": live answers both
+// (rsprox.com fdbd1556e91044a0bea7861b9ac28088 t76, 6298958ffe9e4a2f8feb9f0efce9b73f t13).
+const VIEW_BONDS_BUTTONS = [uid(BOND_MAIN_INTERFACE, 4), uid(BOND_MAIN_INTERFACE, 8)];
 const BACK_BUTTON = uid(BOND_MANAGEMENT_INTERFACE, 2); // script 1929: "Buy or Redeem Bonds"
 const CONVERT_BUTTON = uid(BOND_MANAGEMENT_INTERFACE, 23); // script 1929: "Convert"
 const CONVERT_DIALOG_TARGET = uid(BOND_MANAGEMENT_INTERFACE, 24);
@@ -70,7 +77,17 @@ const BANK_COINS_VARP = 264;
 const POUCH_INVENTORY = 536; // InventoryID.BONDS_POUCH
 const MAX_INT = 0x7fffffff;
 
+// bond_preferredmenu: 1 once the player has looked at their bonds, 0 once back at bond_main. Open Bond Pouch then opens
+// that window again, until the logout (rsprox.com 6298958ffe9e4a2f8feb9f0efce9b73f t13, t50, t54).
+const PREFERRED_MENU_VARBIT = 15340;
+const PREFERRED_MENU_ATTRIBUTE = "bonds:preferred-menu";
+
 let pluginApi;
+
+/** Where the clicked bond is now, wherever it was dragged to; -1 once it is gone. A spent Item stays in its slot without its id. */
+function slotOf(player, { item, itemId }) {
+  return BOND_IDS.has(itemId) && item?.getId() === itemId ? player.getInventory().getItems().indexOf(item) : -1;
+}
 
 function convertFee() {
   // Wiki: 10% of the tradeable bond's Grand Exchange value, paid in coins.
@@ -91,9 +108,16 @@ function bondCount(player) {
   return inventory.getAmount(TRADEABLE_BOND) + inventory.getAmount(UNTRADEABLE_BOND) + pouchTotal(player);
 }
 
-function consumeBonds(player, amount) {
+/** Spends the clicked bond first, then the others. */
+function consumeBonds(event, amount) {
+  const { player } = event;
   const inventory = player.getInventory();
   let remaining = amount;
+  const clicked = slotOf(player, event);
+  if (clicked >= 0) {
+    inventory.deleteAtSlot(clicked, 1, false);
+    remaining--;
+  }
   for (const id of [UNTRADEABLE_BOND, TRADEABLE_BOND]) {
     const take = Math.min(remaining, inventory.getAmount(id));
     if (take > 0) {
@@ -112,12 +136,13 @@ function consumeBonds(player, amount) {
   sendPouch(player);
 }
 
-function redeem(player, bonds, days) {
+function redeem(event, bonds, days) {
+  const { player } = event;
   if (bondCount(player) < bonds) {
     player.sendMessage("You do not have enough bonds.");
     return;
   }
-  consumeBonds(player, bonds);
+  consumeBonds(event, bonds);
   const now = Date.now();
   const current = Number(player.getAttribute(MEMBERSHIP_ATTRIBUTE)) || 0;
   const expiry = Math.max(now, current) + days * DAY_MS;
@@ -137,7 +162,7 @@ function showRedeemOptions(event) {
     if (held < pkg.bonds) continue;
     options.push(
       `${pkg.days} days (${pkg.bonds} bond${pkg.bonds === 1 ? "" : "s"})`,
-      () => redeem(player, pkg.bonds, pkg.days)
+      () => redeem(event, pkg.bonds, pkg.days)
     );
   }
   options.push("Cancel", () => {});
@@ -192,25 +217,11 @@ function convertSlots(player, slots) {
   inventory.refreshItems();
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "bond-conversion" });
   player.sendMessage(
-    `You convert ${plural ? `${slots.length} bonds` : "the bond"} into ${plural ? "tradeable bonds" : "a tradeable bond"} for ${fee.toLocaleString("en-US")} coins.`
+    plural
+      ? `${slots.length} Old School Bonds have been converted. They can now be traded to other players.` // rsprox.com c3e724855b63454b9477ec92b5ecc275 t125
+      : "One Old School Bond has been converted. It can now be traded to another player." // rsprox 3054 t70
   );
   sendPouch(player);
-}
-
-function convertBond(event) {
-  const { player, item, slot } = event;
-  if (!item || item.getId() !== UNTRADEABLE_BOND) {
-    return;
-  }
-  const inventory = player.getInventory();
-  if (inventory.getItems()[slot]?.getId?.() !== UNTRADEABLE_BOND) {
-    return;
-  }
-  // The Bank PIN guards this (Wiki: Bank_PIN); a locked PIN asks first, then reopens it.
-  const pin = { player, feature: "bond", resume: () => convertBond(event) };
-  pluginApi.emitCustomEvent("bank-pin:guard", pin);
-  if (pin.locked) return;
-  convertSlots(player, [slot]);
 }
 
 /**
@@ -300,10 +311,9 @@ function donateBond(event) {
     player.sendMessage("The bond could not be given. You keep it."); // Ours
     return;
   }
-  const inventory = player.getInventory();
-  const held = inventory.getAmount(TRADEABLE_BOND);
-  inventory.deleteNumber(TRADEABLE_BOND, 1).refreshItems();
-  if (inventory.getAmount(TRADEABLE_BOND) !== held - 1) return;
+  const slot = slotOf(player, event);
+  if (slot < 0) return;
+  player.getInventory().deleteAtSlot(slot, 1);
   target.getInventory().adds(UNTRADEABLE_BOND, 1);
   pluginApi.emitCustomEvent("persistence:save", { players: [player, target], reason: "bond-transfer" });
   player.sendMessage(`You give ${target.getDisplayName()} a bond.`);
@@ -370,22 +380,48 @@ function sendPouch(player) {
     );
 }
 
+/** Opens one of the two windows, which Open Bond Pouch then goes back to. */
+function openWindow(player, interfaceId, preferred) {
+  const replaced = player.getInterfaceId();
+  player.setAttribute(PREFERRED_MENU_ATTRIBUTE, preferred);
+  player.getPacketSender().sendVarbit(PREFERRED_MENU_VARBIT, preferred).sendInterface(interfaceId);
+  raiseBusy(player, replaced);
+}
+
 function openBondMain({ player }) {
-  player.getPacketSender().sendInterface(BOND_MAIN_INTERFACE);
+  openWindow(player, BOND_MAIN_INTERFACE, 0);
   sendPouch(player);
   return true;
 }
 
-/** The Settings tab's Open Bond Pouch: the Bank PIN first when it is locked (recorded), then bond_main. */
-function openBondMainFromSettings(event) {
-  const pin = { player: event.player, feature: "bond", resume: () => openBondMain(event) };
+/**
+ * Live refuses Open Bond Pouch over the Grand Exchange (rsprox.com 462c4b27737d454a9931ec754ad71435 t33), the PIN keypad (a
+ * second press, rsprox 1375 t679-680) and an NPC's line (rsprox.com 9bf40cfad3da4f30ad507d01e4f0ab4e t16), and what is open
+ * stays. Live may refuse over other windows too. None is recorded, so they give way.
+ */
+function refusedWhileBusy(player) {
+  if (!REFUSING_INTERFACES.has(player.getInterfaceId())
+    && !player.getPacketSender().isChatboxInterface(NPC_LINE_INTERFACE)) return false;
+  player.sendMessage("Please finish what you are doing first.");
+  return true;
+}
+
+/** The window the player looked at last. */
+function openLastWindow(event) {
+  return event.player.getAttribute(PREFERRED_MENU_ATTRIBUTE) === 1 ? openPouch(event) : openBondMain(event);
+}
+
+/** Open Bond Pouch on the Account tab and on the Settings tab: the Bank PIN first when it is locked (recorded for both). */
+function openFromButton(event) {
+  if (refusedWhileBusy(event.player)) return true;
+  const pin = { player: event.player, feature: "bond", resume: () => openLastWindow(event) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return true;
-  return openBondMain(event);
+  return openLastWindow(event);
 }
 
 function openPouch({ player }) {
-  player.getPacketSender().sendInterface(BOND_MANAGEMENT_INTERFACE);
+  openWindow(player, BOND_MANAGEMENT_INTERFACE, 1);
   player.getPacketSender().sendVarbit(QUANTITY_VARBIT, Number(player.getAttribute(POUCH_QUANTITY_ATTRIBUTE)) || 0);
   sendPouch(player);
   return true;
@@ -398,8 +434,8 @@ function selectQuantity({ player, buttonId }) {
   return true;
 }
 
-/** Moves up to `wanted` bonds between the inventory and the pouch, keeping the pouch at its cap. */
-function moveBonds(player, id, toPouch, wanted) {
+/** Moves up to `wanted` bonds between the inventory and the pouch, keeping the pouch at its cap. `slot`: the one bond to take. */
+function moveBonds(player, id, toPouch, wanted, slot = -1) {
   const inventory = player.getInventory();
   let amount;
   if (toPouch) {
@@ -408,9 +444,15 @@ function moveBonds(player, id, toPouch, wanted) {
       if (inventory.getAmount(id) > 0) player.sendMessage(POUCH_FULL_MESSAGE);
       return;
     }
-    inventory.deleteNumber(id, amount);
+    if (slot >= 0) inventory.deleteAtSlot(slot, amount, false);
+    else inventory.deleteNumber(id, amount);
     player.setAttribute(POUCH_ATTRIBUTES[id], pouchAmount(player, id) + amount);
   } else {
+    if (pouchAmount(player, id) === 0) {
+      // Recorded for the tradeable bond (rsprox.com 7d43e690ce02486f82458849f7787ba0 t57). Inferred for the other.
+      player.sendMessage(`There are no ${id === TRADEABLE_BOND ? "tradeable" : "untradeable"} bonds in your bond pouch.`);
+      return;
+    }
     amount = Math.min(wanted, pouchAmount(player, id), inventory.getAddableAmount(new pluginApi.core.Item(id, MAX_INT)));
     if (amount <= 0) {
       if (pouchAmount(player, id) > 0) player.sendMessage("You don't have enough inventory space.");
@@ -424,11 +466,25 @@ function moveBonds(player, id, toPouch, wanted) {
   sendPouch(player);
 }
 
+/**
+ * An amount packet names no question. One typed for a question that another has replaced since is dropped: a Move-X answer
+ * must not pay for conversions. The Convert dialog itself never sends more than the untradeable bonds in the inventory
+ * (script 1142), so a larger number is another question's too: a PIN typed twice. The dialog stays.
+ */
+function dropStaleAmount(event) {
+  const { packet, player } = event;
+  if (packet.type !== "dialogue_amount") return;
+  const question = player.getEnteredAmountAction()?.bondQuestion;
+  if (event.clickedAmount?.bondQuestion !== question) event.handled = true;
+  else if (question === CONVERT_BUTTON && packet.amount > player.getInventory().getAmount(UNTRADEABLE_BOND)) event.handled = true;
+}
+
 function movePouchBonds({ player, buttonId }) {
   const { id, toPouch } = MOVE_BUTTONS.get(buttonId);
   const quantity = Number(player.getAttribute(POUCH_QUANTITY_ATTRIBUTE)) || 0;
   if (quantity === QUANTITY_X) {
     player.setEnteredAmountAction({
+      bondQuestion: buttonId,
       execute: (amount) => {
         if (player.getInterfaceId?.() !== BOND_MANAGEMENT_INTERFACE) return;
         moveBonds(player, id, toPouch, amount);
@@ -441,41 +497,66 @@ function movePouchBonds({ player, buttonId }) {
   return true;
 }
 
-/** The bond's "Deposit" item option: the stack goes into the pouch. */
-function depositBond({ player, item }) {
-  moveBonds(player, item.getId(), true, item.getAmount());
+/** The bond's "Deposit" item option: the clicked bond goes into the pouch. */
+function depositBond(event) {
+  const slot = slotOf(event.player, event);
+  if (slot >= 0) moveBonds(event.player, event.itemId, true, 1, slot);
 }
 
-function convertPouchBonds(player, count) {
-  const slots = [];
+/** Converts up to `count` bonds: the clicked one first, then the others in inventory order. */
+function convertPouchBonds(event, count) {
+  const { player } = event;
+  const clicked = slotOf(player, event);
+  const slots = clicked >= 0 ? [clicked] : [];
   player.getInventory().getItems().forEach((item, slot) => {
-    if (slots.length < count && item?.getId?.() === UNTRADEABLE_BOND) slots.push(slot);
+    if (slots.length < count && slot !== clicked && item?.getId?.() === UNTRADEABLE_BOND) slots.push(slot);
   });
-  if (slots.length === 0) {
-    player.sendMessage("You don't have any untradeable bonds in your inventory.");
-    return;
-  }
   convertSlots(player, slots);
 }
 
-/** "Convert" in the pouch opens the count dialog (862); its Accept sends the count back as an amount. */
+function refusedWithoutBonds(player) {
+  if (player.getInventory().getAmount(UNTRADEABLE_BOND) > 0) return false;
+  player.sendMessage("You don't have any untradeable bonds in your inventory to convert."); // rsprox local 1000356 t73
+  return true;
+}
+
+/**
+ * "Convert" in the pouch opens the count dialog (862); its Accept sends the count back as an amount. The item's own
+ * "Convert" opens the pouch with that dialog on it, and converts nothing by itself (rsprox 3054 t65-73).
+ */
 function openConvertDialog(event) {
   const { player } = event;
-  const pin = { player, feature: "bond", resume: () => openConvertDialog(event) };
+  // Behind the keypad the last bond can have gone into the pouch.
+  const pin = { player, feature: "bond", resume: () => refusedWithoutBonds(player) || openConvertDialog(event) };
   pluginApi.emitCustomEvent("bank-pin:guard", pin);
   if (pin.locked) return true;
+  if (player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) openPouch(event);
   sendPouch(player);
-  player.getPacketSender().sendSubInterface(CONVERT_DIALOG_TARGET, BOND_CONVERT_INTERFACE, 0);
+  // A Move-X prompt still in the chatbox would answer this question, which costs coins.
+  player.getPacketSender().abortInputPrompt().sendSubInterface(CONVERT_DIALOG_TARGET, BOND_CONVERT_INTERFACE, 0);
   player.setEnteredAmountAction({
+    bondQuestion: CONVERT_BUTTON,
     acceptsZero: true, // Cancel
     execute: (amount) => {
       // A stale action (the pouch was left without answering) must not turn a later amount entry into a conversion.
       if (player.getInterfaceId?.() !== BOND_MANAGEMENT_INTERFACE) return;
       player.getPacketSender().closeInterface(BOND_CONVERT_INTERFACE);
-      if (amount > 0) convertPouchBonds(player, amount);
+      if (amount > 0) convertPouchBonds(event, amount);
     },
   });
   return true;
+}
+
+/** The pouch's Convert button. A click that comes after the pouch was closed opens nothing. */
+function convertFromPouch(event) {
+  const { player } = event;
+  if (player.getInterfaceId() !== BOND_MANAGEMENT_INTERFACE) return true;
+  return refusedWithoutBonds(player) || openConvertDialog(event);
+}
+
+/** A window's button counts only while that window is open: the Bank PIN is asked when it opens. */
+function whileOpen(interfaceId, handler) {
+  return (event) => event.player.getInterfaceId() !== interfaceId || handler(event);
 }
 
 module.exports = {
@@ -487,13 +568,15 @@ module.exports = {
     api.persistAttribute(POUCH_ATTRIBUTES[TRADEABLE_BOND], 0);
     api.persistAttribute(POUCH_ATTRIBUTES[UNTRADEABLE_BOND], 0);
     api.onItemAction("Old school bond", { Redeem: redeemBond, Deposit: depositBond });
-    api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: convertBond, Deposit: depositBond });
-    api.onInterfaceActionButton([BOND_POUCH_BUTTON, BACK_BUTTON], openBondMain);
-    api.onInterfaceActionButton(SETTINGS_BOND_BUTTON, openBondMainFromSettings);
-    api.onInterfaceActionButton(VIEW_BONDS_BUTTON, openPouch);
-    api.onInterfaceActionButton(MOVE_BUTTON_IDS, movePouchBonds);
+    api.onItemAction("Old school bond (untradeable)", { Redeem: redeemBond, Convert: openConvertDialog, Deposit: depositBond });
+    api.onInterfaceActionButton([BOND_POUCH_BUTTON, SETTINGS_BOND_BUTTON], openFromButton);
+    api.onInterfaceActionButton(BACK_BUTTON, whileOpen(BOND_MANAGEMENT_INTERFACE, openBondMain));
+    api.onInterfaceActionButton(VIEW_BONDS_BUTTONS, whileOpen(BOND_MAIN_INTERFACE, openPouch));
+    api.onCustomEvent("player:input", dropStaleAmount);
+    api.onCustomEvent("interface:changed", endBusy);
+    api.onInterfaceActionButton(MOVE_BUTTON_IDS, whileOpen(BOND_MANAGEMENT_INTERFACE, movePouchBonds));
     api.onInterfaceActionButton(QUANTITY_BUTTON_IDS, selectQuantity);
-    api.onInterfaceActionButton(CONVERT_BUTTON, openConvertDialog);
+    api.onInterfaceActionButton(CONVERT_BUTTON, convertFromPouch);
     api.onItemDropPolicy(protectBondDrop);
     // The bank incinerator asks this instead of the drop policy.
     api.onCustomEvent("destroy-item:allowed", (request) => {

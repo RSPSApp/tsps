@@ -7,8 +7,14 @@ and it becomes an addressable resource:
     api.registerCustomInterface({ groupId, widgets, search, list, status, hint })
     -> GET /api/interfaces/<groupId>
 
-The client fetches it the first time that group is opened, so opening one only needs the
-usual sub-interface packet. `widgets/custom/CustomInterfaceRuntime.ts` reads the behaviour
+The client preloads the world's public layouts together when it fetches the login screen.
+The server advertises a SHA-256 hash and serves the compressed snapshot at
+`/api/interfaces/preload/<hash>`. The client keeps only the last verified pack and reuses it
+across sessions and worlds with identical layouts. ClientContent sends the current hash
+through the standard login dataset handler so a world restart or
+a changed plugin list cannot activate an outdated snapshot. Player data stays on the game socket.
+
+Opening an interface still needs only the usual sub-interface packet. `widgets/custom/CustomInterfaceRuntime.ts` reads the behaviour
 half and owns focus, keystrokes, scrolling and slot binding; see
 `plugins/interface/Commands.plugin.js` for a worked example.
 
@@ -49,7 +55,7 @@ Rules for both:
   A widget text packet carries at most 64 KB, so a long list can arrive in parts:
   `search.extraDataComponents` lists more hidden components whose rows follow
   `dataComponent`'s, and each part can be replaced on its own.
-  `plugins/interface/TeleportInterface.plugin.js` uses all of these.
+  `plugins/interface/TeleportInterface.entry.js` uses all of these.
 - A table can declare `list.textColumns: [{ start, field, baseY? }]`. Each pooled slot fills
   the text component `start + slot` from the matching row's `panel[field]`, preserving
   trusted server markup as `list.select` does. Empty rows and headers hide these cells unless
@@ -92,9 +98,11 @@ Rules for both:
 - `sendString` skips text equal to the last it sent to that component. Text the client
   changes on its own (a typed search) is unknown to the server, so clear its copy with
   `player.getFrameUpdater().clear(uid)` before resetting it.
-- Responses carry an ETag and revalidate to 304, so definitions are fetched once per build
-  rather than pushed on every open.
-- The first open of a session waits on a fetch. Updates sent in the same batch are held by
+- The existing login asset bar waits up to 750 ms for interfaces, in parallel with required
+  assets. A slow download continues in the background. If the snapshot is unavailable,
+  too large or out of date, the client requests the individual group on first use. These
+  responses carry an ETag and can revalidate to 304.
+- While resolving a definition, updates sent in the same batch are held by
   the client and applied once the widgets exist, so an interface can be populated straight
   after opening it. What was sent with an open stays with it until the server closes or
   reopens it: a root change (Play on the welcome screen, after an open right at login)

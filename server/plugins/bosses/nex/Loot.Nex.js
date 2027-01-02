@@ -226,6 +226,8 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
     };
     if (diedLongAgo(player)) afterDeath(player, () => { const later = placeOf(player); put(later.where, later.area); });
     else put(spot, area);
+    // Each player's own unique has its sound with the kill (rsprox 806 t1921 and t3462, 807 t462, Grid Master worlds).
+    Common.api.emitCustomEvent("unique-drops:given", { player, npcId: Common.data.npcs.nex, drops: request.drops });
     player.sendMessage(entry.mvp ? kill.mvp : kill.otherMvp.replace("[name]", () => mvp.getDisplayName()));
     return { player, drops: request.drops, uniques: entry.uniques, tertiary: entry.tertiary };
   });

@@ -7,11 +7,14 @@
  * once per cycle.
  */
 
+const Transitions = require("./Transitions.BrimhavenAgilityArena");
 const Shared = require("./Shared.BrimhavenAgilityArena");
 const Area = require("./Area.BrimhavenAgilityArena");
 const Obstacles = require("./Obstacles.BrimhavenAgilityArena");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { died } = require("../../world/Landing");
+const { tileOf } = require("../../world/LastClick");
+const { onNextLine } = require("../../world/NextLine");
 const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 /**
@@ -86,22 +89,22 @@ function takeFee(player) {
   return true;
 }
 
-function izzySays(player, text) {
-  const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = Shared.core();
+function izzySays(player, text, talk) {
+  const { DialogueChainBuilder, NpcIdentifiers } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    new NpcDialogue(0, NpcIdentifiers.CAPN_IZZY_NO_BEARD, text),
+    arenaLine(0, NpcIdentifiers.CAPN_IZZY_NO_BEARD, text, talk),
   ));
 }
 
-/** Pay (op3): the coins item box, or Izzy's refusal. */
-function payIzzy({ player }) {
+/** Pay (op3): the coins item box, or Izzy's refusal. `talk`: what this answers, if anything. */
+function payIzzy({ player }, talk = {}) {
   // Paying during the cooldown is accepted (227/01738.txt:2509-2514); the ladder refuses.
   if (hasPaid(player)) {
-    izzySays(player, IZZY_PAID);
+    izzySays(player, IZZY_PAID, talk);
     return;
   }
   if (!takeFee(player)) {
-    izzySays(player, IZZY_NO_COINS);
+    izzySays(player, IZZY_NO_COINS, talk);
     return;
   }
   const { DialogueChainBuilder, ItemStatementDialogue, ItemIdentifiers } = Shared.core();
@@ -113,6 +116,15 @@ function payIzzy({ player }) {
 /** The transcript's "You hand Cap'n Izzy 200 coins." takes the fee, shown with the coins. */
 function transcriptPayment(event) {
   if (event.kind !== "message" || event.stepId !== TRANSCRIPT_PAY_STEP) return;
+  if (!Transitions.stillTalking(event)) {
+    event.end = true;
+    return;
+  }
+  // A fee already paid is not taken again: no coins change hands and Izzy's next line, IZZY_PAID's words, follows (inferred).
+  if (hasPaid(event.player)) {
+    event.handled = true;
+    return;
+  }
   if (!takeFee(event.player)) {
     event.end = true;
     return;
@@ -129,22 +141,29 @@ function answerCondition({ definition, text, player }) {
   return null;
 }
 
-function parrotLine(index, text) {
+const CHATBOX = (162 << 16) | 568;
+/** Mount -> the talk it is a line of: an object of its own, as these chains have no owner. */
+const arenaMounts = new WeakMap();
+
+function arenaLine(index, npc, text, talk) {
   const { NpcDialogue } = Shared.core();
-  return new NpcDialogue(index, PARROT, text);
+  return new (class extends NpcDialogue {
+    // Play redraws the same line on a new mount. A queued click can still name the old one.
+    send(player) {
+      super.send(player);
+      const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+      if (mount?.groupId === 231) arenaMounts.set(mount, talk);
+    }
+  })(index, npc, text);
 }
 
-function afterTick(action) {
-  const { Task, TaskManager } = Shared.core();
-  TaskManager.submit(new (class extends Task {
-    constructor() {
-      super(1);
-    }
-    execute() {
-      this.stop();
-      action();
-    }
-  })());
+function guardArenaReply(input) {
+  const { player, packet, clickedMount } = input;
+  if (clickedMount === undefined || (packet.type !== "dialogue_continue" && packet.type !== "widget_action")) return;
+  const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
+  if (group !== 231) return;
+  const current = player.getPacketSender().getSubInterfaceAt(CHATBOX);
+  if (!onNextLine(input, arenaMounts.get(current)) && clickedMount !== current && (arenaMounts.has(clickedMount) || arenaMounts.has(current))) input.handled = true;
 }
 
 /** A random tile of the 3x3 beside the exit ladder (captures land on all of 2804-2806, 9589-9591). */
@@ -159,8 +178,8 @@ function enterArena(player) {
   if (refuseReentry(player)) return false;
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_DOWN));
-  afterTick(() => {
-    if (died(player)) return;
+  Transitions.nextTick(player, Transitions.stillComing(player), () => {
+    if (!hasPaid(player) || reentryCooldownRemaining(player) > 0 || HiddenPets.refuses(Shared.api(), player)) return;
     player.moveTo(entryTile());
     Shared.stateOf(player);
     player.getPacketSender().sendVarbit(HINT_ARROW_VARBIT, HINT_ARROW_ARENA);
@@ -172,8 +191,8 @@ function enterArena(player) {
 function leaveArena(player) {
   const core = Shared.core();
   player.performAnimation(new core.Animation(CLIMB_UP));
-  afterTick(() => {
-    if (died(player)) return;
+  // Out also for a player whose connection is lost: logging out inside starts the wait before the next visit.
+  Transitions.nextTick(player, () => !died(player) && Shared.isInArena(player), () => {
     player.moveTo(new core.Location(Shared.HUT.x, Shared.HUT.y, Shared.HUT.z));
     resetOnLeaving(player);
   });
@@ -188,12 +207,13 @@ function resetOnLeaving(player) {
 }
 
 function climbDown(player) {
+  const talk = {};
   // Before the fee, which "Clap 'em in irons!" takes.
   if (HiddenPets.refuses(Shared.api(), player)) {
-    const { DialogueChainBuilder, NpcDialogue, NpcIdentifiers } = Shared.core();
+    const { DialogueChainBuilder, NpcIdentifiers } = Shared.core();
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      parrotLine(0, PARROT_SQUAWK),
-      new NpcDialogue(1, NpcIdentifiers.CAPN_IZZY_NO_BEARD, IZZY_NO_FOLLOWERS),
+      arenaLine(0, PARROT, PARROT_SQUAWK, talk),
+      arenaLine(1, NpcIdentifiers.CAPN_IZZY_NO_BEARD, IZZY_NO_FOLLOWERS, talk),
     ));
     return;
   }
@@ -204,9 +224,12 @@ function climbDown(player) {
     return;
   }
   const { DialogueChainBuilder, ActionDialogue } = Shared.core();
+  const startedOn = tileOf(player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    parrotLine(0, "Clap 'em in irons!"),
-    new ActionDialogue(1, { execute: () => payIzzy({ player }) }),
+    arenaLine(0, PARROT, "Clap 'em in irons!", talk),
+    new ActionDialogue(1, { execute: () => {
+      if (Transitions.stillTalking({ player, startedOn })) payIzzy({ player }, talk);
+    } }),
   ));
 }
 
@@ -318,6 +341,7 @@ module.exports = (api) => {
   api.persistAttribute(Shared.LAPS_ATTRIBUTE);
   api.persistAttribute(REENTRY_AFTER_ATTRIBUTE, 0);
   api.onNpcInteraction(Shared.NPC.IZZY, { Pay: payIzzy });
+  api.onCustomEvent("player:input", guardArenaReply);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", transcriptPayment);
   api.onCustomEvent("teleport:landed", teleportLanded);

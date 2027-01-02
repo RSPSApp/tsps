@@ -105,7 +105,8 @@ function harness() {
   };
   const calls = [];
   const ctx = {
-    takeBusy: noop, releaseBusy: noop,
+    takeBusy: noop, releaseBusy: noop, trackBoxes: noop,
+    afterSpy: () => transcripts.push({ variant: "spy", select: steps => steps.slice(3) }),
     PAGE: "Contact!",
     VARIANTS: {
       BRIDGE: "bridge", SPY: "spy", CAVERN: "cavern", OSMAN_AFTER: "osman-after",
@@ -143,17 +144,18 @@ function player() {
     sendSoundEffect: (id) => { sent.sounds.push(id); return packet; },
     sendGraphic: (graphic, at) => { sent.graphics.push([graphic.id, at.getX(), at.getY()]); return packet; },
     sendJingle: (id, length) => { sent.jingles.push([id, length]); return packet; },
-    getChatboxGroupId: () => 231,
+    getChatboxGroupId: () => sent.group ?? 231, getVarbit: id => sent.varbits.get(id),
     getOpenSubInterfaces: () => [], getSubInterfaceAt: () => undefined, hasInputPrompt: () => false,
-    getVarp: () => 0,
+    getInterruptibleInterfaceOpens: () => 0, getVarp: () => 0,
   }, { get: (target, key) => target[key] ?? (() => packet) });
   const p = {
     sent,
     getPacketSender: () => packet,
     getLocation: () => location,
+    getForceMovementGeneration: () => 0, getTeleportStarts: () => 0, isLeavingWorld: () => false,
     getTeleportSerial: () => 0, isQueuedToLeave: () => false, getInterfaceId: () => -1, getInterfaceOpens: () => 0,
     moveTo: (value) => { location = value; },
-    getMovementQueue: () => ({ getBlockMovementGeneration: () => 0, reset() { return this; }, setBlockMovement() { return this; } }),
+    getMovementQueue: () => ({ getLastMoveCycle: () => 0, getBlockMovementGeneration: () => 0, reset() { return this; }, setBlockMovement() { return this; } }),
     getDialogueManager: () => ({ getOwner: noop, reset: noop, isActive: () => false }),
     getSession: () => ({}),
     performAnimation: noop,
@@ -320,6 +322,7 @@ test("the scarab's death: its summons fall, the Keris at its centre, contact 110
     assert.equal(mage.removed, true, "2538: the summons are gone");
     h.tick(4);
     assert.ok(h.log.some((entry) => entry[0] === "actor" && entry[1] === 11568 && entry[2] === 2278 && entry[3] === 4314), "2542: Osman fades in");
+    p.sent.group = -1;
     h.tick(1);
     assert.equal(h.transcripts.at(-1).variant, "osman-after", "2543: Osman talks");
 

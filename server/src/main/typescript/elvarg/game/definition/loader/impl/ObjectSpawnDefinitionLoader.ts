@@ -1,3 +1,4 @@
+import { pluginAliases } from "../../../cache/PluginAliases";
 import { mapEditFiles } from "../../../../util/MapEditFiles";
 import { DefinitionLoader } from '../DefinitionLoader';
 import { GameConstants } from '../../../GameConstants';
@@ -10,6 +11,7 @@ import { Location } from '../../../model/Location';
 
 interface RawObjectSpawn {
     id: number;
+    pluginAlias?: string;
     position: { x: number; y: number; z: number };
     type?: number;
     face?: number;
@@ -24,8 +26,19 @@ export class ObjectSpawnDefinitionLoader extends DefinitionLoader {
         const core = JSON.parse(content);
         if (!Array.isArray(core)) throw new Error(`${filePath}: expected object spawn array`);
         const loaded = this.loadSources<RawObjectSpawn>(ObjectSpawnDefinitionLoader.DEFINITION_TYPE);
-        const defs: RawObjectSpawn[] = [core, ...loaded.sources.map((source) => source.definitions)].flat();
-        for (const def of defs) {
+        // World removals override the base patch. Ordinary providers still run after world spawns.
+        const defs: RawObjectSpawn[] = [
+            ...loaded.sources.filter(source => source.mapPatch).flatMap(source => source.definitions),
+            ...core,
+            ...loaded.sources.filter(source => !source.mapPatch).flatMap(source => source.definitions),
+        ];
+        for (const entry of defs) {
+            let def = entry;
+            if (entry?.pluginAlias !== undefined) {
+                const id = pluginAliases.spawnId("loc", entry.pluginAlias);
+                if (id === undefined) continue;
+                def = { ...entry, id };
+            }
             if (!Number.isInteger(def?.id) || def.id < 0
                 || !Number.isInteger(def.position?.x) || !Number.isInteger(def.position?.y)
                 || !Number.isInteger(def.position?.z) || def.position.z < 0 || def.position.z > 3

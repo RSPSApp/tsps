@@ -77,8 +77,8 @@ function lightAt(t) {
   Math.random = () => roll.value;
   t.after(() => { Math.random = random; });
   const object = new core.GameObject(6080, new core.Location(2885, 10188, 0), 10, 0, null);
-  const item = new core.Item(590, 1);
-  p.getInventory().adds?.(590, 1);
+  p.getInventory().adds(590, 1);
+  const item = p.getInventory().get(0);
   const event = {
     player: p, object, definition: core.ObjectDefinition.forId(6080), objectId: 6080, item, itemId: 590,
     itemSlot: 0, interfaceType: 149, location: { x: 2885, y: 10188, z: 0 }, handled: false,

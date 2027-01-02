@@ -7,6 +7,7 @@
  * docs/tempoross.md records the live captures these ids, messages and timings come from.
  */
 
+const { closeFade } = require("../../world/AtmosphereOverlay");
 const DATA = require("../data/tempoross.json");
 
 const state = { api: null, core: null };
@@ -41,6 +42,7 @@ const NPC = {
   FERRY_TO_LOBBY: 10610,
   FERRY_FROM_LOBBY: 10611,
   REWARD_ANGLER: 10605,
+  RETIRED_SAILOR: 10612,
 };
 
 /** The cove's fishing spots, any of which can turn into the jumping one. */
@@ -181,7 +183,9 @@ const SOUND = {
   REPAIR: 938,
   DOUSE: 1733,
   DOUSE_2: 2412,
+  WAVE_WARNING: 2165,
   WAVE: 4038,
+  VULNERABLE: 2742,
   WIND: 2186,
   CLOUD_CHARGE: 2941,
   STRIKE: 4433,
@@ -209,6 +213,11 @@ const MUSIC = {
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_CYCLES = 50;
+/**
+ * The fade closes this long after the screen opens (rsprox.com, normal worlds: sailing out, 6667abd0d5054cbab79cf729616d2525 t78-80;
+ * the ferry, 66aab5f08d794d8da3f4b57b4e02ca7e t15980-15982 and 357e3f51c6384e2588c1db99abe22432 t1477-1479).
+ */
+const FADE_CLOSE_TICKS = 2;
 const CHUNK = 8;
 
 /** Message colours from the captures. */
@@ -295,6 +304,7 @@ function fade(player, out) {
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, INTERFACE.FADE, 1, {
     postScripts: [{ scriptId: SCRIPT.FADE, args }],
   });
+  if (!out) closeFade(core(), player, FADE_CLOSE_TICKS);
 }
 
 function animate(entity, id) {

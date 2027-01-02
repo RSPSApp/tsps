@@ -386,6 +386,14 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
     With a full inventory that item takes the fish's place and the offcuts fall to the floor;
   - a boat's chum station cuts the same fish faster ([deep-sea-trawling.md](deep-sea-trawling.md)).
 
+- Trapped crabs (`server/plugins/skills/cooking/CrabMeat.Cooking.js`), cut into raw meat with a knife or a fletching
+  knife ([Raw red crab meat](https://oldschool.runescape.wiki/w/Raw_red_crab_meat) and its blue and rainbow pages). The
+  rows are in `cooking.json` ("crabMeat"):
+  - red at Cooking 21 for 5 XP, blue at 48 for 8, rainbow at 77 for 12, boosts included. Members only;
+  - the knife use cuts at once and the rest follow every 3 ticks. Using the knife again cuts at once, one crab a tick at most;
+  - ours, as no recording has a crab cut: the animation (raw fish's), the level message, and one run for all three
+    rainbow crabs, as when they are crushed.
+
 ### Infernal eels
 
 `server/plugins/skills/cooking/InfernalEel.Cooking.js`, from rsprox.net recording 543 (rev 227, ticks 1032 to

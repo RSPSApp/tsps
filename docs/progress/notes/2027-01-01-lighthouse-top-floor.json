@@ -1,0 +1,44 @@
+{
+  "item": "World, NPCs & transport/Doors, ladders & stairs",
+  "note": "2027-01-01: Top-floor and Bottom-floor go the whole way again on staircases whose landings are declared in server/plugins/objects/data/climb-links.json (the lighthouse, and the copy of it in Horror from the Deep). They had gone one floor since those landings were declared. The Wiki's Lighthouse and Staircase pages name both options there. No public recording uses them at the lighthouse. Lumbridge Castle's staircases, rsprox.com 02646c005d254b3ba650b375fdf91414 t295-298 and 3501e226db054b27b1dcbb7a6652c65d t4316-4319, go two floors with them. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/objects/ClimbLinks.js",
+    "server/tests/horror-from-the-deep-climbs.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:02646c005d254b3ba650b375fdf91414",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-09",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Lumbridge Castle's north staircase: option 2 (Top-floor) at the bottom goes from floor 0 to floor 2 in one climb, 3206,3229 (t295-298)."
+            ]
+          },
+          {
+            "id": "rsprox.com:3501e226db054b27b1dcbb7a6652c65d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 620",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Lumbridge Castle's south staircase: option 2 (Bottom-floor) at the top goes from floor 2 to floor 0 in one climb, 3206,3208 (t4316-4319)."
+            ]
+          }
+        ],
+        "notes": "Top-floor and Bottom-floor go the whole way, as on the two recorded staircases.",
+        "uncovered": [
+          "The lighthouse's own landings with Top-floor and Bottom-floor, on its stairs and on their copy in Horror from the Deep: no public recording found; inferred from the recorded single climbs."
+        ]
+      }
+    ]
+  }
+}

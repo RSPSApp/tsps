@@ -65,6 +65,12 @@ function makeContainer(capacity) {
       }
       return this;
     },
+    deleteAtSlot(slot, amount = 1) {
+      const item = items[slot];
+      item.setAmount(item.getAmount() - amount);
+      if (item.getAmount() <= 0) item.setId(-1);
+      return this;
+    },
     add(id, amount) {
       const slot = items.findIndex((item) => item.getId() <= 0);
       if (slot >= 0) items[slot] = new Item(id, amount);
@@ -115,6 +121,10 @@ function makePlayer(name) {
         sendSubInterface: record("sub"),
         closeInterface: record("close"),
         sendEnterAmountPrompt: record("prompt"),
+        abortInputPrompt: record("abort"),
+        getVarbit: () => 0,
+        getBusyWrites: () => 0,
+        isChatboxInterface: () => false,
       };
       return sender;
     },
@@ -262,7 +272,7 @@ test("a donated bond arrives untradeable; untradeable bonds cannot be donated", 
   const bond = new Item(TRADEABLE_BOND, 1);
   giver.getInventory().setItem(0, bond);
 
-  const event = { player: giver, target, item: bond, slot: 0, handled: false };
+  const event = { player: giver, target, item: bond, itemId: TRADEABLE_BOND, slot: 0, handled: false };
   handlers.itemOnPlayer[0](event);
 
   assert.equal(event.handled, true);
@@ -284,7 +294,8 @@ test("a donated bond comes out of the giver's inventory", () => {
   const giver = makePlayer("alice");
   const target = makePlayer("bob");
   const donate = () => {
-    const event = { player: giver, target, item: new Item(TRADEABLE_BOND, 1), slot: 0, handled: false };
+    const slot = Math.max(0, giver.getInventory().getItems().findIndex((item) => item.getId() === TRADEABLE_BOND));
+    const event = { player: giver, target, item: giver.getInventory().getItems()[slot], itemId: TRADEABLE_BOND, slot, handled: false };
     handlers.itemOnPlayer[0](event);
     return event.handled;
   };
@@ -308,6 +319,7 @@ test("converting an untradeable bond costs 10% of the tradeable guide price", ()
   player.getInventory().setItem(1, bond);
 
   convert({ player, item: bond, slot: 1, itemId: UNTRADEABLE_BOND, handled: false });
+  player.amountAction.execute(1); // Accept in the count dialog
 
   assert.equal(player.getInventory().getAmount(COINS), 0);
   assert.equal(player.getInventory().getAmount(TRADEABLE_BOND), 1);
@@ -323,6 +335,7 @@ test("converting without enough coins refuses and keeps the untradeable bond", (
   player.getInventory().setItem(1, bond);
 
   convert({ player, item: bond, slot: 1, itemId: UNTRADEABLE_BOND, handled: false });
+  player.amountAction.execute(1); // Accept in the count dialog
 
   assert.equal(player.getInventory().getAmount(COINS), CONVERT_FEE - 1);
   assert.equal(player.getInventory().getAmount(UNTRADEABLE_BOND), 1);
@@ -340,6 +353,7 @@ test("a market quote replaces the cache guide value for the conversion fee", () 
     player.getInventory().setItem(1, bond);
 
     convert({ player, item: bond, slot: 1, itemId: UNTRADEABLE_BOND, handled: false });
+    player.amountAction.execute(1); // Accept in the count dialog
 
     assert.equal(player.getInventory().getAmount(COINS), 0);
     assert.equal(player.getInventory().getAmount(TRADEABLE_BOND), 1);
@@ -534,10 +548,11 @@ test("Deposit puts a bond in the pouch and Convert pays from the pouch dialog's 
   const bond = new Item(UNTRADEABLE_BOND, 1);
   player.getInventory().setItem(0, bond);
   player.getInventory().add(UNTRADEABLE_BOND, 1);
-  handlers.itemActions.get("Old school bond (untradeable)").Deposit({ player, item: bond, slot: 0 });
+  handlers.itemActions.get("Old school bond (untradeable)").Deposit({ player, item: bond, itemId: UNTRADEABLE_BOND, slot: 0 });
   assert.equal(player.getAttribute("bonds:pouch-untradeable"), 1);
 
   player.getInventory().adds(COINS, CONVERT_FEE);
+  player.setInterfaceId(863);
   handlers.buttons.get(uid(863, 23))({ player });
   assert.ok(player.sent.some(([kind, , group]) => kind === "sub" && group === 862));
   player.getInterfaceId = () => 863;
@@ -551,6 +566,7 @@ test("a stale convert dialog action does nothing once the pouch is closed", () =
   const player = makePlayer("alice");
   player.getInventory().add(UNTRADEABLE_BOND, 1);
   player.getInventory().adds(COINS, CONVERT_FEE);
+  player.setInterfaceId(863);
   handlers.buttons.get(uid(863, 23))({ player });
   player.getInterfaceId = () => -1;
   player.amountAction.execute(1);
@@ -582,6 +598,7 @@ test("a stale Move-X amount does nothing after Back leaves the bond pouch", () =
 test("withdrawing into a full inventory keeps the bonds in the pouch; a full pouch refuses deposits", () => {
   const handlers = registerBonds();
   const player = makePlayer("alice");
+  player.setInterfaceId(863);
   const press = (button) => handlers.buttons.get(uid(863, button))({ player, buttonId: uid(863, button) });
   player.setAttribute("bonds:pouch-tradeable", 5);
   for (let i = 0; i < 28; i++) player.getInventory().add(LOBSTER, 1);

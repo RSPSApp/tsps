@@ -4,15 +4,16 @@
  * How the cavern's demonic and tortured gorillas attack (Wiki, rsprox captures):
  *
  * - One style at a time, every 5 ticks: a punch, a thrown rock (Ranged) or a green spell (Magic).
- *   After three missed hits in that style (tortured: four) it screams "Rhaaaaaaa!" and changes
- *   to one of the other two. A miss is a hit that does no damage, prayed against or not.
+ *   After three missed hits in that style (tortured: four) it draws its next one (State.nextStyles)
+ *   and screams "Rhaaaaaaa!" if that is another. A miss is a hit that does no damage, prayed
+ *   against or not.
  * - In Ranged or Magic a demonic gorilla sometimes beats its chest instead: a boulder falls on
  *   the target's tile 5 ticks later and takes a third of the hitpoints of anyone still on it.
  *   It is not one of the missed hits.
  * - In Melee, if it can't reach its target for a while, it changes style (the Area counts it).
  */
 const {
-  DEMONIC_IDS, TORTURED_IDS, KINDS, ATTACK_SPEED, RANGED_DISTANCE, SEQ, RANGED, MAGIC, MELEE_SOUND, BOULDER,
+  DEMONIC_IDS, TORTURED_IDS, KINDS, STYLES, ATTACK_SPEED, STYLE_CHANGE_TICKS, RANGED_DISTANCE, SEQ, RANGED, MAGIC, MELEE_SOUND, BOULDER,
 } = require("./Data.DemonicGorillas");
 const State = require("./State.DemonicGorillas");
 
@@ -87,6 +88,20 @@ function createGorillaCombat() {
   const { CombatMethod, CombatType, PendingHit, Animation, Graphic } = core;
   const TYPES = { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC };
 
+  const incomingOf = (target) => target.getCombat().getHitQueue().getIncomingGeneration();
+
+  /**
+   * A hit in its current style that did nothing counts towards changing style. One that hasn't landed (a throw is still in the
+   * air) doesn't count if it was called off since (`incoming` is the target's queue as it went out) or can't land any more.
+   */
+  function afterAttack(npc, target, hit, incoming) {
+    if (!npc.isRegistered() || npc.getHitpoints() <= 0 || !target.isRegistered() || target.getHitpoints() <= 0) return;
+    const state = State.stateOf(npc);
+    if (hit.getCombatType() !== TYPES[state.style] || hit.getTotalDamage() > 0) return;
+    if (!hit.hasAppliedImpactIncoming() && (target.isUntargetable() || incomingOf(target) !== incoming)) return;
+    State.countMiss(npc, state, STYLES.find((style) => core.PrayerHandler.isProtecting(target, TYPES[style])) ?? null);
+  }
+
   return class GorillaCombat extends CombatMethod {
     /** Built for each attack, for the gorilla making it. */
     constructor(npc) {
@@ -145,15 +160,10 @@ function createGorillaCombat() {
     hits(npc, target) {
       if (this.boulder) return [];
       const delay = this.style() === "melee" ? 0 : hitDelay(this.end ?? projectileEnd(RANGED, npc.calculateDistance(target)));
-      return [new PendingHit(npc, target, this, delay)];
-    }
-
-    /** A hit in its current style that did nothing counts towards changing style. */
-    handleAfterHitEffects(hit) {
-      const npc = hit.getAttacker();
-      const state = State.stateOf(npc);
-      if (hit.getCombatType() !== TYPES[state.style] || hit.getTotalDamage() > 0) return;
-      State.countMiss(npc, state);
+      const hit = new PendingHit(npc, target, this, delay);
+      const incoming = incomingOf(target);
+      later(STYLE_CHANGE_TICKS, () => afterAttack(npc, target, hit, incoming));
+      return [hit];
     }
   };
 }

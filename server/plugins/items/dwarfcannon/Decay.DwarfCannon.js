@@ -45,7 +45,10 @@ function lose(cannon) {
 }
 
 function markLost(player, kind, stage, steel = 0, granite = 0, wasBroken = false) {
-  player.setAttribute(Cannon.LOST_ATTRIBUTE, steel || granite ? { kind, stage, steel, granite } : { kind, stage });
+  const lost = steel || granite ? { kind, stage, steel, granite } : { kind, stage };
+  // Wiki (Nulodion): he recovers "multiple cannons at once if the player has lost multiple cannons before talking with him".
+  const others = Cannon.lostCannons(player);
+  player.setAttribute(Cannon.LOST_ATTRIBUTE, others.length > 0 ? { ...lost, others } : lost);
   player.setAttribute(Cannon.STATE_ATTRIBUTE, null);
   Cannon.clearVars(player, wasBroken);
   player.sendMessage(LOST);
@@ -130,7 +133,7 @@ function reattach({ player }) {
     return;
   }
   const saved = player.getAttribute(Cannon.STATE_ATTRIBUTE);
-  if (saved && Cannon.KINDS[saved.kind]) markLost(player, saved.kind, saved.stage ?? 4, saved.steel ?? 0, saved.granite ?? 0);
+  if (Cannon.isKind(saved?.kind)) markLost(player, saved.kind, saved.stage ?? 4, Cannon.savedBalls(saved.steel), Cannon.savedBalls(saved.granite));
 }
 
 /** Logged out: the cannon stays up, but stops firing (nobody to fire for). */

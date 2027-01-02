@@ -42,10 +42,10 @@ Changes outside the plugin:
 | Frozen key | The four generals' pieces "Assemble" into the frozen key (26356). Using it on the Frozen Door (42840/42841) from the God Wars side unseals the door for good (`nex:frozen-door-unlocked`); without it, one of six laments. The door also opens, with no key, once the miniquest is finished without it (a League quest pack, `::quest`). The assemble box, the stuck-door box, the unlock message and Ashuelot's gate on the outer prison door come from the Wiki and capture 801 (see `docs/quests/the-frozen-door/README.md`); the key and door tell `FrozenDoor.Quest.js` (`nex:frozen-key-assembled`, `nex:frozen-door-unsealed`, `nex:prison-door`). | Wiki, ours |
 | Frozen Door | Fade, the move two ticks later, fade back (the God Wars doors' fade). The prison side (42931/42932) leads back up. | ours |
 | Outer prison door (42933) | First time: "Go through the door? It could be dangerous." Yes. / Yes, and don't ask again. / No. Then the turn east, the door swinging open (26506 and 26507) with sounds 71 and 70, the step through. | capture |
-| Inner prison door (42934) | Into the safe room: 40 ancient essence (spent) or an ecumenical key ("Your ecumenical key melts into the door."). Short: "This door is locked by an ancient power!<br>You need to collect at least 40 Ancient essence before it will open." Then the same swing. Out is free. | capture, Wiki |
+| Inner prison door (42934) | Into the safe room: 40 ancient essence (spent), fewer with Combat Achievements tiers as at the generals' doors (`Common.bossPrice` in godwars; Wiki, Nex's trivia) or an ecumenical key ("Your ecumenical key melts into the door."). Short: "This door is locked by an ancient power!<br>You need to collect at least 40 Ancient essence before it will open." Then the same swing. Out is free. | capture, Wiki |
 | Ashuelot Reis | 11289: Talk-to, Bank, Collect. | cache |
 | Plaque | Its verse (a message box). | ours |
-| Scoreboard | Your kills and deaths; the world's kills, deaths and best time over public and private fights, saved in `data/saves/nex-scoreboard.json` (plugins have no world store; as the Doom's). | ours |
+| Scoreboard | The `nex_scoreboard` interface (732, "Nex Statistics"): your kills, deaths and best time, then the world's, over public and private fights (world totals saved in `data/saves/nex-scoreboard.json`, as the Doom's). Opened as the other boss boards are (main-modal script 2524 first); numbers with commas, times as m:ss.cc, "-" with no time. | cache, Wiki |
 | Altar (42965) | As the generals' altars ([god-wars-dungeon.md](god-wars-dungeon.md#altars), one shared cooldown): in combat "You cannot pray at the altar while in combat." (spam); Prayer restored and "You recharge your Prayer." (spam), and with a Zarosian item worn also hitpoints, run and special attack energy ("Your affinity to the Empty Lord energizes you further.", spam). Teleport: the recorded cast and landing ticks, out to the safe room's door (from a private fight, out of the instance), then "You are teleported to a place of relative safety." | rsprox captures locals 1000343, 1000349, 1000367 (rev 227); Wiki |
 
 ### Ring of endurance protection
@@ -239,5 +239,4 @@ Her kill count goes through `combat-achievements:kill` (Nex Veteran and Nex Mast
 
 ## Not done
 
-- The scoreboard's interface (ours is a message box).
-- Nex's examine and her pet's metamorphosis.
+- Nex's examine: the generated examines data has no entry for her forms, so she gets the generic line until that data is regenerated (the Wiki's text is "Even the gods fear her."). Hand-editing the generated file is out of bounds.

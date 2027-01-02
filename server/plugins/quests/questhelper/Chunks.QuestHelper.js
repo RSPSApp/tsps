@@ -3,9 +3,11 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ChunkedPluginMessageAssembler = exports.MAX_PLUGIN_CHUNKS = exports.PLUGIN_CHUNK_PAYLOAD_CHARS = exports.MAX_COMPRESSED_PLUGIN_BYTES = exports.MAX_CHUNKED_PLUGIN_BYTES = void 0;
 exports.encodeBase64 = encodeBase64;
+exports.decodeBase64 = decodeBase64;
 exports.encodeChunkedPluginMessage = encodeChunkedPluginMessage;
 exports.preparePluginMessage = preparePluginMessage;
 exports.compressPluginMessage = compressPluginMessage;
+exports.inflateBounded = inflateBounded;
 /** Bounded UTF-8 JSON framing inside the existing 16KiB plugin packet codec. */
 const zlib = require('node:zlib');
 const pako = {deflate:zlib.deflateSync,Inflate:class {push(bytes){this.onData(zlib.inflateSync(bytes,{maxOutputLength:4*1024*1024}));}}};
@@ -116,22 +118,8 @@ class ChunkedPluginMessageAssembler {
         let bytes = decodeBase64(joined);
         if (bytes.length > exports.MAX_COMPRESSED_PLUGIN_BYTES)
             throw new Error("Plugin assembly exceeds byte limit");
-        if (current.encoding === 'deflate-base64-json') {
-            const inflater = new pako.Inflate({ chunkSize: 16384 });
-            let length = 0;
-            const parts = [];
-            inflater.onData = (part) => { length += part.length; if (length > exports.MAX_CHUNKED_PLUGIN_BYTES)
-                throw new Error('Expanded plugin snapshot exceeds byte limit'); parts.push(part); };
-            inflater.push(bytes, true);
-            if (inflater.err)
-                throw new Error('Invalid compressed plugin snapshot');
-            bytes = new Uint8Array(length);
-            let offset = 0;
-            for (const part of parts) {
-                bytes.set(part, offset);
-                offset += part.length;
-            }
-        }
+        if (current.encoding === "deflate-base64-json")
+            bytes = inflateBounded(bytes, exports.MAX_CHUNKED_PLUGIN_BYTES);
         const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
         if (!record(value) || value.session !== current.session || value.type === "chunk")
             throw new Error("Invalid assembled plugin message");
@@ -139,3 +127,24 @@ class ChunkedPluginMessageAssembler {
     }
 }
 exports.ChunkedPluginMessageAssembler = ChunkedPluginMessageAssembler;
+function inflateBounded(bytes, limit) {
+    const inflater = new pako.Inflate({ chunkSize: 16384 });
+    let length = 0;
+    const parts = [];
+    inflater.onData = (part) => {
+        length += part.length;
+        if (length > limit)
+            throw new Error("Expanded plugin snapshot exceeds byte limit");
+        parts.push(part);
+    };
+    inflater.push(bytes, true);
+    if (inflater.err)
+        throw new Error("Invalid compressed plugin snapshot");
+    const result = new Uint8Array(length);
+    let offset = 0;
+    for (const part of parts) {
+        result.set(part, offset);
+        offset += part.length;
+    }
+    return result;
+}

@@ -820,6 +820,8 @@ after a minute without a player within one square. Hotspot rows are independent.
 rows retain their explicit `count` and `perRegion` limits, except that free browser hosts cap
 `perRegion` at 25. The former 845/16 default becomes Busy.
 
+The separate `wilderness-pvp` plan uses `near: "wilderness-hotspot"` at fixed Edgeville and Varrock locations.
+
 ## Plans and triggers: when bots come
 
 The full reference (where deployment lives, why it is not in the SDK, where plans are stored, how

@@ -371,3 +371,44 @@ test("direct Commission uses the map head and raises busy the next tick with or 
     assert.equal(busy(f), 0);
   }
 });
+
+test("Kovac's pay lies at an Ultimate Ironman's feet when their pack has no room", async t => {
+  const f = savedSword(t, [1, 2], 62), p = f.player;
+  require("../dist/plugins/PluginManager").PluginManager.createApi("KovacPayTest").onCustomEvent("ironman:mode", (query) => { if (query.player === p) query.mode = "ultimate"; });
+  const inventory = p.getInventory().resetItems();
+  while (inventory.getFreeSlots() > 0) inventory.adds(h.core.ItemIdentifiers.BRONZE_SHORTSWORD, 1);
+  await h.talk(f, f.npc, 3);
+  await h.continueLine(f);
+  assert.equal(Shared.wornPreform(p), false, "the sword is handed over");
+  const coins = h.core.ItemOnGroundManager.ownedBy(p.getUsername()).map((entry) => [entry.getItem().getId(), entry.getItem().getAmount()]);
+  assert.deepEqual(coins, [[h.core.ItemIdentifiers.COINS, 2 * 4380]]);
+  assert.ok(f.messages.some((m) => m.text === "You don't have enough inventory space, so your payment has been placed on the ground."));
+});
+
+test("a full bank without coins gives Kovac's pay by hand, and he deposits nothing", async t => {
+  const f = savedSword(t, [1, 2], 62), p = f.player, { Item, ItemIdentifiers: { COINS, BRONZE_SHORTSWORD } } = h.core;
+  require("../dist/plugins/PluginManager").PluginManager.createApi("KovacFullBankTest").onCustomEvent("bank:capacity", (query) => { if (query.player === p) query.capacity = 1; });
+  p.getInventory().resetItems();
+  for (const tab of p.getBanks()) tab?.resetItems();
+  p.getBank(0).add(new Item(BRONZE_SHORTSWORD, 1), false);
+  assert.equal(p.getBank(0).getFreeSlots(), 0);
+  await h.talk(f, f.npc, 3);
+  await h.continueLine(f);
+  assert.equal(p.getInventory().getAmount(COINS), 2 * 4380);
+  assert.deepEqual(p.getBanks().map((tab) => tab?.getAmount(COINS) ?? 0).filter(Boolean), [], "none in a tab, nor among the search results");
+  assert.equal(f.messages.some((m) => /deposits/.test(m.text)), false);
+});
+
+test("Kovac's pay fills a bank's coin stack to its limit and gives the rest by hand, then on the ground", async t => {
+  const f = savedSword(t, [1, 2], 62), p = f.player, { Item, ItemIdentifiers: { COINS } } = h.core;
+  p.getInventory().resetItems();
+  p.getBank(0).resetItems();
+  p.getBank(0).add(new Item(COINS, 2147483647 - 1000), false);
+  p.getInventory().adds(COINS, 2147483647 - 500);
+  await h.talk(f, f.npc, 3);
+  await h.continueLine(f);
+  assert.equal(p.getBank(0).getAmount(COINS), 2147483647);
+  assert.equal(p.getInventory().getAmount(COINS), 2147483647);
+  assert.deepEqual(h.core.ItemOnGroundManager.ownedBy(p.getUsername()).map((entry) => entry.getItem().getAmount()), [2 * 4380 - 1500]);
+  assert.ok(f.messages.some((m) => m.text === "You don't have enough inventory space, so the rest of your payment has been placed on the ground."));
+});

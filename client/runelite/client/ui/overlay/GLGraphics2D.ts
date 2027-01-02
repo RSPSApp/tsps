@@ -1,6 +1,6 @@
 import { Color } from "@runelite/awt/Color";
-import type { FontHandle, FontMetrics, Graphics2D } from "@runelite/awt/Graphics2D";
-import { Rectangle, type Shape, shapePoints } from "@runelite/awt/Shapes";
+import { Clipped, type FontHandle, type FontMetrics, type Graphics2D } from "@runelite/awt/Graphics2D";
+import { convexPieces, type Outline, Rectangle, type Shape, shapeOutlines } from "@runelite/awt/Shapes";
 import { drawTextGL } from "../../../../widgets/components/TextRenderer";
 import type { WidgetOverlayDrawContext } from "../../../../game/plugins/ClientPluginManager";
 import { CanvasTextureCache } from "./CanvasTextureCache";
@@ -27,7 +27,7 @@ const textures = new CanvasTextureCache(256);
  * java.awt.Graphics2D over the client's GL overlay context. Fonts are the overlay font slots
  * (`"interface"`, `"dynamic"`, a bold variant); `drawString` puts the baseline at y.
  */
-export class GLGraphics2D implements Graphics2D {
+export class GLGraphics2D extends Clipped implements Graphics2D {
     private color: Color = Color.WHITE;
     private stroke = 1;
     private font: FontHandle;
@@ -38,6 +38,7 @@ export class GLGraphics2D implements Graphics2D {
         private readonly frame: GraphicsFrame = { x: 0, y: 0, scaleX: 1, scaleY: 1 },
         font: OverlayFont | OverlayFontSlot = "interface",
     ) {
+        super();
         this.font = typeof font === "string" ? overlayFont(font) : font;
     }
 
@@ -94,6 +95,12 @@ export class GLGraphics2D implements Graphics2D {
         return this.frame.y + y * this.frame.scaleY;
     }
 
+    protected clipChanged(clip: Rectangle | null): void {
+        this.context.clip?.(clip && {
+            x: this.dx(clip.x), y: this.dy(clip.y), w: clip.width * this.frame.scaleX, h: clip.height * this.frame.scaleY,
+        });
+    }
+
     private covered(x: number, y: number, w: number, h: number): void {
         this.drawn.push({ x, y, w, h });
     }
@@ -138,22 +145,24 @@ export class GLGraphics2D implements Graphics2D {
         this.covered(this.dx(x), this.dy(y), width * this.frame.scaleX, height * this.frame.scaleY);
     }
 
-    private devicePoints(shape: Shape): Array<[number, number]> {
-        return shapePoints(shape).map(([px, py]) => [this.dx(px), this.dy(py)] as [number, number]);
+    private devicePoints(outline: Outline): Array<[number, number]> {
+        return outline.map(([px, py]) => [this.dx(px), this.dy(py)] as [number, number]);
     }
 
     draw(shape: Shape): void {
-        const points = this.devicePoints(shape);
-        if (points.length < 2) return;
-        this.renderer().drawPolyline?.(points, Math.max(1, this.stroke * this.frame.scaleX), this.color.toRgba(), true);
+        const outlines = shapeOutlines(shape).filter((points) => points.length >= 2);
+        if (!outlines.length) return;
+        for (const points of outlines) {
+            this.renderer().drawPolyline?.(this.devicePoints(points), Math.max(1, this.stroke * this.frame.scaleX), this.color.toRgba(), true);
+        }
         const b = shape.getBounds();
         this.covered(this.dx(b.x) - this.stroke, this.dy(b.y) - this.stroke, b.width * this.frame.scaleX + 2 * this.stroke, b.height * this.frame.scaleY + 2 * this.stroke);
     }
 
     fill(shape: Shape): void {
-        const points = this.devicePoints(shape);
-        if (points.length < 3) return;
-        this.renderer().drawPolygon?.(points, this.color.toRgba());
+        const outlines = shapeOutlines(shape).filter((points) => points.length >= 3);
+        if (!outlines.length) return;
+        for (const piece of convexPieces(outlines)) this.renderer().drawPolygon?.(this.devicePoints(piece), this.color.toRgba());
         const b = shape.getBounds();
         this.covered(this.dx(b.x), this.dy(b.y), b.width * this.frame.scaleX, b.height * this.frame.scaleY);
     }

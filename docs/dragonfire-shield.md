@@ -61,6 +61,49 @@ and the uncharged ids of all three shields (a full Dragonfire shield showed stab
 Wiki has +70 at 50 charges), so a charged shield gave no defence for its charges. The bonus now
 comes from a bonus provider: item data plus the saved charges.
 
+## Whom a blast can't hurt
+
+The Wiki's [Dragonfire](https://oldschool.runescape.wiki/w/Dragonfire#Using_dragonfire) page has the general rule: the shields
+"will not cause damage if the opponent is both a fiery and draconic creature". Each shield's own page has a list:
+
+| Shield | "Will not work against" | Unhurt here |
+| --- | --- | --- |
+| [Dragonfire shield](https://oldschool.runescape.wiki/w/Dragonfire_shield) | "chromatic dragons, metal dragons, wyverns, frost dragons, and some boss monsters" | chromatic dragons, bronze to rune dragons, frost and lava dragons, Galvek, skeletal wyverns, the four Fossil Island wyverns |
+| [Dragonfire ward](https://oldschool.runescape.wiki/w/Dragonfire_ward) | "chromatic dragons, skeletal wyverns and some boss monsters, although metal dragons below mithril are vulnerable to it" | the same, but not bronze, iron and steel dragons, nor the Fossil Island wyverns |
+| [Ancient wyvern shield](https://oldschool.runescape.wiki/w/Ancient_wyvern_shield) | names nobody | it hurts everybody |
+
+- **Chromatic dragons**, by the Wiki's [Dragon (race)](https://oldschool.runescape.wiki/w/Dragon_(race)) page: green, blue, red and
+  black, their babies and brutal kinds, the aggressive black dragon, Elvarg, Vorkath and the King Black Dragon. Both shields' own
+  pages name them, so the babies and Elvarg are unhurt though they aren't fiery.
+- **The other fiery dragons** the ward's page doesn't name (mithril to rune and frost dragons) and neither page does (lava dragons
+  and Galvek) are unhurt by the Dragonfire page. Reanimated, revenant and Gauntlet dragons are neither, so a blast hurts them.
+- **Where the pages disagree** the shield's own is followed: the ward's on bronze, iron and steel dragons, and both shields' on
+  the skeletal wyvern, whose page calls it "vulnerable to both dragonbane weapons and dragonfire effects".
+
+What happens to such a blast is ours, since no page says and I found no recording of one on rsprox.net or
+rsprox.com: it leaves as usual, spends its charge, starts the cooldown and deals 0, whatever an effect adds to the hit (the
+immunity is the engine's, `onNpcImmune`). The name that counts is the one the player sees: Dragon Slayer I's Elvarg (816) has none of her
+own.
+
+## Icy breath
+
+A wyvern's icy breath (skeletal and Fossil Island) charges a worn Dragonfire shield or ward by one, as a
+dragon's breath does. The shield's page: "the shield will absorb one charge per adult dragon dragonfire
+attack and icy breath attack from wyverns"; the ward's: it "can also be charged by absorbing the breath
+attacks of wyverns". The skeletal wyvern's page dates it to 3 July 2007. The other breath shields
+(elemental, mind and ancient wyvern) take no charge.
+
+It uses the lines, animation, graphic and sounds of a dragon's breath (the table above, seen again on
+rsprox.com, rev 243, normal world 329, c526cb2390354bd5854b3d1e4a3718ce@8017), after the breath's own `Your shield absorbs most
+of the wyvern's icy breath!`. I found no public recording of a wyvern charging one. rsprox.com b8cf6ba8d23743ae8a1539a7b22cdb07 (rev 243, normal world 411) has 91
+breaths of skeletal wyverns from tick 3081 caught on an elemental shield, without a glow line. The maintainers' own 1000221 and
+1000230 have breaths caught on a shield (server/docs/fossil-wyverns.md), which I can't open.
+
+The breath's impact plays on the player in spotanim slot 0, so the shield's graphic is sent in slot 1; which slot the live game
+uses is not known. It matters for the Fossil Island wyverns only, whose impact goes out with the breath. A skeletal wyvern's comes
+as the breath lands here, two or three ticks after the glow; in b8cf6 it is on the breath's own tick, with no projectile
+and the hit a tick later, which would be a change of the wyvern's whole breath.
+
 ## Buff bar cooldown
 
 The buff bar shows each shield's special cooldown (All Settings 132), from the cache's buff structs.
@@ -80,10 +123,6 @@ capture has a ward or wyvern shield blast.
   the matching release graphic (1168 for the ward, 1401 for the wyvern shield).
 - A fossil or numulites used on a full wyvern shield, or fewer than 500 numulites, fall through to
   the default response; the live message is unknown.
-- Targets the blast does not work on (the Wiki lists chromatic and metal dragons, wyverns, frost
-  dragons and "some bosses", and the pages disagree on metal dragons) and the brace-behind-the-shield
-  stall are not implemented.
-- The ward absorbing wyvern icy breath (Wiki: it adds a charge) is not wired.
 - The blast's exact accuracy formula is unpublished; `(Defence + 9) * 64` against the target's
   magic defence roll stands in.
 - Flight time beyond one tile: the recording only has a 1-tile blast. Each extra tile adds 5
@@ -92,8 +131,6 @@ capture has a ward or wyvern shield blast.
   to follow in tens of charges after the absorb (11-20 -> two ... 41-50 -> five). At 50 the
   Wiki's fully-charged message is sent and nothing plays; neither is captured. The brace stall
   the Wiki mentions did not show in the capture and is not implemented.
-- Absorbing is wired to the shared dragonfire helper (`combat:dragonfire-breath` from
-  `DragonfireProtection.js`, used by chromatic and metallic dragons) and Elvarg. Vorkath, the
-  King Black Dragon and wyvern icy breath have their own breath code and do not send it yet.
+- "Some boss monsters" a blast does not work on: neither page says which. Of the bosses only the chromatic dragons and Galvek are left unhurt.
 - A tentacle's Check with 1,000+ charges: thousands separators assumed.
 - The tentacle's degrade message, if any.

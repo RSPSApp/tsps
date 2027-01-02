@@ -1,5 +1,7 @@
 # Plugins
 
+For a community plugin, start with [Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme). This page covers the built-in server plugins and the hooks they share with Hub plugins.
+
 Detail behind the plugin rules in [AGENTS.md](../../AGENTS.md).
 
 ## What goes where
@@ -78,7 +80,9 @@ Skill-specific events cover narrower mechanics:
 Query the player's current Slayer assignment by emitting `slayer:on-task` with
 `{ player, npc, assignedOnly: true, onTask: false }` and reading `onTask`. For an NPC lookup by ID,
 supply `npcId` and `location` in place of `npc`. Omit `assignedOnly` for queries that include
-`slayer:always-on-task` and `slayer:on-task-match` bonuses.
+`slayer:always-on-task` and `slayer:on-task-match` bonuses. Content whose own gate needs a monster's
+Slayer task at a boss door or lair also accepts a waiver: emit `slayer:task-waived` with
+`{ player, waived: false }` and let the player through when `waived` is true (Slayer Master).
 
 For example, an equipment plugin can preserve bait, a world event can extend campfires, or a
 challenge mode can adjust salvage odds with the existing skill checks and output paths still
@@ -288,12 +292,12 @@ operations callers need. Use `cache:collect` and `cache:ready` for namespaced re
 
 ## Turning plugins on and off
 
-Every plugin is on unless it exports `enabled: false` (VoiceChat does). world.json
+Every plugin is on unless it exports `enabled: false` (FreeToPlay does). world.json
 `plugins` overrides that per plugin, by its registered `name`; a name that matches no plugin
 is logged as a warning:
 
 ```json
-"plugins": { "PvpMode": false, "VoiceChat": true }
+"plugins": { "PvpMode": false, "FreeToPlay": true }
 ```
 
 The older `disabledPlugins` array still loads but is deprecated: when present, it alone

@@ -57,7 +57,7 @@ function player({ x = 3200, y = 3400, z = 0 } = {}) {
     isRegistered: () => true,
     isPlayer: () => true,
     sendMessage() {},
-    getPacketSender: () => ({ sendVarbit() {} }),
+    getPacketSender: () => ({ sendVarbit() {}, sendSoundEffect() {} }),
     getPrivateArea: () => null,
   };
 }

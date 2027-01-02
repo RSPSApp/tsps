@@ -1281,15 +1281,12 @@ export class Combat {
      * A player's magic attack on this NPC that splashed, on the tick it is cast. A splash never lands, and
      * live reacts to it the tick after the cast (rsprox 241/1001421: a giant spider faces the caster at
      * t7250 after the t7249 splash, and turns on them at t7263 after the t7262 one, cast from inside its
-     * range). Every other attack is reacted to when it lands (CombatFactory.handleRetaliation).
-     * docs/npc-retreat.md.
+     * range). Its flinch starts then too (docs/single-combat.md). Every other attack is reacted to when it
+     * lands (CombatFactory.handleRetaliation). docs/npc-retreat.md.
      */
     public onPlayerSplash(player: Mobile): void {
         if (!this.character.isNpc() || !player.isPlayer()) return;
-        const npc = this.character.getAsNpc();
-        const coordinator = npc.getMovementCoordinator();
-        const wasRetreating = coordinator.isPlayerRetreat();
-        if (this.retreatReaction(player) && wasRetreating) CombatFactory.handleRetaliation(player, npc);
+        if (this.retreatReaction(player)) CombatFactory.handleRetaliation(player, this.character, true, 1);
     }
 
     /**
@@ -1303,6 +1300,7 @@ export class Combat {
             if (victim == null || !victim.isNpc()) continue;
             splashed.set(victim, (splashed.get(victim) ?? true) && !hit.isAccurate());
         }
+        for (const hit of castHits) hit.reactedOnCast = splashed.get(hit.getTarget()) === true;
         for (const [victim, all] of splashed) if (all) victim.getCombat().onPlayerSplash(this.character);
     }
 

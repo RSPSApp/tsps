@@ -165,6 +165,9 @@ yarn sync:npc-spawns --box 1024,2752,1919,3455 --write
 1. **Every empty surface map square outside Varlamore** (190 squares, from the gap report, `--box` per square): 1,932 spawns. That's The Great Conch, Isle of Serpents, Cape Conch, Dognose Island, The Summer Shore, The Onyx Crest, Anglers' Retreat, The Crown Jewel, Charred Island, Sunbleak Island and the rest, with the sea around them.
 2. **Sea creatures off coasts tsps already covers:** `--box 0,0,16383,16383,0 --only "Sailing sea creature"`, 280 spawns. Narwhals, bull sharks, albatrosses, terns, vampyre krakens and orcas off Morytania, the Fremennik isles, Kourend and Karamja. Nothing else is added there.
 
+- **Crabs that trappers catch:** nine red crabs on the Pandemonium (15089, the Wiki's pins; nine at once in
+  rsprox.com 06d830d66c0b475c88eeb720c1191620, rev 243). The Crown Jewel's fifteen rainbow crabs are five of each kind (15091, 15092, 15093), as in
+  rsprox.net 944 and 960 (rev 235); the Wiki doesn't say which pin is which, so the kinds are placed roughly by where each was seen.
 - **Left out by the decisions:** Tempoross and its props (ammunition crates, spirit pools), the Soul Wars Avatar of Creation, the Wiki's Void Knight and squire on Pest Control's island (the plugin spawns its own), and The Node, the Group Ironman starting island.
 - **Left for later:** Lucien's camp (its skeletons and undead mages look quest-related) and the "Meaty Aura Logist" rows.
 - **Lantern fishing spots (#7936):** the Wiki's Fishing spot (lantern) page places all 18 with a LocLine, which carries no version, so the sync gave every island 15074. The cache names each id by its map square (`0_46_35_lanternfish` and so on), so each island now has its own: 15074 the Onyx Crest, 15078 Wintumber Island, 15081 Laguna Aurorae, 15085 Buccaneers' Haven. Recordings since cut three of them to the live number, below.
@@ -726,11 +729,15 @@ Islwyn, Eluned and Ilfeen are rows set by hand, each the multinpc parent live ad
 
 | NPC | Row | `wanderRadius` | Seen on | Recordings |
 | --- | --- | --- | --- | --- |
-| Islwyn, `roving_bowyer` (890, shown as 7780) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
+| Islwyn, `roving_bowyer` (890, shown as 7780, and on a normal world as 8675 with Trade once the quest is done: varbit 9051) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
 | Eluned, `roving_female_woodelf` (1116, shown as 8766) | 2205,3159 | 3 | 2203-2208, 3156-3162 | the same |
 | Ilfeen, `roving_update_female_woodelf` (4003, shown as 8676), west | 2224,3211 | 3 | 2221-2227, 3209-3213 | 237/01149, 243/923091, 243/923738 |
 | Ilfeen (4003), east | 2260,3213 | 3 | 2257-2263, 3210-3216 | 237/01107, 243/923738, 243/970866, 243/970874 |
 
 Each tile is about the middle of where the NPC was seen, and each radius reaches the edges. 243/923738 shows Ilfeen in both clearings, as two
-NPCs. The pair is at the camp with the quest not started, at stages 1 to 3 and complete. Islwyn and Eluned had rows at 2291,3147 and
-2289,3145, by the cache's start point for the quest; no recording has them there. The four revision 237 recordings are Leagues VI; the others are normal worlds.
+NPCs. The pair is at the camp with the quest not started, at stages 1 to 3 and complete. The four revision 237 recordings are Leagues VI and are cited for the
+tiles only; the others are normal worlds.
+
+Live has the pair in one of two camps, as the Wiki says. Only the western one is here. At the other, rsprox.com 16239b636be34ded8f45b7264502c931 (revision
+243, normal world 503) has Islwyn at 2290-2296, 3144-3150 and Eluned at 2286-2292, 3142-3148, on all three visits (from t5128 to t6635). What decides
+the camp is not known. Their old rows at 2291,3147 and 2289,3145 stood there.

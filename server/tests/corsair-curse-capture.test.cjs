@@ -123,6 +123,17 @@ const continuable = (player) => {
 const text = (player) => current(player)?.getText?.() ?? null;
 /** The chat line last sent, held or not. */
 const sent = (player) => player.log.lines.at(-1)?.text ?? null;
+/** What is over the screen: the fade (174), the lens (386) or nothing. */
+const overlay = (player) => player.getPacketSender().getSubInterfaceAt((161 << 16) | 1)?.groupId ?? null;
+const FADE = 174;
+/** The scene's last fade stays with the box after it and goes with that box. */
+function fadeGoesWithTheBox(player) {
+  tick(4);
+  assert.equal(overlay(player), FADE, "the fade is up with the box");
+  player.getDialogueManager().advance();
+  tick();
+  assert.equal(overlay(player), null, "and gone with it");
+}
 const at = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
 const varbitAt = (player, id) => player.log.varbits.filter((entry) => entry.id === id);
 const owned = (player, id) => [...World.getNpcs()].find((npc) => npc?.isRegistered?.() && npc.getOwner?.() === player
@@ -214,9 +225,9 @@ test("Colin's mermaid: held lead-in, cutscene at +2, Colin at the telescope, eac
     ["Such a beautiful night!", 5], ["What lands lie beyond the dim horizon, I wonder...", 2], ["Eh?", 3],
     ["What was that? I'd better have another look.", 1], ["Is that what I think it is?", 3],
     ["It's so dark out there, but I think... ... yes, I'm quite sure...", 1], ["... yes, it's a mermaid! She's beautiful!", 2],
-    ["Hello?", 2], ["Can you hear me?", 2], ["You're the most lovely person I've ever seen!", 2],
+    ["Hello?", 1], ["Can you hear me?", 2], ["You're the most lovely person I've ever seen!", 2],
     ["I can see you moving your arms, but it's very dark. Are you waving to me?", 5], ["<col=0000ff>*kiss*</col>", 6],
-    ["Hello?", 4], ["Oh, no, I think she's gone away. Did I put her off?", 6],
+    ["Hello?", 4], ["Oh, no, I think she's gone away. Did I put her off?", 5],
     ["Maybe she doesn't like strangers shouting about her appearance and blowing kisses at her. That might have been rude of me.", 0],
     ["I hope she's not angry. Ithoi says mermaids can be dangerous.", 0],
     ["Perhaps you can find the mermaid and tell her I'm very sorry I was rude to her. Then maybe she'll lift the curse.", 3],
@@ -229,6 +240,8 @@ test("Colin's mermaid: held lead-in, cutscene at +2, Colin at the telescope, eac
   assert.equal(varbitAt(player, VARBIT_CABINBOY).at(-1).value, 1);
   assert.equal(varbitAt(player, CUTSCENE_STATUS).at(-1).value, 0);
   assert.equal(owned(player, 7965), null, "Colin's copy is gone");
+  tick(2);
+  assert.equal(overlay(player), null, "the last fade is closed");
 });
 
 test("Colin flashback: native interface close restores the cove and cancels pending credit", async (t) => {
@@ -320,6 +333,7 @@ test("Colin flashback: a real scene-area leave cancels credit and never returns 
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(owned(player, 7965), null);
   assert.equal(player.getAttribute("quest.the_corsair_curse.cabinboy") ?? 0, 0);
+  assert.equal(overlay(player), null, "the scene's black does not come along");
 });
 
 test("Gnocci's doll: the cache's doll script after the scream, Gnocci buries it and runs east, cook 1 at the last line", (t) => {
@@ -330,8 +344,8 @@ test("Gnocci's doll: the cache's doll script after the scream, Gnocci buries it 
   assert.ok(owned(player, 7971), "Gnocci fishing (7971) for the owner");
   const shows = playThrough(player);
   const expect = [
-    ["Let's see what I can find for the boys tonight.", 5], ["C'mon little lobsters, come to Gnocci!", 5],
-    ["Obby-lobby obby-lobby oi oi oi!", 0], ["'obby-lobby' - what?", 2],
+    ["Let's see what I can find for the boys tonight.", 5], ["C'mon little lobsters, come to Gnocci!", 4],
+    ["Obby-lobby obby-lobby oi oi oi!", 0], ["'obby-lobby' - what?", 1],
     ["It's a traditional lobster-fishing chant handed down by my ancestors. Don't interrupt.", 0],
     ["C'mon little lobsters. We don't want to keep the Captain waiting! He'll get angry with me again.", 1],
     ["Ooh, what's this? This isn't a lobster.", 2], ["Looks more like a child's toy. But - no, it can't be...", 2],
@@ -348,6 +362,8 @@ test("Gnocci's doll: the cache's doll script after the scream, Gnocci buries it 
   assert.equal(player.log.lines.at(-1).tick - scream, 18, "the line again, continued, five ticks after the burial line");
   assert.ok(!player.log.anims.some((entry) => entry.id === 830), "the player never digs in Gnocci's flashback");
   assert.deepEqual(at(player), [2546, 2862, 1]);
+  tick(2);
+  assert.equal(overlay(player), null, "the last fade is closed");
 });
 
 test("the telescope: the lens five ticks after the click, Bugs in the sea, cabinboy 2 with the line at +23", (t) => {
@@ -371,9 +387,10 @@ test("the telescope: the lens five ticks after the click, Bugs in the sea, cabin
   ]);
   assert.equal(continuable(player), true, "continued back in the hut");
   assert.deepEqual(at(player), [2528, 2836, 1]);
+  fadeGoesWithTheBox(player);
 });
 
-test("the fire: progress 49 at +2 and 50 at +23, Ithoi out and back, the line continued at +28", (t) => {
+test("the fire: progress 49 at +3 and 50 at +24, Ithoi out and back, the line continued at +29", (t) => {
   const player = actor(t, STAGE_CONFESSED, [2532, 2837, 0], { "corsair-curse:proof-plan": true });
   player.getInventory().adds(590, 1);
   now = 0;
@@ -383,16 +400,17 @@ test("the fire: progress 49 at +2 and 50 at +23, Ithoi out and back, the line co
   PluginManager.emitItemOnObject(event);
   assert.equal(event.handled, true);
   assert.equal(sent(player), "You light the driftwood...");
-  tick(13);
+  tick(14);
   assert.ok(owned(player, 7963), "Ithoi running (7963) out of his hut");
   tick(15);
   const progress = varbitAt(player, VARBIT_PROGRESS).map((entry) => [entry.tick, entry.value]);
-  assert.ok(progress.some(([at, value]) => at === 2 && value === 49));
-  assert.ok(progress.some(([at, value]) => at === 23 && value === 50));
+  assert.ok(progress.some(([at, value]) => at === 3 && value === 49));
+  assert.ok(progress.some(([at, value]) => at === 24 && value === 50));
   assert.equal(quest.getStage(player), STAGE_PROVED);
   assert.equal(text(player), "Well, I guess that proves he's well enough to get up! And apparently he knows some magic too.");
   assert.equal(continuable(player), true);
   assert.deepEqual(at(player), [2529, 2838, 0]);
+  fadeGoesWithTheBox(player);
 });
 
 test("the dig: a tick later cook 2 and the doll, a tile a tick, gone with the line eleven ticks after", (t) => {
@@ -446,9 +464,10 @@ test("Tock's ship: the line held while the camera shows the ship west of Rimming
   tick(1);
   assert.equal(continuable(player), true, "the line's continue comes back at +23 (tick 4405)");
   assert.equal(varbitAt(player, CUTSCENE_STATUS).at(-1).value, 0);
+  fadeGoesWithTheBox(player);
 });
 
-test("the fire's spell is Water Strike's, as the Wiki transcript names it: cast 93, projectile 94", (t) => {
+test("the fire's spell is drawn as live draws it, Water Bolt: cast 120, projectile 121, impact 122", (t) => {
   const player = actor(t, STAGE_CONFESSED, [2532, 2837, 0], { "corsair-curse:proof-plan": true });
   player.getInventory().adds(590, 1);
   const shots = [];
@@ -457,14 +476,19 @@ test("the fire's spell is Water Strike's, as the Wiki transcript names it: cast 
   now = 0;
   const object = core.MapObjects.get(31724, new core.Location(2530, 2837, 0));
   PluginManager.emitItemOnObject({ player, itemId: 590, objectId: 31724, object, handled: false });
-  tick(20);
+  tick(21);
   const ithoi = owned(player, 7963);
   const graphics = [];
   const perform = ithoi.performGraphic.bind(ithoi);
   ithoi.performGraphic = (graphic) => { graphics.push(graphic.id); return perform(graphic); };
   tick(1);
-  assert.deepEqual(graphics, [93]);
-  assert.deepEqual(shots, [{ tick: 21, id: 94 }]);
+  assert.deepEqual(graphics, [120]);
+  assert.deepEqual(shots, [{ tick: 22, id: 121 }]);
+  const splashes = [];
+  const sendGraphic = player.getPacketSender().sendGraphic.bind(player.getPacketSender());
+  player.getPacketSender().sendGraphic = (graphic, at) => { splashes.push([now, graphic.id, graphic.height]); return sendGraphic(graphic, at); };
+  tick(2);
+  assert.deepEqual(splashes, [[24, 122, 10]], "the impact is drawn at height 10");
 });
 
 test("only the owner's fight counts: another Ithoi's death leaves the stage alone", (t) => {

@@ -2,12 +2,24 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const fs = require("node:fs");
-const { fork } = require("node:child_process");
+const { execFile, fork } = require("node:child_process");
 const { resolveAccess, localOnlyMessage, originAllowed } = require("../plugins/tools/worldadmin/Access.WorldAdmin");
 const { createRequestHandler, HttpError, send } = require("../plugins/tools/worldadmin/Http.WorldAdmin");
 const { playerRoutes } = require("../plugins/tools/worldadmin/Players.WorldAdmin");
 const { readPluginZip, downloadPluginRelease, savePluginZip, deletePluginZip } = require("../plugins/tools/worldadmin/PluginZip.WorldAdmin");
 const { createPageServer, watchCertificate } = require("../plugins/tools/worldadmin/Tls.WorldAdmin");
+
+function openPanel(url) {
+  if (process.env.BROWSER === "none" || process.env.CI || process.env.SSH_CONNECTION) return;
+  // Without -n, macOS can hand the link to a running headless Chrome instance.
+  const [command, args] = process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+    : process.platform === "darwin" ? ["/usr/bin/open", ["-n", "-u", url]] : ["xdg-open", [url]];
+  execFile(command, args, error => {
+    // The error includes the command line and token.
+    if (error) console.warn("[local-panel] Could not open the browser. Use the link above with your token.");
+    else console.info("[local-panel] Sent the sign-in link to the default browser.");
+  });
+}
 
 if (process.argv[2] === "--runner") {
   const preview = require("../../scripts/plugin-preview.cjs");
@@ -60,7 +72,7 @@ if (process.argv[2] === "--runner") {
   let closing = false;
   const definitions = path.dirname(tokenFile);
   const pluginDirectory = path.resolve("plugins");
-  const offlineRoutes = new Set(["/api/preview", "/api/apply", "/api/plugins/import", "/api/plugins/install", "/api/plugins/delete"]);
+  const offlineRoutes = new Set(["/api/zones", "/api/preview", "/api/apply", "/api/plugins/import", "/api/plugins/install", "/api/plugins/delete"]);
 
   function offline() {
     return phase === "stopped" && !runner;
@@ -154,6 +166,12 @@ if (process.argv[2] === "--runner") {
     child.once("exit", () => {
       runner = undefined;
       phase = phase === "stopping" ? "stopped" : "failed";
+      // The game may have saved a new startup list while the supervisor was running.
+      for (const file of ["../.env", ".env"]) {
+        if (!fs.existsSync(file)) continue;
+        const value = require("node:util").parseEnv(fs.readFileSync(file, "utf8")).BOT_PLANS_RUN;
+        if (value !== undefined) process.env.BOT_PLANS_RUN = value;
+      }
       if (closing) process.exit(0);
     });
     child.on("error", error => console.error("[local-panel]", error.message));
@@ -253,6 +271,14 @@ if (process.argv[2] === "--runner") {
     if (!url.pathname.startsWith("/api/")) return false;
     if (url.pathname === "/api/server/shutdown") throw new HttpError(404, "Not found");
     if (request.method !== "GET" && !originAllowed(request)) throw new HttpError(403, "Cross-origin request refused");
+    if (url.pathname.startsWith("/api/bot-scripts/") && (phase === "starting" || phase === "stopping")) {
+      send(response, 503, { error: "The game server is changing state.", changingState: true });
+      return true;
+    }
+    if (offline() && url.pathname.startsWith("/api/bot-scripts/")) {
+      if (await require("./bot-catalog.cjs").offlineBotRoutes(request, response, url, offline)) return true;
+      throw new HttpError(503, "Start the world to run bots.");
+    }
     if (["/api/server/start", "/api/server/stop", "/api/server/restart"].includes(url.pathname)) {
       if (request.method !== "POST") throw new HttpError(405, "Method not allowed");
       request.resume();
@@ -280,7 +306,14 @@ if (process.argv[2] === "--runner") {
   const page = createPageServer(access.tls, createRequestHandler({
     token: access.token, loopback: access.loopback, port: () => server.address().port,
   }, {
-    catalog: catalogue, dispatch,
+    async catalog() {
+      const result = await catalogue();
+      result.body.panelVersion = Math.max(...["page.html", "panel.js", "panel.css", "Players.WorldAdmin.js", "PlayerTools.WorldAdmin.js", "PlayerTools.WorldAdmin.css"]
+        .map(name => fs.statSync(path.join(pluginDirectory, "tools/worldadmin/panel", name)).mtimeMs));
+      return result;
+    },
+    dispatch,
+    zoneLayers: () => offlineConfig().layers,
     preview: body => offlinePlan(body),
     apply: body => offlinePlan(body, true),
     importPlugin: body => installOffline(readPluginZip(body)),
@@ -302,10 +335,12 @@ if (process.argv[2] === "--runner") {
     if (page.secure) watchCertificate(server, access.tls);
     const tokenSource = access.tokenSource === "env" ? "WORLD_ADMIN_TOKEN" : path.relative(process.cwd(), tokenFile);
     const origin = page.secure ? `https://${access.loopback ? "localhost" : page.host}` : "http://localhost";
-    console.info(`[local-panel] ${origin}:${server.address().port}/?token=<token from ${tokenSource}>`);
+    const login = `${origin}:${server.address().port}/?token=`;
+    console.info(`[local-panel] ${login}<token from ${tokenSource}>`);
     const localOnly = localOnlyMessage(access, server.address().port);
     if (localOnly) console.info(`[local-panel] ${localOnly}`);
     start();
+    if (access.loopback) openPanel(login + encodeURIComponent(access.token));
   });
   process.on("exit", () => fs.rmSync(temporary, { recursive: true, force: true }));
   for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => {

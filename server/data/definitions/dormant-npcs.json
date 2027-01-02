@@ -11,6 +11,7 @@
     {"name": "Swamp Crab", "trigger": "approach", "revealAnim": 1316, "revealTicks": 3, "hideAnim": 1314, "hideTicks": 1, "dormant": [8299], "awake": {"8299": 8297}},
     {"name": "King Sand Crab", "trigger": "approach", "revealAnim": 1316, "revealTicks": 3, "hideAnim": 1314, "hideTicks": 1, "dormant": [7267], "awake": {"7267": 7266}},
     {"name": "Frost Crab", "trigger": "approach", "revealAnim": null, "revealTicks": 2, "hideAnim": 1314, "hideTicks": 1, "dormant": [13790, 13792], "awake": {"13790": 13789, "13792": 13791}},
+    {"name": "Rock lobster", "trigger": "approach", "noticeRange": 3, "revealAnim": 2861, "revealTicks": 2, "rests": false, "wanderRadius": 16, "maxRange": 22, "dormant": [5945], "awake": {"5945": 5944}},
     {"name": "Wyrm", "trigger": "attacked", "revealAnim": 8268, "revealTicks": 2, "hideAnim": 8269, "hideTicks": 2, "dormant": [8610], "awake": {"8610": 8611}},
     {"name": "Shadow Wyrm", "trigger": "attacked", "revealAnim": 8761, "revealTicks": 2, "hideAnim": 8269, "hideTicks": 2, "dormant": [10398, 12584], "awake": {"10398": 10399, "12584": 12585}},
     {"name": "Wyrmling", "trigger": "attacked", "revealAnim": 8268, "revealTicks": 2, "hideAnim": 8269, "hideTicks": 2, "dormant": [13031, 16297], "awake": {"13031": 13032, "16297": 16296}},

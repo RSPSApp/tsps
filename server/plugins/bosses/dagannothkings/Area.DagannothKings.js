@@ -11,6 +11,7 @@
  */
 const Common = require("./Common.DagannothKings");
 const Hud = require("./Hud.DagannothKings");
+const Dive = require("./Dive.Spinolyp.DagannothKings");
 
 function areaClass() {
   const { Area, Boundary } = Common.core;
@@ -35,6 +36,11 @@ function areaClass() {
 
     postLeave(character) {
       if (character?.isPlayer?.()) Hud.hideForLeaver(character);
+    }
+
+    /** Spinolyps spawned as suspicious water emerge on the captured cycle (Dive). */
+    process(character) {
+      if (character?.isNpc?.()) Dive.ensureCycling(character);
     }
 
     npcAggression(player, npc) {

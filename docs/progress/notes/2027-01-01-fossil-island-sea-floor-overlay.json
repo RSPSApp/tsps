@@ -1,0 +1,5 @@
+{
+  "item": "Skills/Fishing",
+  "note": "2027-01-01: the sea floor off Fossil Island (server/plugins/areas/FossilIslandUnderwater.plugin.js) closes only its own overlay as a player leaves the water, not the fade of what took them out. No recording leaves with another overlay up. Checked by server/tests/area-overlay-leaving.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/area-overlay-leaving.test.cjs"]
+}

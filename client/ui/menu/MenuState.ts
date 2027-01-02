@@ -1,6 +1,6 @@
 import { MenuTargetType } from "../../rs/MenuEntry";
 import { MenuAction, menuAction } from "./MenuAction";
-import type { MenuClickContext } from "./MenuEngine";
+import type { MenuClickContext, SimpleMenuEntry } from "./MenuEngine";
 import { dispatchMenuAction } from "./menuEvents";
 
 /**
@@ -215,6 +215,8 @@ export type MenuStateRow = {
     arg2?: number;
     /** Click handler callback */
     handler?: (gx?: number, gy?: number, ctx?: MenuClickContext) => void;
+    /** The menu row this came from. */
+    source?: SimpleMenuEntry;
 };
 
 export function inferMenuOpcode(row: MenuStateRow): number {
@@ -431,6 +433,7 @@ export class MenuState {
     private handlers: Array<(gx?: number, gy?: number, ctx?: MenuClickContext) => void> = [];
     /** Tracks whether a row provided an explicit handler versus default no-op */
     private hasExplicitHandler: boolean[] = [];
+    private sources: Array<SimpleMenuEntry | undefined> = [];
 
     // Legacy aliases for backwards compatibility
     get argument0(): number[] {
@@ -451,6 +454,7 @@ export class MenuState {
         this.shiftClick.length = 0;
         this.handlers.length = 0;
         this.hasExplicitHandler.length = 0;
+        this.sources.length = 0;
     }
 
     /**
@@ -469,6 +473,7 @@ export class MenuState {
         this.shiftClick.push(row.shiftClick ?? false);
         this.handlers.push(row.handler || (() => {}));
         this.hasExplicitHandler.push(typeof row.handler === "function");
+        this.sources.push(row.source);
         return idx;
     }
 
@@ -496,6 +501,7 @@ export class MenuState {
         this.shiftClick.push(shiftClick);
         this.handlers.push(handler || (() => {}));
         this.hasExplicitHandler.push(typeof handler === "function");
+        this.sources.push(undefined);
     }
 
     /**
@@ -509,17 +515,18 @@ export class MenuState {
         let dispatched = false;
         try { dispatchMenuAction({ param0: this.argument1[index], param1: this.argument2[index],
             opcode: this.opcodes[index], identifier: this.identifiers[index], itemId: this.itemIds[index],
-            option: this.actions[index], target: this.targets[index], screenX: screenX ?? 0, screenY: screenY ?? 0 },
+            option: this.actions[index], target: this.targets[index], screenX: screenX ?? 0, screenY: screenY ?? 0,
+            entry: this.sources[index], before: ctx?.before },
         (action) => {
             dispatched = true;
             this.argument1[index] = action.param0; this.argument2[index] = action.param1;
             this.opcodes[index] = action.opcode; this.identifiers[index] = action.identifier;
             this.itemIds[index] = action.itemId; this.actions[index] = action.option; this.targets[index] = action.target;
-            this.invokeNative(index, screenX, screenY, ctx);
+            this.invokeNative(index, screenX, screenY, ctx, action.retargeted);
         }); } finally { if (!dispatched) ctx?.closeMenu?.(); }
     }
 
-    private invokeNative(index: number, screenX?: number, screenY?: number, ctx?: MenuClickContext): void {
+    private invokeNative(index: number, screenX?: number, screenY?: number, ctx?: MenuClickContext, retargeted?: boolean): void {
 
         try {
             const opcode = this.opcodes[index] | 0;
@@ -533,6 +540,7 @@ export class MenuState {
                 const sideEffectCtx: MenuClickContext = {
                     ...(ctx || {}),
                     worldMenuStateDispatch: true,
+                    retargeted,
                 };
                 try {
                     handler(screenX, screenY, sideEffectCtx);
@@ -555,7 +563,7 @@ export class MenuState {
 
             // For world interactions, packet dispatch is already handled by menuAction.
             // Avoid firing parallel high-level interaction sends from local handlers.
-            if (!isWorldInteractionOpcode(normalizedOpcode)) {
+            if (!retargeted && !isWorldInteractionOpcode(normalizedOpcode)) {
                 if (typeof handler === "function") {
                     try {
                         handler(screenX, screenY, ctx);

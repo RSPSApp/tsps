@@ -1,3 +1,4 @@
+import { cp1252Byte } from "../../common/cp1252";
 import { BitmapFont } from "../../rs/font/BitmapFont";
 import type { GLRenderer } from "../gl/renderer";
 import { getBitmapFontAtlas, writeGlyphQuad } from "../../ui/text/BitmapFontAtlas";
@@ -212,6 +213,12 @@ export function parseOsrsMarkup(
                 continue;
             }
 
+            // RuneLite's colour names. The chatbox gives them a colour; elsewhere they show nothing.
+            if (tagContent === "colnormal" || tagContent === "colhighlight") {
+                i = tagEnd + 1;
+                continue;
+            }
+
             // Unknown tag, include the < character as text
             segments.push(makeSegment("<"));
             i++;
@@ -268,6 +275,9 @@ const _glyphQuadBuffer: QuadBuffer = {
 };
 const _inlineCanvasIds = new WeakMap<HTMLCanvasElement, number>();
 let _nextInlineCanvasId = 1;
+/** Plugins can change their chat icons again and again, so the one that was drawn the longest ago goes. */
+const INLINE_TEXTURE_MAX = 256;
+const _inlineTextures = new WeakMap<GLRenderer, Set<string>>();
 
 function resetQuadBuffer(buffer: QuadBuffer): void {
     buffer.quadCount = 0;
@@ -326,7 +336,17 @@ function getInlineCanvasTexture(glr: GLRenderer, canvas: HTMLCanvasElement) {
         id = _nextInlineCanvasId++;
         _inlineCanvasIds.set(canvas, id);
     }
-    return glr.createTextureFromCanvas(`txticon:${id}`, canvas);
+    const key = `txticon:${id}`;
+    let kept = _inlineTextures.get(glr);
+    if (!kept) _inlineTextures.set(glr, kept = new Set());
+    kept.delete(key);
+    kept.add(key);
+    if (kept.size > INLINE_TEXTURE_MAX) {
+        const [oldest] = kept;
+        kept.delete(oldest);
+        glr.deleteTexture(oldest);
+    }
+    return glr.createTextureFromCanvas(key, canvas);
 }
 
 function drawScaledRect(
@@ -374,7 +394,7 @@ function drawBitmapRunGL(
     let prev = -1;
     let justified = 0;
     for (let i = 0; i < text.length; i++) {
-        let ch = text.charCodeAt(i) & 0xff;
+        let ch = cp1252Byte(text.charCodeAt(i));
         if (ch === 160) ch = 32;
         if (font.kerning && prev !== -1) {
             penX += font.kerning[(prev << 8) + ch] || 0;

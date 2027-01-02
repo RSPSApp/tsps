@@ -14,6 +14,7 @@
  * gemstone-crab module (https://github.com/OpenRune/OpenRune-Server, ISC).
  */
 const Banks = require("./Banks.Bosses");
+const { closeFade } = require("../world/AtmosphereOverlay");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { Graphic } = require("../../src/main/typescript/elvarg/game/model/Graphic");
@@ -95,7 +96,7 @@ const SHELL_BLOCKER = 32740;
 /** The boss HUD (the BossHud plugin): faded out on leaving the mine, then hidden 2 ticks later. */
 const HUD = { hideAfterFadeTicks: 2 };
 
-const CRAWL = { anim: 11580, sound: 2454, soundLoops: 3, soundDelay: 4, fadeCycles: 50 };
+const CRAWL = { anim: 11580, sound: 2454, soundLoops: 3, soundDelay: 4, fadeCycles: 50, closeTicks: 2 };
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const SCRIPT_FADE = 948;
@@ -250,6 +251,13 @@ function tileBeside(corner, dx, dy) {
 
 function topDealers() {
   return [...state.damage].sort((a, b) => b[1] - a[1]).slice(0, TOP_MINERS).map(([name]) => name);
+}
+
+/** "magic:thrall-attack": no thrall hurts the crab (Wiki, Gemstone Crab: thralls can be summoned
+ * near it but are unable to attack it; its infobox lists thrall immunity). The thrall still
+ * swings; no hit lands, so it deals no damage and pays no shell share. */
+function thrallAttack(event) {
+  if (event.target?.getId?.() === CRAB) event.cancelled = true;
 }
 
 /** The messages go to the players at the crab's mine, not the whole world. */
@@ -561,7 +569,9 @@ function crawl({ player, objectId, location }) {
     player.setPositionToFace(new Location(x, y + 1, 0));
   });
   later(player, 3, () => {
+    // rsprox.com 598f5cc8f41148bda65c723b8fa1995b t2117-2119, b92586b8b3b74a819fc14849ddac0acd t5236-5238 (normal worlds).
     fade(player, false);
+    closeFade({ Task, TaskManager }, player, CRAWL.closeTicks);
     player.getPacketSender().sendVarbit(VARBIT_MINIMAP_STATE, 0);
   });
 }
@@ -666,6 +676,7 @@ module.exports = {
     api.onNpcInteraction(mineShell);
     api.onObjectInteraction("Cave", { "Crawl-through": crawl });
     api.onCustomEvent("gemstone-crab:location", locate);
+    api.onCustomEvent("magic:thrall-attack", thrallAttack);
     api.onNpcInteraction("Ru Merald", { Directions: askDirections });
     api.onNpcDialogueCondition(ruMeraldCondition);
     api.onCustomEvent("npc-dialogue:line", ruMeraldLine);

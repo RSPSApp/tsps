@@ -149,8 +149,11 @@ To add a backend, write a plugin whose class implements `load`, `save` and `exis
 
 ## Custom Content
 
-The server can send content that doesn't exist in the OSRS cache. It goes to the client at login in the `GAMEMODE_DATA` packet (`PacketSender.sendContentData(source, datasets)`); the client's `GamemodeContentStore` (`client/common/gamemode/`) unpacks each dataset and registers it.
+The server sends definitions and runtime IDs at login through `GAMEMODE_DATA`.
+The client registers these datasets through `GamemodeContentStore`.
 
-- **Custom items** are rows in `server/data/definitions/custom-items.json` (ids 50000+), loaded by `plugins/items/ItemDefinitionLoader.plugin.js`. On the client, `CustomItemRegistry` (`client/custom/items/`) holds them and `CustomObjTypeLoader` wraps the base `ObjTypeLoader` so they resolve like cache items. Models for them go in `server/data/models/`. See [Custom content](custom-content.md).
+- **Hub plugins** declare assets in the root `plugin.json` and keep them in `cache/` alongside `server/` and `client/`. The client downloads verified visual packs from the Hub. See [Bundling cache assets](custom-content.md).
+
+- **World-defined custom items** are rows in `server/data/definitions/custom-items.json` (ids 50000+), loaded by `plugins/items/ItemDefinitionLoader.plugin.js`. On the client, `CustomItemRegistry` (`client/custom/items/`) holds them and `CustomObjTypeLoader` wraps the base `ObjTypeLoader` so they resolve like cache items. Models for them go in `server/data/models/`. See [Custom content](custom-content.md).
 - **Cache editor definitions** (custom locs, NPCs and items) are registered per source with `CacheDefinitions.registerCustomDefinitions(rows, source)`. See [server/docs/agents/cache-editor.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/cache-editor.md).
 - **Custom interfaces**: see [server/docs/agents/interfaces.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/interfaces.md).

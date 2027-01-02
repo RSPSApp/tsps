@@ -88,7 +88,7 @@ for (const version of [0, 1, 2]) {
       assert.ok(walk(raider, tiles.far[at], () => sounds.length > 0), `stopped at ${xy(player.getLocation())}, the far row is ${xy(tiles.far[at])}`);
       h.ticks(f, 2);
       assert.deepEqual(xy(player.getLocation()), xy(tiles.near[at]), "thrown a tile back, the way they came");
-      assert.equal(raid.pointsOf(player) - points, 76, "38 points from each");
+      assert.equal(raid.pointsOf(player) - points, 80, "40 points from each");
       assert.deepEqual(sounds.map(String).sort(), tiles.far.map((tile) => String(xy(tile))).sort(), "each sweep sounds on the far row beside its guardian");
 
       h.ticks(f, 4);

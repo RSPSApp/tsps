@@ -411,7 +411,8 @@ test("Theatre of Blood: a member back in the jail reads that they respawn if the
   fight(raid, party);
   party[1].player.setHitpoints(0);
   until(() => dead(raid, party[1]));
-  assert.equal(fadeText(party[1]), JAILED_LINE, "at the death");
+  ticks(1);
+  assert.equal(fadeText(party[1]), JAILED_LINE, "a tick after the cell");
   // The one who died and logs out, the one who logs out in the fight, and on a phone, without the welcome screen.
   for (const [index, options] of [[1, {}], [2, {}], [2, { phone: true }]]) {
     party[index] = await relog(party[index], options);

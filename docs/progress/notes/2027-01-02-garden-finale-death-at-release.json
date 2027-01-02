@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Garden of Tranquillity",
+  "note": "2027-01-02, branch fix/garden-finale-death-at-release: a player who dies in the three ticks before the finale's cutscene opens, with a server stop called off while they die, was taken from the respawn into the cutscene and held there; anything else that moved them in those ticks was undone in the same way. They now stay where the death or the move takes them, free, and talking to King Roald plays the finale from the beginning. No recording or Wiki page shows it. Verified by server/tests/garden-finale-deaths.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/garden/Finale.GardenOfTranquillity.js",
+    "server/tests/garden-finale-deaths.test.cjs"
+  ]
+}

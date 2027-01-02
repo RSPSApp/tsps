@@ -86,6 +86,19 @@ function keepsEssence(player) {
   return query.keep === true;
 }
 
+/** Whether a Combat Achievements tier's rewards are claimed and its points still held. */
+function tierClaimed(player, tier) {
+  const request = { player, tier, claimed: false, currentThresholdMet: false };
+  api?.emitCustomEvent("combat-achievements:tier", request);
+  return request.claimed === true && request.currentThresholdMet === true;
+}
+
+/** The essence a boss door takes and a private chamber's fee, by the highest tier claimed (Wiki, Combat Achievements). */
+function bossPrice(player) {
+  return data.combatTiers.find(({ tier }) => tierClaimed(player, tier))
+    ?? { essence: data.essence.required, instanceCost: data.instanceCost };
+}
+
 function resetEssence(player) {
   for (const faction of essenceGods) setEssence(player, faction, 0);
 }
@@ -118,13 +131,26 @@ function godItemCount(player, faction) {
 }
 
 /**
+ * Whether `npc` is a general or bodyguard whose chamber the player isn't in. They fight whoever enters it (Wiki) and nobody
+ * outside: in rsprox 234/801 and 234/3282 (Grid Master world 679) a player waits a tile outside each of the four doors, and no
+ * general turns to them. Ours: the door's own tile, which the room's box leaves out, counts as inside.
+ */
+function outsideChamber(npc, player) {
+  const faction = factionForNpc(npc.getId());
+  const guards = faction && (npc.getId() === faction.general || faction.bodyguards.includes(npc.getId()));
+  if (!guards) return false;
+  const at = player.getLocation(), [x, y, z] = faction.door.tile;
+  return factionForRoom(at) !== faction && !(at.getX() === x && at.getY() === y && at.getZ() === z);
+}
+
+/**
  * `Area.npcAggression` for the gods' followers: true attacks whatever the player's level, false never does, null is
  * any other monster. One item of its god keeps a follower calm, but not a general or bodyguard (Wiki).
  */
 function followerAggression(player, npc) {
   const faction = factionForNpc(npc.getId());
   if (!faction) return null;
-  if (npc.getId() === faction.general || faction.bodyguards.includes(npc.getId())) return true;
+  if (npc.getId() === faction.general || faction.bodyguards.includes(npc.getId())) return !outsideChamber(npc, player);
   return godItemCount(player, faction) === 0;
 }
 
@@ -354,8 +380,11 @@ module.exports = {
   syncEssence,
   resetEssence,
   keepsEssence,
+  tierClaimed,
+  bossPrice,
   isGodItem,
   godItemCount,
+  outsideChamber,
   followerAggression,
   addGeneralKill,
   syncKills,

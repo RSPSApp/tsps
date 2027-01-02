@@ -3,6 +3,7 @@
 // the Blade and the doors), and one who follows later does not take the raid back from its fight. Two real players, real
 // clicks. What a member who stayed behind meets is ours: no recording shows one. Also the life of the rooms: whoever is in
 // or on the way to one keeps it, and nothing of a raid outlives it.
+require("./helpers/with-hub-plugins.cjs")("interface/LootTracker");
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");

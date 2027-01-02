@@ -36,7 +36,7 @@
  * Quiz (the shuffled diplomacy test, six of seven right passes), List, Patches
  * (the palace patches on Farming's clock), Statues (load, Push/Pull/Big-push,
  * the fade over the Lum or Falador's gate, Place, the Wiki's five-minute
- * recapture; a logout resets a haul), Well, Cures, and the Falador and Finale
+ * recapture; a logout resets a haul, or finishes a Place under way), Well, Cures, and the Falador and Finale
  * cutscenes.
  *
  * Gaps/approximations:
@@ -2282,8 +2282,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   function handleLogout({ player }) {
     passed.delete(player);
     talks.stop(player);
+    statues.stop(player); // first: a statue going up still needs its trolley
     removeTrolley(player);
-    statues.stop(player);
     cancelAttempt({ player });
     well.stop(player);
     stopWhiteTreeFruitTask(player);
@@ -2449,7 +2449,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     // Cut short (a logout or death): the trolley NPC goes; Ellamaria hands out another trolley.
     onAbort: (player) => removeTrolley(player),
   });
-  finale = createFinaleScene(api, {});
+  finale = createFinaleScene(api, { eligible: player => stage(player) === STAGE_FETCH_ROALD });
   cures = createCures(api, {
     beginAttempt, gardenStep, vset, VARBIT_BERNALD, refreshVines: (player) => refreshPatchObjects(player, BURTHORPE_VINES, BURTHORPE_VINE_TILES),
     items: {
@@ -2460,7 +2460,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   well = createWell(api, { beginAttempt, gardenStep, VARBIT_ALTHRIC, vset, VARBIT_RING_IN_WELL, RING: RING_OF_CHAROS_A, deliverRing });
   statues = createStatues(api, {
     sites: { saradomin: STATUE_SARADOMIN, king: STATUE_KING, byCargo: (cargo) => STATUE_BY_VARBIT.get(cargo) },
-    vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
+    stage, statuesPlaced, vget, vset, held, refreshPatchObjects, spawnTrolley, removeTrolley, trolleyOf: (player) => trolleys.get(player),
     TROLLEY, VARBIT_TROLLEY,
   });
   patches = createPatches(api, {

@@ -1,9 +1,0 @@
-{
-  "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2026-12-30, branch fix/gaps18-itemon-reactions: two item-on reactions that did nothing now play: a bucket on an undead cow gets the udders-have-fallen-off message, and garlic shown to the Sinister Stranger gets his disgust exchange (Wiki transcripts). Verified by server/tests/gaps18-itemon.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/npcs/UndeadCow.plugin.js",
-    "server/plugins/npcs/SinisterStranger.plugin.js",
-    "server/tests/gaps18-itemon.test.cjs"
-  ]
-}

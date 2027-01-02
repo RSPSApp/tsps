@@ -21,7 +21,7 @@ const DEATH_ANIMATION_LEAD_TICKS = 4;
 const AIRBORNE_TIMEOUT_TICKS = 2_000;
 const WORKER_LIFETIME_TICKS = 100;
 const ROPE_LIFETIME_TICKS = 200;
-const SURFACE_ENTRANCE = [3227, 3108, 0];
+const SURFACE_ENTRANCE = [3226, 3108, 0]; // beside the tunnel (rsprox 1757 tick 20604; rsprox.com ba7ba008e2e84947a5ee401cb30b2ea4 tick 2098)
 const LAIR_ENTRANCE = [3483, 9510, 2];
 // Live (rsprox 95, 96, 545, 1757, 1864): the Queen's tunnel lands at (3508, 9493, 0) and her rope
 // climbs back to (3508, 9497, 2); docs/kalphite-queen.md.

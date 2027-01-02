@@ -1,7 +1,0 @@
-{
-  "item": "Quests/The Feud",
-  "note": "2026-12-30, branch fix/g18-dialogue-condition-talks: Cassim and Ali the Tea Seller in Pollnivneach now play their subsequent talks after the first (persisted), and Cassim's tea topic is offered only after Ali has been spoken to (the dump's condition, answered from a persisted marker). Wiki evidence (Transcript:Cassim, Transcript:Ali the Tea Seller); no recording checked. Verified by server/tests/the-feud-cassim-ali-tea.test.cjs. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/the-feud-cassim-ali-tea.test.cjs"
-  ]
-}

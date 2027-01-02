@@ -393,7 +393,7 @@ class CrondisPuzzleRoom extends Raid.Room {
   spill(player) {
     if (this.waterOf(player) <= 0) return;
     // Live sends the spill as a spam line, so the chat filter hides it (10 of 10 captures).
-    player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, SPILL_MESSAGE);
+    Shared.filteredLine(player, SPILL_MESSAGE);
     Shared.sound(player, SOUND.SPILL, SOUND_DELAY.SPILL);
     this.halveWater(player);
   }

@@ -23,6 +23,7 @@ import type { Prayer } from "./Prayer";
 import type { Point } from "./Point";
 import type { Preferences } from "./Preferences";
 import type { Projectile } from "./Projectile";
+import type { Renderable } from "./Renderable";
 import type { Scene } from "./Scene";
 import type { ScriptEventBuilder } from "./ScriptEventBuilder";
 import type { SpritePixels } from "./SpritePixels";
@@ -54,6 +55,8 @@ export interface NPCComposition extends ParamHolder {
     isFollower(): boolean;
     isInteractible(): boolean;
     isMinimapVisible(): boolean;
+    /** As `Actor.getFootprintSize()`, standing still or walking. */
+    getFootprintSize(): number;
 }
 
 /** A graphic on an actor (RuneLite's `ActorSpotAnim`). */
@@ -67,7 +70,7 @@ export interface ActorSpotAnim {
  * An NPC or player (RuneLite's `Actor`). It is one object from spawn to despawn, so it can be
  * compared by reference and kept in a Set. After the despawn it keeps its last values.
  */
-export interface Actor {
+export interface Actor extends Renderable {
     getName(): string | null;
     getCombatLevel(): number;
     /** Equal for the same actor slot (the encoded interaction index). */
@@ -89,12 +92,21 @@ export interface Actor {
     isInteracting(): boolean;
     /** The action animation, -1 when none. */
     getAnimation(): number;
+    /** Plays it from the frame the one before was at, or stops with -1. Posts no AnimationChanged. */
+    setAnimation(animation: number): void;
     /** The frame that is at, from 0. */
     getAnimationFrame(): number;
+    setAnimationFrame(frame: number): void;
+    /** How far the animation it shows lifts it off the ground, in local units. */
+    getAnimationHeightOffset(): number;
+    /** How wide the ground is that it stands on the highest point of (`Perspective.getFootprintTileHeight`), in local units. */
+    getFootprintSize(): number;
     /** The graphic in the lowest slot, or -1. */
     getGraphic(): number;
     getSpotAnims(): ActorSpotAnim[];
     hasSpotAnim(spotAnimId: number): boolean;
+    /** Takes all its graphics off. */
+    clearSpotAnims(): void;
     /** How full the health bar is, out of `getHealthScale()`; -1 while none is shown. */
     getHealthRatio(): number;
     getHealthScale(): number;
@@ -112,7 +124,7 @@ export interface Actor {
     getLogicalHeight(): number;
     /**
      * The smallest convex shape around its model on the canvas. Null while it has no model, once it
-     * has despawned, on a boat's deck, and (unlike RuneLite) always for a player.
+     * has despawned, and on a boat's deck.
      */
     getConvexHull(): Polygon | null;
     getCanvasTilePoly(): Polygon | null;
@@ -199,6 +211,8 @@ export interface Client extends OAuthApi {
     getViewportYOffset(): number;
     getViewportWidth(): number;
     getViewportHeight(): number;
+    /** How large the scene is drawn: the pixels a local unit takes, times its distance in local units. */
+    get3dZoom(): number;
     getPreferences(): Preferences;
     /** Plays a sound at the player, as loud as the player set sound effects. */
     playSoundEffect(id: number): void;

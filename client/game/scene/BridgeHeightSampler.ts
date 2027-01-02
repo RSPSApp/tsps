@@ -61,6 +61,13 @@ export function sampleActorHeightForWorldTile<T extends MapSquare>(
     return sampleHeightForWorldTile(mapManager, worldX, worldY, basePlane, strategy, false, interpolateActorHeight);
 }
 
+/** The same on this plane, whatever the tile's own flags say. */
+export function sampleActorHeightOnPlane<T extends MapSquare>(
+    mapManager: MapManager<T>, worldX: number, worldY: number, plane: number,
+): BridgeHeightSample {
+    return sampleHeightForWorldTile(mapManager, worldX, worldY, plane, undefined, false, interpolateActorHeight);
+}
+
 /**
  * Where an actor stands: the highest ground under its footprint (see ActorFootprint), as the
  * actor shaders place it. `footprint` 0 is the ground under its centre.
@@ -99,7 +106,7 @@ export function sampleCameraHeightForWorldTile<T extends MapSquare>(
 
 function sampleHeightForWorldTile<T extends MapSquare>(
     mapManager: MapManager<T>, worldX: number, worldY: number, basePlane: number,
-    strategy: BridgePlaneStrategy, cameraBilinear: boolean,
+    strategy: BridgePlaneStrategy | undefined, cameraBilinear: boolean,
     interpolate: (h00: number, h10: number, h01: number, h11: number, x: number, y: number, surface?: number) => number
         = interpolateTerrainHeight,
 ): BridgeHeightSample {
@@ -127,7 +134,7 @@ function sampleHeightForWorldTile<T extends MapSquare>(
     const offX = localPxX / 128 - Math.floor(localPxX / 128);
     const offY = localPxY / 128 - Math.floor(localPxY / 128);
 
-    const resolvedPlane = resolveBridgePlaneForLocal(map, basePlane, tileX, tileY, strategy);
+    const resolvedPlane = strategy ? resolveBridgePlaneForLocal(map, basePlane, tileX, tileY, strategy) : clampPlane(basePlane);
 
     const size = map.heightMapSize;
     const base = resolvedPlane * size * size;

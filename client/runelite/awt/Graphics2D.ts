@@ -1,5 +1,5 @@
 import { Color } from "./Color";
-import { Polygon, Rectangle, type Shape, shapePoints } from "./Shapes";
+import { Polygon, Rectangle, type Shape, shapeOutlines, Shapes } from "./Shapes";
 
 /** The measurements ported components ask a font for (java.awt.FontMetrics). */
 export interface FontMetrics {
@@ -101,6 +101,7 @@ export function imageChanged(image: HTMLCanvasElement): void {
 
 /** The shape as it is now: a plugin may move the one it drew before the frame is replayed. */
 function copyOf(shape: Shape): Shape {
+    if (shape instanceof Shapes) return new Shapes(shape.getShapes().map(copyOf));
     return shape instanceof Polygon ? new Polygon(shape.points.map(([x, y]) => [x, y] as const)) : shape.getBounds();
 }
 
@@ -237,7 +238,7 @@ export class RecordingGraphics2D extends Clipped implements Graphics2D {
         const drawn = { kind: "draw" as const, shape, color: this.argb(), strokeWidth: this.stroke };
         this.shapes.push(drawn);
         this.drew(drawn);
-        this.order.push(["draw", this.argb(), this.stroke, shapePoints(shape)]);
+        this.order.push(["draw", this.argb(), this.stroke, shapeOutlines(shape)]);
         const { color, stroke } = this;
         this.commands.push((target) => {
             target.setColor(color);
@@ -251,7 +252,7 @@ export class RecordingGraphics2D extends Clipped implements Graphics2D {
         const drawn = { kind: "fill" as const, shape, color: this.argb(), strokeWidth: this.stroke };
         this.shapes.push(drawn);
         this.drew(drawn);
-        this.order.push(["fill", this.argb(), shapePoints(shape)]);
+        this.order.push(["fill", this.argb(), shapeOutlines(shape)]);
         const { color } = this;
         this.commands.push((target) => {
             target.setColor(color);

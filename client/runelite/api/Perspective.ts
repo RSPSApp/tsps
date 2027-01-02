@@ -1,21 +1,29 @@
-import { Polygon } from "@runelite/awt/Shapes";
+import { Polygon, type Shape, Shapes } from "@runelite/awt/Shapes";
 import { ClientState } from "../../game/ClientState";
 import type { MinimapGeometry, SceneGeometry } from "../../game/scene/SceneGeometry";
+import { convexHull } from "../impl/convexHull";
+import { type Box, clipToConvex, rectangleUnion } from "../impl/rectangleUnion";
 import type { NPC } from "./Client";
+import type { Model } from "./Model";
 import type { Graphics2D } from "@runelite/awt/Graphics2D";
 import { Point } from "./Point";
 import { LocalPoint } from "./coords/LocalPoint";
 import type { WorldPoint } from "./coords/WorldPoint";
-import { TOPLEVEL_WORLD_VIEW } from "./WorldView";
+import { TOPLEVEL_WORLD_VIEW, type WorldView } from "./WorldView";
 
 /** Local units a tile (RuneLite's Perspective.LOCAL_TILE_SIZE). */
 export const LOCAL_TILE_SIZE = 128;
+/** What `modelToCanvas` gives for a point behind the camera (Java's Integer.MIN_VALUE). */
+export const BEHIND_CAMERA = -0x80000000;
+/** How far around a model's faces a click still hits it, in pixels. */
+const CLICK_MARGIN = 5;
 
 /** The engine state RuneLite's Perspective needs: the renderer's scene geometry and the minimap. */
 export interface PerspectiveClient {
     sceneGeometry?: SceneGeometry;
     minimapGeometry?: MinimapGeometry;
     npcEcs?: { getEcsIdForServer(serverId: number): number | undefined; getWorldX(id: number): number; getWorldY(id: number): number; getLevel(id: number): number; getNpcTypeId(id: number): number };
+    camera?: { viewportXOffset: number; viewportYOffset: number; viewportWidth: number; viewportHeight: number };
     npcTypeLoader?: { load(id: number): { size?: number } | undefined };
 }
 
@@ -81,10 +89,84 @@ function getCanvasTileAreaPoly(client: PerspectiveClient, at: LocalPoint | numbe
 /** The canvas point of a local point, or above a world tile's centre, `zOffset` local units up. */
 function localToCanvas(client: PerspectiveClient, point: LocalPoint, plane: number, zOffset?: number): Point | null;
 function localToCanvas(client: PerspectiveClient, point: WorldPoint, zOffset: number): Point | null;
-function localToCanvas(client: PerspectiveClient, point: WorldPoint | LocalPoint, planeOrOffset: number, zOffset = 0): Point | null {
+/** The canvas point of local x, y and height (negative upwards). */
+function localToCanvas(client: PerspectiveClient, x: number, y: number, z: number): Point | null;
+function localToCanvas(client: PerspectiveClient, point: WorldPoint | LocalPoint | number, planeOrOffset: number, zOffset = 0): Point | null {
+    if (typeof point === "number") return localToScreen(client, point, planeOrOffset, zOffset);
     const place = placeOf(point);
     if (!(point instanceof LocalPoint)) return project(client, place, planeOrOffset);
     return project(client, place && { ...place, plane: planeOrOffset }, zOffset);
+}
+
+function localToScreen(client: PerspectiveClient, x: number, y: number, z: number): Point | null {
+    return toPoint(client.sceneGeometry?.worldToScreen(
+        ClientState.baseX + x / LOCAL_TILE_SIZE, z / LOCAL_TILE_SIZE, ClientState.baseY + y / LOCAL_TILE_SIZE));
+}
+
+/** Arrays as a model has them, and those the canvas points go in. */
+type Coordinates = ArrayLike<number>;
+type CanvasPoints = { [index: number]: number };
+type ModelPlace = [
+    count: number, localX: number, localY: number, localZ: number, orientation: number,
+    x3d: Coordinates, y3d: Coordinates, z3d: Coordinates, x2d: CanvasPoints, y2d: CanvasPoints,
+];
+
+/**
+ * Where the first `count` points of a model are on the canvas, rounded, written into `x2d` and
+ * `y2d`. Here Y is north and Z height, so pass `getVerticesX()`, `getVerticesZ()`, `getVerticesY()`.
+ * A point behind the camera or on a boat's deck gives `BEHIND_CAMERA`.
+ */
+function modelToCanvas(client: PerspectiveClient, ...place: ModelPlace): void;
+function modelToCanvas(client: PerspectiveClient, view: WorldView, ...place: ModelPlace): void;
+function modelToCanvas(client: PerspectiveClient, ...args: ModelPlace | [WorldView, ...ModelPlace]): void {
+    const view = typeof args[0] === "number" ? null : args[0];
+    const [count, localX, localY, localZ, orientation, x3d, y3d, z3d, x2d, y2d] = (view ? args.slice(1) : args) as ModelPlace;
+    const shown = !view || view.isTopLevel();
+    const angle = orientation * Math.PI / 1024, sin = Math.sin(angle), cos = Math.cos(angle);
+    for (let i = 0; i < count; i++) {
+        const at = shown ? localToScreen(client, localX + x3d[i] * cos + y3d[i] * sin, localY + y3d[i] * cos - x3d[i] * sin, localZ + z3d[i]) : null;
+        x2d[i] = at ? Math.round(at.x) : BEHIND_CAMERA;
+        y2d[i] = at ? Math.round(at.y) : BEHIND_CAMERA;
+    }
+}
+
+/** The corners of a model's box on the canvas, as one shape. */
+function boxOnCanvas(client: PerspectiveClient, view: WorldView, model: Model, orientation: number, x: number, y: number, z: number): Polygon | null {
+    const box = model.getAABB(orientation);
+    const ends = (centre: number, extreme: number) => [centre - extreme, centre + extreme];
+    const xs: number[] = [], ys: number[] = [], zs: number[] = [], x2d: number[] = [], y2d: number[] = [];
+    for (const cornerX of ends(box.getCenterX(), box.getExtremeX())) {
+        for (const cornerY of ends(box.getCenterZ(), box.getExtremeZ())) {
+            for (const cornerZ of ends(box.getCenterY(), box.getExtremeY())) {
+                xs.push(cornerX);
+                ys.push(cornerY);
+                zs.push(cornerZ);
+            }
+        }
+    }
+    modelToCanvas(client, view, 8, x, y, z, 0, xs, ys, zs, x2d, y2d);
+    return convexHull(x2d.flatMap((at, i) => at === BEHIND_CAMERA ? [] : [[at, y2d[i]] as const]));
+}
+
+/** What surrounds each face that is drawn, on the canvas. */
+function faceBoxes(client: PerspectiveClient, view: WorldView, model: Model, orientation: number, x: number, y: number, z: number): Box[] {
+    const x2d: number[] = [], y2d: number[] = [];
+    modelToCanvas(client, view, model.getVerticesCount(), x, y, z, orientation, model.getVerticesX(), model.getVerticesZ(), model.getVerticesY(), x2d, y2d);
+    const { viewportXOffset: left = 0, viewportYOffset: top = 0, viewportWidth = Infinity, viewportHeight = Infinity } = client.camera ?? {};
+    const first = model.getFaceIndices1(), second = model.getFaceIndices2(), third = model.getFaceIndices3(), colors = model.getFaceColors3();
+    const boxes: Box[] = [];
+    for (let face = 0; face < model.getFaceCount(); face++) {
+        if (colors?.[face] === -2) continue;
+        const a = first[face], b = second[face], c = third[face];
+        const west = Math.min(x2d[a], x2d[b], x2d[c]);
+        if (west === BEHIND_CAMERA) continue;
+        const box: Box = [
+            west - CLICK_MARGIN, Math.min(y2d[a], y2d[b], y2d[c]) - CLICK_MARGIN,
+            Math.max(x2d[a], x2d[b], x2d[c]) + CLICK_MARGIN, Math.max(y2d[a], y2d[b], y2d[c]) + CLICK_MARGIN,
+        ];
+        if (box[2] >= left && box[0] <= left + viewportWidth && box[3] >= top && box[1] <= top + viewportHeight) boxes.push(box);
+    }
+    return boxes;
 }
 
 /** Where text's baseline starts so it is centred above a point. */
@@ -109,7 +191,42 @@ export const Perspective = {
     getCanvasTilePoly,
     getCanvasTileAreaPoly,
     localToCanvas,
+    modelToCanvas,
     getCanvasTextLocation,
+
+    /**
+     * Where a click hits a model that stands at local x, y and height z: around its faces, but inside
+     * its box. Null without a model or when none of it is in view. Part of it can lie outside the canvas.
+     */
+    getClickbox(client: PerspectiveClient, view: WorldView, model: Model | null, orientation: number, x: number, y: number, z: number): Shape | null {
+        const box = model && boxOnCanvas(client, view, model, orientation, x, y, z);
+        if (!box || model.useBoundingBox()) return box;
+        const faces = faceBoxes(client, view, model, orientation, x, y, z);
+        if (!faces.length) return null;
+        return new Shapes(rectangleUnion(faces).flatMap((outline) => clipToConvex(outline, box) ?? []));
+    },
+
+    /**
+     * The height an actor stands at: the highest ground under a square of `footprintSize` local
+     * units around the point, or under the point alone for 0 (`Actor.getFootprintSize()`).
+     */
+    getFootprintTileHeight(client: PerspectiveClient, point: LocalPoint, plane: number, footprintSize: number): number {
+        const scene = client.sceneGeometry, place = placeOf(point);
+        if (!scene?.actorTileHeight || !place) return 0;
+        const ground = scene.actorTileHeight;
+        // All of it on the level the middle is on, also where a bridge ends beside it.
+        const heightAt = (x: number, y: number): number =>
+            Math.trunc(ground(ClientState.baseX + x / LOCAL_TILE_SIZE, ClientState.baseY + y / LOCAL_TILE_SIZE, plane, place.x, place.y) * LOCAL_TILE_SIZE);
+        const half = Math.trunc(footprintSize / 2);
+        const sides = (at: number): number[] => {
+            const out = [at - half, at + half];
+            for (let corner = (Math.floor((at - half) / LOCAL_TILE_SIZE) + 1) * LOCAL_TILE_SIZE; corner <= at + half; corner += LOCAL_TILE_SIZE) out.push(corner);
+            return out;
+        };
+        const heights = [heightAt(point.x, point.y)];
+        if (half > 0) for (const x of sides(point.x)) for (const y of sides(point.y)) heights.push(heightAt(x, y));
+        return Math.min(...heights);
+    },
 
     /** The ground's height in local units, negative upwards; 0 when the scene is not drawn yet. */
     getTileHeight(client: PerspectiveClient, point: LocalPoint, plane: number): number {

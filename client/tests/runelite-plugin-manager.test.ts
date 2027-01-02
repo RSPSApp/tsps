@@ -59,6 +59,16 @@ async function main(): Promise<void> {
         }
     }
 
+    class RequiredPlugin extends Plugin {
+        static descriptor = { name: "Required", configKey: "requiredplugin", toggleable: false };
+    }
+
+    class RendererPlugin extends Plugin {
+        static descriptor = { name: "Renderer", configKey: "rendererplugin", enabledByDefault: false };
+        static requiresRendererInit = true;
+        static load = async () => RendererPlugin;
+    }
+
     const storage = new MemoryStorage();
     const bus = new EventBus();
     const configManager = new ConfigManager(bus, storage);
@@ -77,7 +87,7 @@ async function main(): Promise<void> {
     const pluginChanges: boolean[] = [];
     bus.subscribe(PluginChanged, (event) => pluginChanges.push(event.isEnabled()));
 
-    manager.loadCorePlugins([TestPluginA, TestPluginB, FailingPlugin]);
+    manager.loadCorePlugins([TestPluginA, TestPluginB, FailingPlugin, RequiredPlugin, RendererPlugin]);
 
     const pluginA = manager.getPlugin(TestPluginA)!;
     const pluginB = manager.getPlugin(TestPluginB)!;
@@ -104,6 +114,41 @@ async function main(): Promise<void> {
     assert.deepEqual([pluginA, pluginB].map((plugin) => [manager.isPluginEnabled(plugin), manager.isPluginActive(plugin)]), [[false, false], [true, true]]);
     const failing = manager.getPlugin(FailingPlugin)!;
     assert.deepEqual([manager.isPluginEnabled(failing), manager.isPluginActive(failing)], [true, false], "switched on, but it didn't start");
+
+    // A plugin stops and starts another without the plugin list showing it.
+    let running = ["Test B"];
+    const unsubscribe = manager.subscribe(() => running = manager.getPlugins().filter((plugin) => plugin.isStarted()).map((plugin) => plugin.getName()));
+    assert.deepEqual([await manager.stopPlugin(pluginB), await manager.stopPlugin(pluginB)], [true, false]);
+    assert.ok(!running.includes("Test B"), "the engine is told, so its hooks stop too");
+    assert.deepEqual(pluginChanges, [false, true, false]);
+    assert.deepEqual([manager.isPluginEnabled(pluginB), manager.isPluginActive(pluginB)], [true, false]);
+    assert.deepEqual([await manager.startPlugin(pluginB), await manager.startPlugin(pluginB)], [true, false]);
+    assert.equal(manager.isPluginActive(pluginB), true);
+    assert.deepEqual([await manager.startPlugin(pluginA), await manager.startPlugin(failing)], [false, false], "one that is off, and one that fails");
+    assert.deepEqual([manager.isPluginActive(pluginA), pluginChanges], [false, [false, true, false, true]]);
+    assert.ok(running.includes("Test B"));
+    unsubscribe();
+    assert.deepEqual([await manager.stopPlugin(manager.getPlugin(RequiredPlugin)!), manager.getPlugin(RequiredPlugin)!.isStarted()], [false, true], "one that can't be switched off");
+    void manager.setPluginEnabled(RendererPlugin, true);
+    assert.deepEqual([await manager.startPlugin(manager.getPlugin(RendererPlugin)!), manager.needsReload(RendererPlugin)], [false, true], "one that waits for a reload");
+
+    // Switched on and started at once, while it still has to download.
+    let loaded: (() => void) | undefined;
+    class DownloadedPlugin extends Plugin { static descriptor = { name: "Downloaded", configKey: "downloaded" }; }
+    const entry: any = class extends Plugin {
+        static descriptor = { name: "Downloaded", configKey: "downloaded", enabledByDefault: false };
+        static load = async () => { await new Promise<void>((resolve) => loaded = resolve); return DownloadedPlugin; };
+    };
+    manager.loadCorePlugins([entry]);
+    pluginChanges.length = 0;
+    const switched = manager.setPluginEnabled(entry, true);
+    const started = manager.startPlugin(manager.getPlugin(entry)!);
+    while (!loaded) await new Promise((resolve) => setTimeout(resolve, 0));
+    loaded();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    loaded();
+    await switched;
+    assert.deepEqual([await started, pluginChanges], [true, [true]], "told once");
 
     assert.equal(manager.getState(FailingPlugin), "failed");
     assert.equal(manager.getFailure(FailingPlugin), "nope");

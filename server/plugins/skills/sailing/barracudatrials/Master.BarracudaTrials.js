@@ -391,7 +391,7 @@ function page(request) {
   const previous = request.onPresented;
   request.onPresented = (mount) => {
     previous?.(mount);
-    views.presented(request.player);
+    views.presented(request.player, request.startedOn);
   };
 }
 

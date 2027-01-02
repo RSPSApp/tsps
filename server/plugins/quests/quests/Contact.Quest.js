@@ -64,6 +64,7 @@
  */
 
 const { died } = require("../../world/Landing");
+const { onNextLine } = require("../../world/NextLine");
 
 module.exports = function registerContactQuest(api) {
   const {
@@ -607,7 +608,8 @@ module.exports = function registerContactQuest(api) {
     if (owner && sender.getChatboxOwner() === owner && mount) issued.add(mount);
     // null means this group was absent at queue time (e.g. 229 while
     // reading 193). A fresh Continue on the replacement still matches.
-    if (clickedMount !== mount && (issued.has(clickedMount) || issued.has(mount)
+    const next = onNextLine(event);
+    if (!next && clickedMount !== mount && (issued.has(clickedMount) || issued.has(mount)
       || owner)) {
       event.handled = true;
     }

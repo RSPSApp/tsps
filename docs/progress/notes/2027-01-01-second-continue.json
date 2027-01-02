@@ -1,0 +1,39 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-01, branch review/second-continue-r2: two Continues a client sends in one tick now pass two lines in a row in the 22 places that checked which box was clicked and dropped the second one; each passes only a line the same talk has put up meanwhile (server/plugins/world/NextLine.js). A menu still waits for its own click. For the same line sent again, or a box of another talk, each place decides as it did before. The pages of a book on interface 392 follow two clicks of Next in the same way. Live passes two lines in one tick (rsprox.com cb49e38e67da4cf9895ab29063b09a3d t716, t718, t1350-t1354), and leaves a menu (t1857, t2058) or an item box (t2061) standing. Bob and Neite's holiday shares A Tail of Two Cats' check, so its lair lines pass as well. A bot nobody watches, which has no main window mounted, can now turn and close such a book. Not recorded: the places themselves with two Continues in a tick, two on a message or item box, three in one tick, and two clicks on a book's Next. Verified by server/tests/next-line.test.cjs, second-continue.test.cjs, tail-of-two-cats-holiday.test.cjs and forgettable-tale-archive.test.cjs; no live client run. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/NextLine.js",
+    "server/tests/next-line.test.cjs",
+    "server/tests/second-continue.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:cb49e38e67da4cf9895ab29063b09a3d",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 330",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Two Continues in one tick pass two lines of a talk: both next boxes open in that tick (KGP Agent t716 and t718; Ping and Pong t1350-t1354).",
+              "A menu that opens on the first of two Continues in one tick stays open (Denulth t1857, Tenzing t2058).",
+              "An item box that opens on the first of two Continues in one tick stays open (Tenzing t2061)."
+            ]
+          }
+        ],
+        "notes": "Talks that check which box a Continue was clicked on now take a second Continue of the same tick for the line they put up in between.",
+        "uncovered": [
+          "None of the 22 places, nor a book, was itself seen in a recording with two clicks in a tick.",
+          "Two Continues in one tick where the first is on a message box (229) or an item box (193): no recording found.",
+          "Three Continues in one tick: no recording found.",
+          "Two clicks on a book's Next in one tick: no recording found."
+        ]
+      }
+    ]
+  }
+}

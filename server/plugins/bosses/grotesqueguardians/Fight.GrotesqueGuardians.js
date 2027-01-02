@@ -282,11 +282,16 @@ class Fight {
       if (this.tickCount % 2 === 0 && players[0]) {
         const base = players[0].getLocation();
         const lands = this.tickCount + lightning.warnTicks;
-        this.vortices.push({ tile: base, lands });
+        // No two vortices of a batch share a tile: across 181 recorded lightning specials no two of the
+        // 16 ever shared one, and the rest land close (Wiki Strategies Phase 3, read as placement).
+        // Damage is per vortex, though: overlapping vortices each hit (Wiki Dawn/Dusk; rsprox 2228).
+        const batch = [{ tile: base, lands }];
+        const taken = (tile) => batch.some((v) => v.tile.getX() === tile.getX() && v.tile.getY() === tile.getY());
         for (let i = 1; i < lightning.vortices; i++) {
           const tile = base.transform(Common.randomInt(-6, 6), Common.randomInt(-6, 6));
-          if (this.roof.contains(tile)) this.vortices.push({ tile, lands });
+          if (this.roof.contains(tile) && !taken(tile)) batch.push({ tile, lands });
         }
+        this.vortices.push(...batch);
       }
       return;
     }
@@ -296,8 +301,11 @@ class Fight {
   tickVortices(players) {
     if (this.vortices.length === 0) return;
     const { lightning } = Common.data;
-    for (const vortex of this.vortices.filter((v) => v.lands <= this.tickCount)) {
+    const landed = this.vortices.filter((v) => v.lands <= this.tickCount);
+    for (const vortex of landed) {
       Common.tileGraphic(players, vortex.tile, Common.ids.spotanims.lightning);
+      // One hit per vortex: two vortices covering a player deal two hits on the same tick
+      // (rsprox 2228 t84-88, 1863; Wiki Dawn/Dusk: they "can stack together").
       for (const player of players) {
         if (Common.chebyshev(player.getLocation(), vortex.tile) > 1) continue;
         Common.hurtPlayer(player, Common.randomInt(lightning.min, lightning.max));

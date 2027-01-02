@@ -31,6 +31,15 @@
  * Quest), and the raft, ropes, ledge door, key and doors lead to the Chalice of
  * Eternity's raised room, where the seed is planted.
  *
+ * Recorded to the scroll (rsprox.com, normal worlds, revision 243): 16239b636be34ded8f45b7264502c931 (A), from the start, and
+ * 8b0b189ed5934cf3a6957801b7901680 (B), from stage 3. The talks' heads and words are Talk.RovingElves.js's, the planting Planting.RovingElves.js's.
+ *  - Eluned's "You hand the crystal seed to Eluned." takes nothing: the enchanted seed comes in the old one's slot, with
+ *    stage 4 (A t5804-5815, B t2159-2170).
+ *  - Completion closes the chat for the scroll and the rating box. Islwyn's last line comes as the player closes them (A
+ *    t6627-6630, B t3093-3095). roving_bowyer (9051) goes to 1 with stage 6: Islwyn in the forest is then the one with
+ *    "Trade", as cc85f8366cbe4ddb8112c87238eb0a09 t1728 has him. After Song of the Elves live has 2 there and for Eluned and
+ *    Ilfeen (9050, 9052), Elven Scouts in their place (rsprox.net 2968 and 2972, revision 230): not built.
+ *
  * Gaps:
  *  - Ilfeen's chant price follows the Wiki table, shared by bows and shields:
  *    bow 900,000 then 180,000 less each time, shield 750,000 then 150,000 less,
@@ -54,7 +63,12 @@ module.exports = function registerRovingElvesQuest(api) {
     registerQuest,
     refreshQuestList,
     startTranscript,
+    afterCompletionScroll,
   } = require("../QuestRuntime");
+  const { aboard, taken } = require("../../world/Landing");
+  const { speakAsRecorded } = require("../rovingelves/Talk.RovingElves");
+  const { createPlanting, isPlanting } = require("../rovingelves/Planting.RovingElves");
+  const plant = createPlanting(api.core);
 
   const PAGE = "Roving Elves";
 
@@ -117,11 +131,16 @@ module.exports = function registerRovingElvesQuest(api) {
   const HAND_SEED_MESSAGE_ID = "MCntL9";
   const RECEIVE_ENCHANTED_MESSAGE_ID = "Bt02mM";
   const RECEIVE_REPLACEMENT_MESSAGE_ID = "yqMnm8";
+  const SHOW_REWARDS_MESSAGE_ID = "Buz-6D";
   const COMPLETE_ACTION_ID = "xMZIqj";
+  const REWARD_VARIANT = "rest-in-peace-talking-to-islwyn";
+  /** roving_bowyer: which Islwyn stands in the forest. 1, with "Trade", once the quest is done (see the header). */
+  const ISLWYN_FORM_VARBIT = 9051;
+  const ISLWYN_TALKS_ONLY = 0;
+  const ISLWYN_TRADES = 1;
 
   const NO_SPADE_VARIANT = "rest-in-peace-planting-the-seed-trying-to-plant-the-seed-without-a-spade";
   const WRONG_PLACE_VARIANT = "rest-in-peace-planting-the-seed-trying-to-plant-the-seed-at-an-incorrect-location";
-  const PLANTED_VARIANT = "rest-in-peace-planting-the-seed-planting-the-seed-in-the-chalice-of-eternity-cavern";
 
   const ILFEEN_MET_ATTRIBUTE = "quest.roving_elves.ilfeen-met";
   const chantCount = (player) => Math.max(0, Number(player.getAttribute(ILFEEN_CHANTS_ATTRIBUTE)) || 0);
@@ -251,7 +270,7 @@ module.exports = function registerRovingElvesQuest(api) {
   function islwynVariant(player) {
     const stage = quest.getStage(player);
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-islwyn";
-    if (stage >= STAGE_PLANTED) return "rest-in-peace-talking-to-islwyn";
+    if (stage >= STAGE_PLANTED) return REWARD_VARIANT;
     if (stage >= STAGE_ENCHANTED) return "enchanting-the-seed-talking-to-islwyn-after-enchanting-the-crystal-seed";
     if (stage >= STAGE_STARTED && hasOldSeed(player)) return "enchanting-the-seed-talking-to-islwyn-with-the-crystal-seed";
     if (stage >= STAGE_SPOKEN_ELUNED) return "consecrating-the-tomb-talking-to-islwyn-again";
@@ -374,21 +393,52 @@ module.exports = function registerRovingElvesQuest(api) {
     if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
   }
 
+  /** The enchanted seed in the old one's slot, and the stage with it. False for a player who no longer has the old one. */
+  function enchantSeed(player) {
+    const inventory = player.getInventory();
+    const slot = inventory.getSlotForItemId(OLD_SEED_ITEM_ID);
+    if (slot < 0) return false;
+    inventory.setItem(slot, new Item(ENCHANTED_SEED_ITEM_ID, 1));
+    inventory.refreshItems();
+    if (quest.getStage(player) < STAGE_ENCHANTED) quest.setStage(player, STAGE_ENCHANTED);
+    return true;
+  }
+
+  /** Islwyn's last line and its menu, as the player closes the completion scroll beside him. */
+  function talkOnAfterScroll(event) {
+    const { player } = event, stillThere = aboard(player);
+    afterCompletionScroll(player, () => {
+      // Another chat may have come as the scroll closed: it keeps the chatbox.
+      if (player.getDialogueManager().isActive() || player.getPacketSender().getChatboxGroupId() >= 0) return;
+      if (!stillThere() || taken(player)) return;
+      islwynTalk(event, REWARD_VARIANT, (steps) => steps.slice(steps.findIndex((step) => step.id === COMPLETE_ACTION_ID) + 1));
+    });
+  }
+
   /** The wiki's hand-over and completion messages carry the item state. */
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (!player || !stepId || !OWNED_NPC_IDS.has(npcId)) return;
+    // Only shown: the seed stays in the pack until the enchanted one takes its place.
     if (stepId === HAND_SEED_MESSAGE_ID) {
-      if (hasOldSeed(player)) take(player, OLD_SEED_ITEM_ID, 1);
+      event.box = { items: [OLD_SEED_ITEM_ID] };
       return;
     }
     if (stepId === RECEIVE_ENCHANTED_MESSAGE_ID) {
-      if (!hasEnchantedSeed(player)) giveSeed(player);
-      if (quest.getStage(player) < STAGE_ENCHANTED) quest.setStage(player, STAGE_ENCHANTED);
+      if (!enchantSeed(player)) {
+        event.end = true;
+        return;
+      }
+      event.box = { items: [ENCHANTED_SEED_ITEM_ID] };
       return;
     }
     if (stepId === RECEIVE_REPLACEMENT_MESSAGE_ID) {
       if (!hasEnchantedSeed(player)) giveSeed(player);
+      event.box = { items: [ENCHANTED_SEED_ITEM_ID] }; // as the Wiki's transcript pictures it
+      return;
+    }
+    if (stepId === SHOW_REWARDS_MESSAGE_ID) {
+      event.box = { items: [ItemIdentifiers.CRYSTAL_BOW, ItemIdentifiers.CRYSTAL_SHIELD] };
       return;
     }
     if (stepId === ISLWYN_BOW_MESSAGE_ID || stepId === ISLWYN_SHIELD_MESSAGE_ID) {
@@ -422,8 +472,11 @@ module.exports = function registerRovingElvesQuest(api) {
       // The transcript's full-bag branch says Islwyn has no room to hand over
       // the crystal creation. Keep the quest at the planted stage so the player
       // can free a slot and talk to him again instead of losing the reward.
-      if (!quest.isComplete(player) && !player.getInventory().isFull()) quest.complete(player);
       event.handled = true;
+      if (quest.isComplete(player) || player.getInventory().isFull()) return;
+      talkOnAfterScroll(event);
+      quest.complete(player);
+      event.end = true; // the chat closes for the scroll
     }
   }
 
@@ -486,6 +539,7 @@ module.exports = function registerRovingElvesQuest(api) {
     const stage = quest.getStage(player);
     if (stage < STAGE_ENCHANTED || stage >= STAGE_PLANTED) return;
     event.handled = true;
+    if (isPlanting(player)) return;
     if (!held(player, SPADE_ITEM_ID)) {
       startTranscript(api, player, ELUNED_NPC_ID, PAGE, NO_SPADE_VARIANT);
       return;
@@ -494,14 +548,33 @@ module.exports = function registerRovingElvesQuest(api) {
       startTranscript(api, player, ELUNED_NPC_ID, PAGE, WRONG_PLACE_VARIANT);
       return;
     }
-    take(player, ENCHANTED_SEED_ITEM_ID, 1);
-    quest.setStage(player, STAGE_PLANTED);
-    startTranscript(api, player, ELUNED_NPC_ID, PAGE, PLANTED_VARIANT);
+    plant(player, () => {
+      if (!held(player, ENCHANTED_SEED_ITEM_ID)) return false;
+      take(player, ENCHANTED_SEED_ITEM_ID, 1);
+      quest.setStage(player, STAGE_PLANTED);
+      return true;
+    });
+  }
+
+  function sendIslwynForm(player) {
+    player.getPacketSender().sendVarbit(ISLWYN_FORM_VARBIT, quest.isComplete(player) ? ISLWYN_TRADES : ISLWYN_TALKS_ONLY);
+  }
+
+  function handleStageChanged({ player, key }) {
+    if (key === quest.key) sendIslwynForm(player);
   }
 
   function handleLogin({ player }) {
     if (!player) return;
     refreshQuestList(player);
+    sendIslwynForm(player);
+  }
+
+  /** The recorded words and heads, after the listeners that know a line by the transcript's words. */
+  function handleRecordedLine(event) {
+    if (!event?.player || event.playing?.page !== PAGE) return;
+    if (ISLWYN_NPC_IDS.has(event.npcId)) speakAsRecorded(event, "Islwyn");
+    else if (ELUNED_NPC_IDS.has(event.npcId)) speakAsRecorded(event, "Eluned");
   }
 
   api.persistAttribute(ILFEEN_MET_ATTRIBUTE, 0);
@@ -533,6 +606,8 @@ module.exports = function registerRovingElvesQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:line", handleChantQuote);
+  api.onCustomEvent("npc-dialogue:line", handleRecordedLine);
+  api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onCustomEvent("npc-dialogue:choice", handleRewardChoice);
   api.onCustomEvent("npc-dialogue:choice", handleCityPurchase);
   api.onCustomEvent("npc-dialogue:menu", hideHalberd);

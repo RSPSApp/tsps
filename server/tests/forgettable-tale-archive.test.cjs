@@ -93,6 +93,45 @@ test("the book's other pages turn", async (t) => {
 /** The words of the message box that is up, or null. */
 const boxText = (f) => (f.player.getPacketSender().getChatboxGroupId() === 229 ? strings(f, 229).find((text) => /^(You|There) /.test(text)) ?? null : null);
 
+test("two clicks on Next in one tick, as client bytes, turn two pages; two on Close close once", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const button = (child) => `17${((BOOK << 16) | child).toString(16).padStart(8, "0")}ffffffff`;
+  const read = async (clicks) => {
+    const f = reader(t);
+    await search(f, PAPERS.records);
+    await h.continueLine(f);
+    for (const hex of clicks) {
+      f.calls.length = 0;
+      await f.connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));
+      h.tick(f);
+    }
+    return f;
+  };
+  const page = (f) => strings(f, BOOK).slice(-30);
+  const NEXT = button(77), CLOSE = button(7);
+  const apart = page(await read([NEXT, NEXT])), together = page(await read([NEXT + NEXT])), one = page(await read([NEXT]));
+  assert.notDeepEqual(apart, one);
+  assert.deepEqual(together, apart);
+  assert.equal((await read([CLOSE + CLOSE])).player.getInterfaceId(), -1);
+});
+
+test("a bot nobody watches, with no main window mounted for it, turns and closes a book", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const { openBook, openedBook, bookPagesFromSpreads } = h.QuestRuntime;
+  const f = reader(t);
+  f.player.setPlayerBot(true);
+  t.mock.method(f.player, "isUnwatchedBot", () => true);
+  openBook(f.player, "Notes", bookPagesFromSpreads([[["one"], []], [["two"], []], [["three"], []]]));
+  const click = async (child, times) => {
+    await f.connection.dispatch(decodeClientPackets(Buffer.from(`17${((BOOK << 16) | child).toString(16).padStart(8, "0")}ffffffff`.repeat(times), "hex")));
+    h.tick(f);
+  };
+  await click(77, 2);
+  assert.equal(openedBook(f.player)?.page, 2);
+  await click(7, 2);
+  assert.deepEqual([openedBook(f.player), f.player.getInterfaceId()], [undefined, -1]);
+});
+
 test("the book can be read again; a crate has nothing more", async (t) => {
   const f = reader(t, 8);
   await search(f, PAPERS.records);

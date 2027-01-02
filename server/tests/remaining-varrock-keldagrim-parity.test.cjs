@@ -43,7 +43,7 @@ function harness(name) {
   const api = new Proxy({
     core: {
       ...core,
-      World: { ...core.World, getNpcsNear: () => npcs },
+      World: { ...core.World, getNpcsNear: () => npcs, getNpcs: () => npcs },
       TaskManager: {
         submit(task) { task.setRunning(true); tasks.push(task); },
         cancelTasks(key) { tasks.filter(task => task.key === key).forEach(task => task.stop()); },
@@ -252,8 +252,30 @@ test('Giant Dwarf start moves the boat ride to Blasidar and refuses to rewind', 
   assert.equal(h.quest.getStage(p), 20, 'the start choice must not rewind progress');
 });
 
+// These two exchanges carry the same item objects and slots across a held scene.
+function exchangePlayer() {
+  const p = player(), inventory = p.getInventory(), copies = new Map();
+  inventory.getItems = () => [...p.items].map(([id, amount]) => {
+    if (!copies.has(id)) copies.set(id, { getId: () => id, getAmount: () => p.items.get(id) });
+    return copies.get(id);
+  });
+  inventory.getSlotForItemId = id => inventory.getItems().findIndex(item => item.getId() === id && item.getAmount() > 0);
+  p.getCarriedWeightGrams = () => 0;
+  p.getForceMovementGeneration = () => 0;
+  const queue = p.getMovementQueue();
+  queue.isMovementBlocked = () => false;
+  p.getMovementQueue = () => queue;
+  let mount;
+  Object.assign(p.getPacketSender(), {
+    getSubInterfaceAt: () => mount, mountSubInterface: () => (mount = {}),
+    watchCamera: () => () => true, getBusyWrites: () => 0, getMinimapStateWrites: () => 0,
+    isBusyModal: () => false, getVarbit: id => p.varbits.get(id) ?? 0,
+  });
+  return p;
+}
+
 test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without eating them early', t => {
-  const h = harness('GiantDwarf'), p = player();
+  const h = harness('GiantDwarf'), p = exchangePlayer();
   h.quest.setStage(p, 20);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.VERMUNDI, option: "Yes, I'm looking for some special clothes." });
   h.emit('npc-dialogue:choice', { player: p, npcId: N.LIBRARIAN, option: "Do you know anything about King Alvis' clothes?" });
@@ -264,13 +286,17 @@ test('Giant Dwarf clothes chain requires the book, fuel and 200 coins without ea
   assert.equal(p.items.get(I.BOOK_ON_COSTUMES), 0);
   assert.equal(p.varbits.get(584), 1);
   h.line(p, N.VERMUNDI, "I only have one small problem, you see... I've run out of fuel for my spinning machine.").after();
-  const machine = id => (h.hooks.onItemOnObject ?? []).forEach(fn => fn({ player: p, itemId: id, objectId: O.SPINNING_MACHINE }));
+  const machine = id => {
+    const itemSlot = p.getInventory().getSlotForItemId(id), item = p.getInventory().getItems()[itemSlot];
+    for (const fn of h.hooks.onItemOnObject) fn({ player: p, itemId: id, itemSlot, item, objectId: O.SPINNING_MACHINE });
+  };
   p.items.set(I.COAL, 1);
   p.items.set(I.TINDERBOX, 1);
   machine(I.COAL);
   assert.equal(p.attrs.get('quest.giant_dwarf.machine'), undefined, 'coal without logs must not fuel the machine');
   p.items.set(I.LOGS, 1);
   machine(I.COAL);
+  h.tick(2);
   assert.equal(p.attrs.get('quest.giant_dwarf.machine'), 1);
   t.mock.method(Math, 'random', () => 0);
   p.levels.set(core.Skill.FIREMAKING.getIndex(), 15);
@@ -336,22 +362,17 @@ test('Giant Dwarf boots need Thieving, support Telekinetic Grab and combine once
   h.emit('npc-dialogue:choice', { player: p, npcId: N.SARO, option: "Yes, I'm looking for a pair of special boots." });
   h.api.core.World.getPlayers = () => new Map([[p.getIndex(), p]]);
   p.getInterfaceId = () => -1;
-  const pickup = id => { const event = { player: p, groundItemId: id, handled: false }; (h.hooks.onGroundItemPickup ?? []).forEach(fn => fn(event)); return event; };
+  const pickup = id => { const event = { player: p, groundItemId: id, location: { x: 2838, y: 10220, z: 0 }, handled: false }; (h.hooks.onGroundItemPickup ?? []).forEach(fn => fn(event)); return event; };
   p.levels.set(core.Skill.THIEVING.getIndex(), 13);
   const blocked = pickup(I.LEFT_BOOT);
   assert.equal(blocked.handled, true);
   assert.ok(p.messages.some(message => message.includes('Thieving level of 14')));
   p.levels.set(core.Skill.THIEVING.getIndex(), 14);
-  const originalRandom = Math.random;
-  Math.random = () => 0.9;
-  try {
-    assert.equal(pickup(I.LEFT_BOOT).handled, false);
-    p.items.set(I.LEFT_BOOT, 1);
-    p.items.set(I.RIGHT_BOOT, 1);
-    const grab = { player: p, itemId: I.RIGHT_BOOT };
-    h.emit('magic:telekinetic-grab', grab);
-    h.tick(1); // the pair is made on the tick after the grab
-  } finally { Math.random = originalRandom; }
+  assert.equal(pickup(I.LEFT_BOOT).handled, false);
+  p.items.set(I.LEFT_BOOT, 1);
+  p.items.set(I.RIGHT_BOOT, 1);
+  h.emit('magic:telekinetic-grab', { player: p, itemId: I.RIGHT_BOOT });
+  h.tick(1); // the pair is made on the tick after the grab
   // Wiki (Left boot): with both boots they turn into the pair by themselves.
   assert.equal(p.items.get(I.LEFT_BOOT), 0);
   assert.equal(p.items.get(I.RIGHT_BOOT), 0);
@@ -359,19 +380,11 @@ test('Giant Dwarf boots need Thieving, support Telekinetic Grab and combine once
   assert.equal(p.varbits.get(2782), 1);
 });
 
-test('Giant Dwarf start rejects missing skills and a non-standard spellbook', () => {
+test('Giant Dwarf start accepts low skills and a non-standard spellbook', () => {
   const h = harness('GiantDwarf'), p = player();
   giantDwarfRequirements(p, { CRAFTING: 11 });
-  h.variant(p, N.DWARVEN_BOATMAN_3);
-  h.emit('npc-dialogue:choice', { player: p, npcId: N.DWARVEN_BOATMAN_3, option: 'Yes.' });
-  assert.equal(h.quest.getStage(p), 0);
-  assert.ok(p.messages.some(message => message.includes('12 Crafting')));
-  giantDwarfRequirements(p);
   p.spellbook = core.MagicSpellbook.ANCIENT;
-  h.emit('npc-dialogue:choice', { player: p, npcId: N.DWARVEN_BOATMAN_3, option: 'Yes.' });
-  assert.equal(h.quest.getStage(p), 0);
-  assert.ok(p.messages.some(message => message.includes('standard spellbook')));
-  p.spellbook = core.MagicSpellbook.NORMAL;
+  h.variant(p, N.DWARVEN_BOATMAN_3);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.DWARVEN_BOATMAN_3, option: 'Yes.' });
   assert.equal(h.quest.getStage(p), 5);
 });
@@ -384,24 +397,24 @@ test('Giant Dwarf telegrab hands back early, duplicate and spotted grabs so the 
   assert.equal(h.ground.length, 1, 'the pre-quest boot is put back on the ground');
   h.quest.setStage(p, 20);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.SARO, option: "Yes, I'm looking for a pair of special boots." });
-  const originalRandom = Math.random;
-  try {
-    Math.random = () => 0;
+  // He starts his round looking north, towards the boot's table from here.
+  const dromund = h.api.spawnNpc({ id: N.DROMUND, x: 2835, y: 10225, z: 0 });
+  {
     grab();
     assert.equal(p.items.get(I.RIGHT_BOOT), 0, 'Dromund takes a spotted boot back');
     assert.equal(h.ground.length, 2, 'a spotted grab restores the ground item');
-    Math.random = () => 0.9;
+    dromund.moveTo(new core.Location(2840, 10227, 0)); // past it
     grab();
     assert.equal(p.items.get(I.RIGHT_BOOT), 1, 'an unseen grab keeps one boot');
     assert.equal(h.ground.length, 2, 'a successful grab does not duplicate the ground item');
     grab();
     assert.equal(p.items.get(I.RIGHT_BOOT), 1, 'a second grab cannot duplicate the boot');
     assert.equal(h.ground.length, 3, 'the duplicate is restored to the ground');
-  } finally { Math.random = originalRandom; }
+  }
 });
 
 test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {
-  const h = harness('GiantDwarf'), p = player();
+  const h = harness('GiantDwarf'), p = exchangePlayer();
   h.quest.setStage(p, 20);
   h.line(p, N.SANTIRI, "I will entrust you with King Alvis' battleaxe.");
   assert.equal(p.items.get(I.DWARVEN_BATTLEAXE), undefined, 'not before his talk is over');
@@ -409,6 +422,8 @@ test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {
   assert.equal(p.items.get(I.DWARVEN_BATTLEAXE), 1);
   const useSapphires = () => (h.hooks.onItemOnItem ?? []).forEach(fn => fn({
     player: p, usedItemId: I.SAPPHIRE, usedWithItemId: I.DWARVEN_BATTLEAXE,
+    usedItem: p.getInventory().getItems()[p.getInventory().getSlotForItemId(I.SAPPHIRE)],
+    usedWithItem: p.getInventory().getItems()[p.getInventory().getSlotForItemId(I.DWARVEN_BATTLEAXE)],
     usedItemSlot: p.getInventory().getSlotForItemId(I.SAPPHIRE), usedWithItemSlot: p.getInventory().getSlotForItemId(I.DWARVEN_BATTLEAXE),
   }));
   p.levels.set(core.Skill.CRAFTING.getIndex(), 11);
@@ -425,7 +440,11 @@ test('Giant Dwarf axe needs sapphires, iron and the full model hand-in', () => {
   p.items.set(I.IRON_BAR, 1);
   assert.equal(h.action(p, N.THURGO, 'zNGGt4').end, true, 'no repair before his pie');
   p.attrs.set('quest.giant_dwarf.pie', true);
-  h.action(p, N.THURGO, 'zNGGt4');
+  let resumed = false;
+  h.action(p, N.THURGO, 'zNGGt4').wait(() => { resumed = true; });
+  assert.equal(p.items.get(I.IRON_BAR), 1, 'not until the screen has gone dark');
+  h.tick(5);
+  assert.equal(resumed, true);
   assert.equal(p.items.get(I.DWARVEN_BATTLEAXE_4), 1);
   assert.equal(p.items.get(I.IRON_BAR), 0);
   for (const [step, item] of [['n9xSMg', I.EXQUISITE_CLOTHES], ['LnIhkv', I.EXQUISITE_BOOTS], ['JeBfp-', I.DWARVEN_BATTLEAXE_4]]) {
@@ -457,7 +476,7 @@ test('Giant Dwarf consortium tasks, joining and the meeting reward exactly once'
   p.attrs.set('quest.giant_dwarf.points', 100);
   h.emit('npc-dialogue:choice', { player: p, npcId: N.PURPLE_PEWTER_DIRECTOR_3, option: "I'd like to officially join your company." });
   assert.equal(p.attrs.get('quest.giant_dwarf.joined'), true);
-  h.action(p, N.COMMANDER_VELDABAN, 'hp1hc7');
+  h.emit('npc-dialogue:choice', { player: p, npcId: N.PURPLE_PEWTER_DIRECTOR_3, option: 'Yes! Long live the [company name]!' });
   assert.equal(h.quest.getStage(p), 40);
   assert.equal(h.variant(p, N.COMMANDER_VELDABAN), 'art-by-committee-talking-to-commander-veldaban');
   h.action(p, N.COMMANDER_VELDABAN, 'lEFN0h');

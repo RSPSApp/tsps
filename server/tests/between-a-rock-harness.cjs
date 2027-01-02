@@ -20,6 +20,7 @@ const MAP_TILES = [[2824, 10168], [2871, 10198], [2862, 9876], [3022, 3451], [30
 
 let core;
 let next = 8100;
+let fixtureNpcs;
 
 async function boot() {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -32,6 +33,32 @@ async function boot() {
   return core;
 }
 const shutdown = () => PM.emitServerShutdown({});
+
+/** Isolated suites keep the world that startup populated, including its original ground spawns. */
+function checkWorld(before, after) {
+  let ground;
+  before(async () => {
+    await boot();
+    ground = new Set(core.World.getItems());
+    fixtureNpcs = new Set();
+  });
+  after(() => {
+    shutdown();
+    // Shutdown itself retires some startup spawns. Preserve every other original pile.
+    const live = [...ground].filter(item => !item.isPendingRemoval());
+    for (const pile of core.World.getItems()) {
+      if (!ground.has(pile) && !pile.isPendingRemoval()) core.ItemOnGroundManager.deregister(pile);
+    }
+    core.ItemOnGroundManager.process();
+    const remaining = core.World.getItems();
+    assert.deepEqual(remaining.filter(item => !ground.has(item)).map(item => item.getItem().getId()), []);
+    assert.ok(live.every(item => remaining.includes(item)));
+    // Startup tasks keep spawning scenery (patrol rats and lightning) as the clock advances.
+    const world = new Set(core.World.getNpcs());
+    assert.deepEqual([...fixtureNpcs].filter(npc => npc.isRegistered() || world.has(npc)).map(npc => npc.getId()), []);
+    fixtureNpcs = null;
+  });
+}
 
 const quest = () => QuestRuntime.getRegisteredQuests().findLast((entry) => entry.key === "between_a_rock");
 
@@ -77,6 +104,7 @@ function spawn(f, id, tile) {
   const npc = core.NPC.create(id, new core.Location(...tile));
   core.World.getNpcs().add(npc);
   f.npcs.push(npc);
+  fixtureNpcs?.add(npc);
   return npc;
 }
 
@@ -242,6 +270,6 @@ async function logoutAndReload(t, f) {
 
 module.exports = {
   logoutAndReload,
-  boot, shutdown, quest, actor, spawn, tick, ticks, shown, talk, continueLine, choose, until, finishChat, button,
+  boot, shutdown, checkWorld, quest, actor, spawn, tick, ticks, shown, talk, continueLine, choose, until, finishChat, button,
   itemOption, useOnNpc, useOnObject, objectOption, callsNamed, xy, DONDAKAN_TILE, get core() { return core; }, PM, MultiChatboxPrompt,
 };

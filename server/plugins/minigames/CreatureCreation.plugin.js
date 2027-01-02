@@ -27,6 +27,7 @@ const ITEM_BOX = 193, DOUBLE_BOX = 11, NPC_BOX = 231;
 const PICK_UP = 827, APPEAR = 3417, CALM = 589, BUSY = 12393;
 const { gone } = require("../world/ScopedTalks");
 const { tileOf, isThere } = require("../world/LastClick");
+const { onNextLine } = require("../world/NextLine");
 const talks = new Map();
 const mounts = new WeakSet();
 let shutdowns = 0;
@@ -104,7 +105,8 @@ function input(event) {
   if (![ITEM_BOX, DOUBLE_BOX, NPC_BOX].includes(group)) return;
   const talk = talks.get(player), mount = player.getPacketSender().getSubInterfaceAt(CHAT);
   if (talk && !current(player, talk)) retire(player);
-  if (clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount) || mounts.has(mount))) event.handled = true;
+  const next = onNextLine(event);
+  if (!next && clickedMount !== undefined && clickedMount !== mount && (mounts.has(clickedMount) || mounts.has(mount))) event.handled = true;
   if (talk?.held && mount === talk.mount && group === NPC_BOX) event.handled = true;
 }
 

@@ -1,5 +1,6 @@
 // Dondakan and the Being share one conversation per player. Only its own chat may advance it.
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 const CHATBOX = 162;
 const CHAT = (CHATBOX << 16) | 568;
 const NPC_CHAT = 231, PLAYER_CHAT = 217, ITEM_BOX = 193;
@@ -245,8 +246,8 @@ module.exports = function createDondakan(api, page) {
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
     const reply = (packet.type === "dialogue_continue" || packet.type === "widget_action") && replies.has(group);
     if (reply && clickedMount !== undefined) {
-      const live = player.getPacketSender().getSubInterfaceAt(CHAT);
-      if (clickedMount !== live && (mounts.has(clickedMount) || (mounts.has(live) && live.groupId === group))) {
+      const live = player.getPacketSender().getSubInterfaceAt(CHAT), next = onNextLine(event);
+      if (!next && clickedMount !== live && (mounts.has(clickedMount) || (mounts.has(live) && live.groupId === group))) {
         event.handled = true;
       }
     }

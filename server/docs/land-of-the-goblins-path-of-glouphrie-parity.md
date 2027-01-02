@@ -58,9 +58,9 @@ relog restoration are implemented and covered by the focused test.
 | 0 -> 2 | Start with King Bolren | start hook: Eyes of Glouphrie, Waterfall, Tree Gnome Village, 60 Strength / 56 Slayer / 56 Thieving / 47 Ranged / 45 Agility |
 | 2 -> 4 -> 6 | Bolren's offer, Golrie's device, storeroom | each stage comes with its recorded line of the talk |
 | 6 -> 8 -> 10 -> 12 | Tunnel, monolith pushes | tunnel object, owned monolith NPCs with Push/Reset |
-| 12 -> 14 | Unlock the strongroom gate, read the diary | gate key/pass, lectern chapters with captured diary-vision camera tracks |
+| 12 -> 14 | Unlock the strongroom gate, read the diary | gate key/pass, three private scenes with the option to read the next chapter on return |
 | 14 -> 16 | Sing the crystal chime, machine ready | bowl objects, seed/chime, three diary chapters |
-| 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | machine 848 and exchanger 849 with the disc side panel 852, as recorded (rsprox 243/970523), Dumpling reveal camera tracks, owned creature |
+| 16 -> 18 -> 20 | Solve Yewnock's machine, reveal and kill Dumpling | machine 848 and exchanger 849 with the disc side panel 852, as recorded (rsprox 243/970523), private village scene with Dumpling changing at the machine's signal, owned creature |
 | 20 -> 22 -> 24 | Bolren, then Gianne jnr. | Gianne gives the coordinates at stage 24 (varbit 15288 = 26). The player's client then shows the single world spawn (12505) as Longramble (12466). |
 | 24 -> 26 -> 28 | Meet Longramble and hear him out | Dialogue advances the quest to stage 28. Trading tangled toad's legs for mint cake is optional. |
 | 26 -> 30 -> 32 -> 34 -> 36 | Spirit tree conversations | one talk with the dying tree, each stage with its line; the chime works after it |
@@ -76,7 +76,7 @@ focused test drives the mandatory stage route, puzzle gates, sewer/bird/final
 cutscene order, camera/fade packets, logout interruption, relog restoration and
 completion/reward-once.
 
-The NPC talks, diary chapters, tree talks, bowl, lamps, gate box and reset question go through `pathofglouphrie/Talk.PathOfGlouphrie.js`: one ends when its player is taken
+The NPC talks, tree talks, bowl, lamps, gate box and reset question go through `pathofglouphrie/Talk.PathOfGlouphrie.js`: one ends when its player is taken
 out of it or another box or window opens over it, and can then be had again. `path-of-glouphrie-exits.test.cjs` checks interruptions and replacement windows.
 
 ## Shared world objects

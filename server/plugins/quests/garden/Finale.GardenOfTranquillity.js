@@ -30,6 +30,7 @@ const { createQuestScenes } = require("../QuestScenes");
 const { DATA, PAGE, stepsBetween, createCutscene } = require("./Cutscene.GardenOfTranquillity");
 
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 
 const CHATBOX = (162 << 16) | 568;
 const LINES = new Set([231, 217]);
@@ -235,7 +236,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (state?.tail && !valid(player, state)) abort(player, false);
     if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
-    if (LINES.has(group) && retired.has(clickedMount)) event.handled = true;
+    if (LINES.has(group) && !onNextLine(event) && retired.has(clickedMount)) event.handled = true;
   }
 
   function continueTail(event) {
@@ -245,7 +246,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (!valid(player, state)) return abort(player, false);
     event.handled = true;
     if (tail.covered) return;
-    if (groupId !== tail.mount.groupId || (clickedMount !== undefined && clickedMount !== tail.mount)) return;
+    if (groupId !== tail.mount.groupId || (!onNextLine(event) && clickedMount !== undefined && clickedMount !== tail.mount)) return;
     retired.add(tail.mount);
     tail.answering = true;
     try {

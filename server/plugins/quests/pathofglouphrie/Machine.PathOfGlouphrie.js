@@ -13,7 +13,7 @@
  * Ours: which discs may be drawn (two recordings only, 16+5 with 16 and 4+12 with 24), what the machine says to a
  * wrong set, that a closed panel gives its discs back, and that a place already filled says the same with no disc picked.
  */
-module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolved }) {
+module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolved, stage }) {
   const { Inventory, Item, Misc } = api.core;
   const TARGETS_ATTRIBUTE = "the-path-of-glouphrie:machine-discs";
   const VARP_PLACED = [3994, 3995, 3996]; // pog_coin_display1_obj, _display2_1_obj, _display2_2_obj
@@ -99,6 +99,7 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
     const state = { group, selected: null, placed: [null, null, null], offer: [] };
     const sender = player.getPacketSender();
     sender.sendInterface(group);
+    if (group === MACHINE) stage.claimBusy(player, MACHINE); // each close ends it, except the lever's (rsprox.com 2325d95e t4269 to t4517)
     sender.sendSubInterface(SIDE_MODAL_UID, SIDE, 3);
     open.set(player, state);
     render(player, state);
@@ -162,7 +163,7 @@ module.exports = function createYewnocksMachine(api, { discs, mayOperate, onSolv
     inventory.setItems(settled(player, state, []));
     inventory.refreshItems();
     player.getPacketSender().sendSound(SOUND_LEVER, 1, 0);
-    player.getPacketSender().sendInterfaceRemoval();
+    stage.closeForScene(player, () => player.getPacketSender().sendInterfaceRemoval());
     onSolved(player);
   }
 

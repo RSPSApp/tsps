@@ -1,0 +1,33 @@
+{
+  "item": "Minigames/Nightmare Zone",
+  "note": "2027-01-02, branch fix/nightmare-zone-dream-refusal: with too few quests, Dominic's Dream option is answered by Dominic himself (\"I'm afraid your brain is far too inexperienced for these dreams. ...\", rsprox.com 6fc84458df884a7280e476c905a52600 t1216-1217) where a chat message was sent. The five quests a dream needs are counted as quests: Recipe for Disaster, Desert Treasure I, Song of the Elves and Dream Mentor have several bosses each, and one of them could pass for five (Wiki, Nightmare Zone, oldid 15436986: \"at least five of the following quests\"). The same count holds in his talk and at the vial, where the chat message stays. Verified by server/tests/nightmare-zone-dream-refusal.test.cjs and server/tests/nightmare-zone.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-dream-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:6fc84458df884a7280e476c905a52600",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-12",
+            "worldActivity": "normal world 662",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Talk-to opens Dominic's greeting (t1214). Dream (op 3) at t1216 is answered at t1217 in group 231: head 1120 with animation -1, \"I'm afraid your brain is far too inexperienced for these dreams. Come back when you've experienced some more adventures.\" and Continue. The player has 2 quest points."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "With too few quests, \"Can I choose a dream?\" in Dominic's talk and the vial still answer with a chat message of our own wording: no public recording found.",
+          "Live opens and closes the lobby HUD (interface 207) a tick after the player steps in or out, and leaves it open while a talk is (rsprox.com 6fc84458df884a7280e476c905a52600 t1213-1217). Ours follows the step at once.",
+          "Customisable Rumble, the boss list at the vial and group invitations are not built (recorded: rsprox.com d1e1d789f0be4073a94edca69f81adc4 t2184-2213)."
+        ]
+      }
+    ]
+  }
+}

@@ -217,7 +217,7 @@ function start(player) {
   Common.api.emitCustomEvent("minigame:closed", shut);
   if (shut.closed) return void player.sendMessage("The Nightmare Zone is disabled on this world.");
   const unlocked = Common.unlockedBosses(player);
-  if (unlocked.length < Common.data.questsNeeded) {
+  if (!Common.enoughQuests(unlocked)) {
     player.sendMessage(Common.message("notEnoughQuests", { needed: Common.data.questsNeeded }));
     return;
   }

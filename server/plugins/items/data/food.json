@@ -24,6 +24,7 @@
     {"name": "Bluefin", "heal": 22, "restore": {"prayer": 5}},
     {"name": "Botanical pie", "bites": ["Botanical pie", "Half a botanical pie"], "heal": 7, "eatDelay": [1, 1], "leaves": "Pie dish", "messages": ["You eat half the botanical pie.", "You eat the remaining botanical pie."], "boost": {"herblore": 4}},
     {"name": "Bottle of wine", "option": "Drink", "heal": 14, "drain": {"attack": 3}, "drainTo": 0, "leaves": "Empty wine bottle", "message": "You drink the wine.", "healMessage": "It makes you feel a bit dizzy, but it heals some health.", "fullHealthMessage": "It makes you feel a bit dizzy.", "messageType": "game"},
+    {"name": "Braindeath 'rum'", "option": "Drink", "heal": 14, "crunches": true, "boost": {"strength": 3, "mining": 1}, "drain": {"defence": {"percent": 0.1}, "attack": {"percent": 0.05}, "prayer": {"percent": 0.05}, "ranged": {"percent": 0.05}, "magic": {"percent": 0.05}, "agility": {"percent": 0.05}, "herblore": {"percent": 0.05}}, "message": "With a sense of impending doom you drink the 'rum'. You try very hard not to die.", "healMessage": null},
     {"name": "Brawk fish (3)", "heal": 14},
     {"name": "Bread", "heal": 5},
     {"name": "Brown candy", "heal": 0, "message": "You eat the candy. Yum!", "say": "Ooh piece of candy.", "countsEaten": false},

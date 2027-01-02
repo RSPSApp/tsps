@@ -87,10 +87,35 @@ function giveBanana(api, event) {
   event.handled = true;
 }
 
+/** Listen on Monkey Madness I's items: what a player who understands monkeys hears, one line at random (Transcript:Monkey dentures, Transcript:Enchanted bar). */
+const TALKING_ITEMS = {
+  "Monkey dentures": { speaker: "The monkey dentures say", lines: ["Floss me! Floss me!", "Help - I need toothpaste!"] },
+  "Enchanted bar": { speaker: "The enchanted gold bar says", lines: ["Argh! Get me out of here!", "I'm stuck in this horrible gold bar!"] },
+};
+/** Wiki (Monkey language, Ape Atoll): phrases are added at random until the line has eight spaces or more. */
+const MONKEY_PHRASES = ["Ah Ah!", "Ah Uh Ah!", "Ah!", "Ook Ah Ook!", "Ook Ah Uh!", "Ook Ook!", "Ook!", "Ook."];
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+function monkeyLine() {
+  let line = "";
+  while (line.split(" ").length <= 8) line += `${pick(MONKEY_PHRASES)} `;
+  return line.trim();
+}
+
+function listen(api, { speaker, lines }, { player, itemId }) {
+  const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+  const line = understands(api, player) ? `'${pick(lines)}'` : monkeyLine();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+    new ItemStatementDialogue(0, itemId, `${speaker}: <col=000080>${line}</col>`)));
+  return true;
+}
+
 module.exports = {
   name: "MonkeySpeak",
-  description: "Lets monkeys with an M'speak amulet section talk in words to a player wearing the amulet or past Monkey Madness II.",
+  description: "Lets monkeys with an M'speak amulet section, and Monkey Madness I's talking items, speak in words to a player wearing the amulet or past Monkey Madness II.",
   register(api) {
+    for (const [name, item] of Object.entries(TALKING_ITEMS)) api.onItemAction(name, { Listen: listen.bind(null, api, item) });
     api.onNpcDialogueVariant(selectVariant.bind(null, api));
     api.onNpcDialogueCondition(answerCondition.bind(null, api));
     api.onCustomEvent("npc-dialogue:line", trackBlueMonkey);

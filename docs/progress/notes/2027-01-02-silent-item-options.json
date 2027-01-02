@@ -1,0 +1,4 @@
+{
+  "item": "Economy, trading & banking/Inventory & equipment",
+  "note": "2027-01-02, #783, branch fix/silent-item-options: inventory options that did nothing now answer. Braindeath 'rum' can be drunk (data/food.json; Wiki), the monkey dentures and the enchanted bar answer Listen (MonkeySpeak.plugin.js; Wiki transcripts), Diango's claws' Emote plays the Dragon claws' special (DiangosClaws.plugin.js), and the Target teleport tablet's Break goes to the player's target by the spell's rules, for a tablet in place of the runes (TargetTeleport.BountyHunter.js; Wiki). No recording of these was found: the claws' sounds and the refusals are not captured. Verified by server/tests/silent-item-options.test.cjs. The Oculus orb's Scry is still missing. Task statuses unchanged."
+}

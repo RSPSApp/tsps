@@ -230,7 +230,10 @@ function applyStats(player, effect) {
       typeof amount === "number" ? 0 : amount.percent ?? 0);
   }
   // A food's drain stops at 1 (Wiki: Kebab), a wine's at 0 (`drainTo`; rsprox 227/910392 t692: Attack 1 to 0).
-  for (const [name, amount] of Object.entries(effect.drain ?? {})) lowerSkillByMax(player, skill(name), amount, 0, effect.drainTo ?? 1);
+  for (const [name, amount] of Object.entries(effect.drain ?? {})) {
+    lowerSkillByMax(player, skill(name), typeof amount === "number" ? amount : amount.flat ?? 0,
+      typeof amount === "number" ? 0 : amount.percent ?? 0, effect.drainTo ?? 1);
+  }
   for (const [name, amount] of Object.entries(effect.restore ?? {})) {
     restoreSkillToBaseWithFormula(player, skill(name), typeof amount === "number" ? amount : amount.flat ?? 0,
       typeof amount === "number" ? 0 : amount.percent ?? 0);
@@ -474,7 +477,8 @@ function eat(event) {
   SkillActions.delaySkilling(pluginApi, player, itemId === core.ItemIdentifiers.COOKED_KARAMBWAN ? KARAMBWAN_SKILL_DELAY : FOOD_SKILL_DELAY);
   // A drink sends the liquid sound, as potions do (rsprox captures: bottle of wine and fruit blast send
   // 2401, Bandit-HaxUnit's local rsprox recording 20261111T225402-5ab63b4 (revision 242) ticks 26 and 37).
-  core.Sounds.sendSound(player, food.option === "Drink" ? core.Sound.DRINK : core.Sound.FOOD_EAT);
+  // Braindeath 'rum' `crunches` as food does (Wiki, rev 15429602).
+  core.Sounds.sendSound(player, food.option === "Drink" && !food.crunches ? core.Sound.DRINK : core.Sound.FOOD_EAT);
   player.performAnimation(new core.Animation(EAT_ANIMATION));
 
   const message = eatMessage(food, bite, itemId);

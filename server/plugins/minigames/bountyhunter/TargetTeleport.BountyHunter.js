@@ -12,6 +12,9 @@ const Interactions = require("./Interactions.BountyHunter");
  * so the usual teleport checks are made here rather than through the crater's canTeleport, and a
  * cast from the lobby into the arena needs what the Arena gates need (coffer, supply crates).
  *
+ * The Target teleport tablet (Wiki, rev 15439196) needs the same unlock and keeps the spell's
+ * restrictions. It is used up in place of the runes and, as other tablets, gives no Magic xp.
+ *
  * Refusal messages have no Wiki source and are our wording.
  */
 
@@ -164,13 +167,23 @@ function cast(event) {
   // op10 toggles the spell's Wilderness warning (SpellTeleports.plugin.js), it doesn't cast.
   if (event.spellName !== SPELL_NAME || event.opId === WARNING_OP) return;
   event.handled = true;
-  const { player } = event;
-  if (!castable(player)) return;
+  begin(event.player, null);
+}
+
+function breakTablet({ player, slot }) {
+  const tablet = player.getInventory().get(slot);
+  if (!Interactions.backpack(player) || tablet?.getId() !== core.ItemIdentifiers.TARGET_TELEPORT) return;
+  begin(player, tablet);
+}
+
+/** Teleports by the spell, or by `tablet`, the stack that was clicked. */
+function begin(player, tablet) {
+  if (!castable(player, tablet)) return;
   // The spell's Wilderness warning (SpellTeleports.plugin.js) asks first; nothing is used until the player confirms.
   const target = targetOf(player), present = Interactions.stay(player);
   function proceed() {
-    if (!present() || !castable(player)) return;
-    if (targetOf(player) === target) teleportToTarget(player);
+    if (!present() || !castable(player, tablet)) return;
+    if (targetOf(player) === target) teleportToTarget(player, tablet);
     else player.sendMessage("Your target has changed. Cast the spell again."); // Ours: not captured.
   }
   const request = { player, name: SPELL_NAME.toLowerCase(), proceed, handled: false };
@@ -178,22 +191,32 @@ function cast(event) {
   if (!request.handled) request.proceed();
 }
 
-/** Whether the spell can be cast now, with the refusal's message when it can't. Takes nothing. */
-function castable(player) {
+/** Whether the spell can be cast, or the tablet broken, now, with the refusal's message when it can't. Takes nothing. */
+function castable(player, tablet) {
   if (player.busy() || player.getMovementQueue().isMovementBlocked() || !Interactions.free(player)) return false;
   const refused = refusal(player, targetOf(player));
   if (refused) {
     player.sendMessage(refused);
     return false;
   }
-  return spellFor(player).canCast(player, false);
+  if (!tablet) return spellFor(player).canCast(player, false);
+  if (player.getSkillManager().getCurrentLevel(core.Skill.MAGIC) < LEVEL) {
+    player.sendMessage(`You need a Magic level of ${LEVEL} to use this tablet.`);
+    return false;
+  }
+  return player.getInventory().getItems().includes(tablet);
 }
 
-function teleportToTarget(player) {
+function teleportToTarget(player, tablet) {
   const target = targetOf(player);
-  const spell = spellFor(player);
-  if (!spell.canCast(player, true)) return;
+  if (!tablet && !spellFor(player).canCast(player, true)) return;
   usesByPlayer.set(player, { target, count: usesOf(player, target) + 1 });
+  if (tablet) {
+    // Used up as the other tablets are, when it is absorbed (SpellTeleports.plugin.js).
+    const absorb = () => player.getInventory().deleteNumber(tablet.getId(), 1);
+    core.TeleportHandler.teleport(player, landingNear(target), core.TeleportType.TELE_TAB, false, null, absorb);
+    return;
+  }
   core.TeleportHandler.teleport(player, landingNear(target), player.getSpellbook().getTeleportType(), false);
   player.getSkillManager().addExperiences(core.Skill.MAGIC, EXPERIENCE);
 }
@@ -205,10 +228,11 @@ module.exports = function attachTargetTeleport(api, state) {
   api.persistAttribute(UNLOCKED_ATTRIBUTE, false);
   api.onPlayerLogin(syncUnlocked);
   api.onItemAction("Target teleport scroll", { Read: readScroll });
+  api.onItemAction("Target teleport", { Break: breakTablet });
   api.onSpellCast(cast);
   api.onCombatHitResolved(noteCombat);
 };
 
 Object.assign(module.exports, {
-  _test: { reachableTiles, refusal, readScroll, learn, cast, noteCombat, usesOf, UNLOCKED_ATTRIBUTE },
+  _test: { reachableTiles, refusal, readScroll, learn, cast, breakTablet, noteCombat, usesOf, UNLOCKED_ATTRIBUTE },
 });

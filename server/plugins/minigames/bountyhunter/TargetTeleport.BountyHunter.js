@@ -15,7 +15,7 @@ const Interactions = require("./Interactions.BountyHunter");
  * The Target teleport tablet (Wiki, rev 15439196) needs the same unlock and keeps the spell's
  * restrictions. It is used up in place of the runes and, as other tablets, gives no Magic xp.
  *
- * Refusal messages have no Wiki source and are our wording.
+ * The line without the unlock is the Wiki's (Teleport to Target); the other refusals have no source and are our wording.
  */
 
 const { inCrater } = require("./Fort.BountyHunter");
@@ -128,7 +128,7 @@ function usesOf(player, target) {
 }
 
 function refusal(player, target) {
-  if (player.getAttribute(UNLOCKED_ATTRIBUTE) !== true) return "You need to learn this spell from a target teleport scroll first.";
+  if (player.getAttribute(UNLOCKED_ATTRIBUTE) !== true) return "You have not unlocked this spell. Scrolls are sold in the Last Man Standing reward shop.";
   if (!inCrater(player)) return "You can only cast this spell in Bounty Hunter.";
   if (!target || !inCrater(target)) return "You don't have a target to teleport to.";
   if (Date.now() - (lastCombatAt.get(player) ?? 0) < COMBAT_COOLDOWN_MS) return "You can't cast this spell so soon after combat.";
@@ -184,7 +184,7 @@ function begin(player, tablet) {
   function proceed() {
     if (!present() || !castable(player, tablet)) return;
     if (targetOf(player) === target) teleportToTarget(player, tablet);
-    else player.sendMessage("Your target has changed. Cast the spell again."); // Ours: not captured.
+    else player.sendMessage(`Your target has changed. ${tablet ? "Break the tablet" : "Cast the spell"} again.`); // Ours: not captured.
   }
   const request = { player, name: SPELL_NAME.toLowerCase(), proceed, handled: false };
   pluginApi.emitCustomEvent("spell:teleport-confirm", request);

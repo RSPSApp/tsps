@@ -41,7 +41,7 @@ test("Braindeath 'rum' heals 14, moves nine skills and crunches (Wiki)", async (
   world.tick(1);
   assert.equal(level(it, "HITPOINTS"), 64);
   const changed = Object.fromEntries(Object.keys(before).map((skill) => [skill, level(it, skill) - 80]));
-  assert.deepEqual(changed, { DEFENCE: -8, ATTACK: -4, PRAYER: -4, RANGED: -4, MAGIC: -4, AGILITY: -4, HERBLORE: -4, STRENGTH: 3, MINING: 1 });
+  assert.deepEqual(changed, { DEFENCE: -8, ATTACK: -5, PRAYER: -5, RANGED: -5, MAGIC: -5, AGILITY: -10, HERBLORE: -5, STRENGTH: 3, MINING: 1 });
   assert.ok(it.messages.includes("With a sense of impending doom you drink the 'rum'. You try very hard not to die."), it.messages.join("|"));
   assert.ok(it.seen.sounds.includes(core.Sound.FOOD_EAT.getId()) && !it.seen.sounds.includes(core.Sound.DRINK.getId()));
   assert.equal(it.getInventory().contains(I.BRAINDEATH_RUM), false);
@@ -74,18 +74,33 @@ for (const [item, speaker, lines] of [
   assert.deepEqual([...heard].sort(), lines.map((line) => `'${line}'`).sort());
 });
 
-test("Diango's claws: Emote slashes with the Dragon claws' sounds, and not in the Wilderness", async (t) => {
+test("Diango's claws: Emote as recorded (rsprox.net 3200), in combat too, and not in the Wilderness", async (t) => {
   const it = holder(t, I.DIANGOS_CLAWS);
-  await world.clickItem(it, I.DIANGOS_CLAWS, "Emote");
-  world.tick(1);
-  assert.ok(it.seen.animations.includes(5283));
+  const played = [], areaSounds = t.mock.method(core.Sounds, "playAreaSoundAt", () => {});
+  const animate = it.performAnimation.bind(it), show = it.performGraphic.bind(it);
+  it.performAnimation = (animation) => { played.push(["animation", animation.getId(), animation.getDelay()]); return animate(animation); };
+  it.performGraphic = (graphic) => { played.push(["graphic", graphic.getId(), graphic.getDelay()]); return show(graphic); };
+  const click = async () => {
+    played.length = it.seen.sounds.length = 0;
+    await world.clickItem(it, I.DIANGOS_CLAWS, "Emote");
+    world.tick(1);
+    return played.length > 0;
+  };
+  assert.ok(await click());
+  assert.deepEqual(played, [["animation", 5283, 10], ["graphic", 1171, 10]]);
   assert.deepEqual(it.seen.sounds, [4138, 4140, 4141, 4141]);
-  it.seen.animations.length = 0;
+  assert.equal(areaSounds.mock.callCount(), 0);
+  const lines = it.messages.length;
+  assert.deepEqual([await click(), await click(), await click()], [false, false, true], "t5492, t5493, t5494");
+  assert.equal(it.messages.length, lines, "and no line for the clicks ignored");
+
+  world.tick(3);
+  t.mock.method(core.CombatFactory, "inCombat", () => true);
+  assert.ok(await click(), "played while a guard hits the player (t5610-5623)");
+  t.mock.method(core.CombatFactory, "inCombat", () => false);
   it.moveTo(new core.Location(3100, 3600, 0));
-  world.tick(1);
-  await world.clickItem(it, I.DIANGOS_CLAWS, "Emote");
-  world.tick(1);
-  assert.ok(!it.seen.animations.includes(5283));
+  world.tick(3);
+  assert.equal(await click(), false);
   assert.equal(it.messages.at(-1), "You cannot do this right now.");
 });
 
@@ -102,7 +117,7 @@ test("Target teleport: Break keeps the spell's rules, and takes one tablet, no r
     assert.equal(held(), 3);
     assert.match(it.messages.at(-1), said);
   };
-  await snap(/learn this spell/);
+  await snap(/have not unlocked this spell/);
   it.setAttribute(UNLOCKED_ATTRIBUTE, true);
   await snap(/don't have a target/);
   // The crater pairs the two itself.

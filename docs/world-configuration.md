@@ -847,6 +847,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Dawnbringer` | Dawnbringer | items | yes | The Dawnbringer's built-in spell: a powered staff with no charges, for Verzik Vitur's first phase. (members only) |
 | `DeadmanCosmetics` | DeadmanCosmetics | items | yes | Nigel's Deadman cosmetic unlocks (Armageddon weapon scroll, cape fabric and Annihilation weapon scroll), switching between normal and Deadman forms, and reverting Deadman cosmetics to normal on PvP death. (members only) |
 | `DevilsElement` | DevilsElement | items | yes | The Devil's element's effects: Demonic Pacts' 30% weakness to every element on every target, and the older doubled weakness (Raging Echoes, Grid Master). (members only) |
+| `DiangosClaws` | DiangosClaws | items | yes | Diango's claws: the Emote option. |
 | `DiaryRewards` | DiaryRewards | items | yes | Achievement diary reward items: their daily teleports, Falador shield prayer restore, Explorer's ring energy and the other diary rewards. (members only) |
 | `DizanasQuiver` | DizanasQuiver | items | yes | Dizana's quiver: an extra ammunition slot with Fill, charges, Open, Empty and Uncharge, plus its death rules and the Shrine of Ralos blessing. (members only) |
 | `DragonHunterLance` | DragonHunterLance | items | yes | Lets players combine a Hydra's claw with a Zamorakian hasta into a Dragon hunter lance, after a warning and a Proceed or Cancel menu. (members only) |
@@ -1169,7 +1170,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `MartinThwait` | MartinThwait | npcs | yes | Martin Thwait's Lost and Found needs 50 Thieving and 50 Agility, or 99 Thieving, on Talk-to and Trade. |
 | `MistagOre` | MistagOre | npcs | yes | Mistag buys unnoted iron and silver ore at 80% of their value. (members only) |
 | `Mogre` | Mogre | npcs | yes | Lets players throw fishing explosives at Ominous Fishing Spots at Mudskipper Point to lure out a Mogre that attacks them. (members only) |
-| `MonkeySpeak` | MonkeySpeak | npcs | yes | Lets monkeys with an M'speak amulet section talk in words to a player wearing the amulet or past Monkey Madness II. |
+| `MonkeySpeak` | MonkeySpeak | npcs | yes | Lets monkeys with an M'speak amulet section, and Monkey Madness I's talking items, speak in words to a player wearing the amulet or past Monkey Madness II. |
 | `MossGuardian` | MossGuardian | npcs | yes | The Moss Guardian's melee, and its second try against Magic defence when that misses, which protection prayers don't stop. (members only) |
 | `NavigationTools` | NavigationTools | npcs | yes | The Observatory professor's chart and Murphy's sextant, handed over in their dialogue and replaced when lost. (members only) |
 | `Nechryael` | Nechryael | npcs | yes | Lets nechryael and greater nechryael summon up to two death spawns that hit through protection prayers and leave after a minute, and the superior nechryarch three chaotic death spawns at once, one of each combat style. (members only) |

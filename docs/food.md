@@ -86,7 +86,7 @@ The full-plugin decoded Eat tests for same-name cabbage variants, energy restora
 | `leaves` | The item left after the last bite (`Pie dish`, `Bowl`). |
 | `keeps` | `true`: the bite doesn't use the item up (the corrupted shark). |
 | `leavesInFreeSlot` | `true`: that item goes to the first free slot once the food is gone, rather than its slot (the fruit blast and pineapple punch's cocktail glass). |
-| `boost`, `drain`, `restore` | Skills by name and amount: a boost to base + amount, a drain from it, a restore up to base. Boost, drain and restore amounts may be `{ "flat", "percent" }` of the base level; percent is a fraction (for example, `0.02` for 2%). |
+| `boost`, `drain`, `restore` | Skills by name and amount: a boost to base + amount, a drain from it, a restore up to base. Boost and restore amounts may be `{ "flat", "percent" }` of the base level, and a drain the same of the current one; percent is a fraction (for example, `0.02` for 2%). |
 | `refusedIn` | `{ "<area name>": "<message>" }`: refused with that message while the eater is in an area of that name (purple sweets in the Doom of Mokhaiotl, Fortis Colosseum and the Inferno; Wiki: Purple sweets, Inferno line from rsprox 227/00200). |
 | `stamina`, `area`, `option` | Apply the shared stamina effect, require a `food:area` scene check (its owner may set the refusal `message`), or consume via a cache action other than Eat. |
 | `runEnergyIfHealed` | `true`: `runEnergy` is restored only when the bite healed something (nettle tea, Wiki; damiana tea, rsprox.net 4101). |
@@ -275,7 +275,11 @@ tea leaves out "It heals some health."; what the juices,
 chocolatey milk, bad wine and elven dawn leave, which follows what they are made in; and the bracer's 4% being of the
 current Prayer level, as the other ales' drains are (the recording fits the base level too).
 
-Not covered: Braindeath 'rum' (the Wiki gives no figure for its heal), the tea flask, and the other spirits and quest
+Braindeath 'rum' follows the Wiki's measured drains, which are of the current level: Agility 9% + 3, Attack, Ranged, Prayer
+and Herblore 6% + 1, Magic 5% + 1, Defence 8% + 2 (Temporary skill drain, rev 15443586; Temporary skill boost,
+rev 15439547). Its page says the stats change after "a small delay" of unknown length; here they change at once.
+
+Not covered: the tea flask, and the other spirits and quest
 drinks, which still do nothing.
 
 ## Not food here

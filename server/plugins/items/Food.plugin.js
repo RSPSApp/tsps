@@ -15,6 +15,7 @@ const {
   curePoisonAndVenom,
   curePoison,
   boostSkill,
+  lowerSkillByCurrent,
   lowerSkillByMax,
   restoreSkillToBaseWithFormula,
 } = require("./ConsumableEffects");
@@ -231,7 +232,7 @@ function applyStats(player, effect) {
   }
   // A food's drain stops at 1 (Wiki: Kebab), a wine's at 0 (`drainTo`; rsprox 227/910392 t692: Attack 1 to 0).
   for (const [name, amount] of Object.entries(effect.drain ?? {})) {
-    lowerSkillByMax(player, skill(name), typeof amount === "number" ? amount : amount.flat ?? 0,
+    lowerSkillByCurrent(player, skill(name), typeof amount === "number" ? amount : amount.flat ?? 0,
       typeof amount === "number" ? 0 : amount.percent ?? 0, effect.drainTo ?? 1);
   }
   for (const [name, amount] of Object.entries(effect.restore ?? {})) {

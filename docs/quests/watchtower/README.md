@@ -202,6 +202,10 @@ c526cb2390354bd5854b3d1e4a3718ce (t5115-8625) and 950ecc9a156649e2a304a68641c635
 6b87f4f9a07440109b34a2a519bc0eb6. The talks and their ticks are in `watchtower-chat-heads.test.cjs`. A line none of them
 shows (the refusals, the menus' other answers, the other wizards, Gorad, the talks after the quest) keeps the default.
 
+One greeting depends on the talk. "Bidith tanath..." is 567 once the player knows the skavid words, and 562 before, in the talk
+that ends with "You don't know any skavid words yet!" (local 1002306, the reviewer's private capture, revision 242, normal
+world 337: skavid 4378, t2912 before and t3047 after). The other three skavids' greetings before the words are inferred from it.
+
 ## Recorded differences
 
 The words are Transcript:Watchtower revision 15399934 (2026-11-11), which already has most of this capture's

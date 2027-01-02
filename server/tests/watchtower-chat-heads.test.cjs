@@ -84,6 +84,8 @@ const TALKS = [
   // t6904-6971 / t17515-17569
   ["the scared skavid", talkTo(4374, [2502, 9431, 0]), 6, ["Okay, okay, I'm not going to hurt you."],
     [571, 588, 610, 589, 571, 614, 571, 562, 592, 567, 567, 589, 590, 595]],
+  // local 1002306 (revision 242, normal world 337) t2912-2914, skavid 4378; the other three are inferred from it
+  ...[4378, 4376, 4377, 4379].map((id) => [`skavid ${id} before the words`, talkTo(id, [2500, 9451, 0]), 6, [], [562, 588]]),
   // t7021-7029 / t17609-17616
   ["a skavid: Cur", talkTo(4378, [2500, 9451, 0]), 6, ["Cur."], [567, 588, 567], { attributes: bits(12) }],
   // t7075-7084 / t17661-17669

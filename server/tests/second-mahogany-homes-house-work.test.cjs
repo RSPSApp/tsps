@@ -35,21 +35,21 @@ function spell(name) {
   return assert.fail(`no spell ${name}`);
 }
 
-/** Repairs the sink from `at`, casting Ghorrock Teleport before tick `castAt`. Says whether its question is still up once all is done. */
-async function questionAfter(t, at, castAt) {
+/** Repairs the sink (or does another job) from `at`, casting Ghorrock Teleport before tick `castAt`. Says whether its question is still up once all is done. */
+async function questionAfter(t, at, castAt, [spot, option, was, result] = [2, REPAIR, 1, 2]) {
   const { MagicSpellbook } = require("../dist/game/model/MagicSpellbook");
-  const f = worker(t, at, { 1: 1, 2: 1 }), { Skill, Item } = h.core;
+  const f = worker(t, at, { 1: 1, [spot]: was }), { Skill, Item } = h.core;
   f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99, false).setCurrentLevel(Skill.MAGIC, 99, false);
   for (const rune of [555, 563]) f.player.getInventory().add(new Item(rune, 100), false);
   f.player.setSpellbook(MagicSpellbook.ANCIENT);
-  await f.connection.dispatch([click(2, REPAIR)]);
+  await f.connection.dispatch([click(spot, option)]);
   let asked = false;
   for (let tick = 1; tick <= 14; tick++) {
     if (tick === castAt) await f.connection.dispatch([spell("ghorrock teleport")]);
     h.tick(f);
     asked ||= h.shown(f)?.who === "menu";
   }
-  assert.equal(state(f, 2), 2, "the Repair is done, as on main");
+  assert.equal(state(f, spot), result, "the work is done, as on main");
   assert.ok(asked, "the spell asked");
   return h.shown(f)?.who === "menu";
 }
@@ -61,6 +61,10 @@ test("a teleport's question stays up through a Repair walked up to, as on main",
     open[name] = await questionAfter(t, at, castAt);
   }
   assert.deepEqual(open, { "cast as they arrive": true, "cast in the tick of the work": true, "cast on the way": true });
+});
+
+test("a teleport's question stays up through a Build walked up to", async (t) => {
+  for (const castAt of [2, 3, 4]) assert.equal(await questionAfter(t, [3035, 3345, 0], castAt, [3, BUILD, 4, 5]), true, `cast at ${castAt}`);
 });
 
 test("control: the question stays up after a Repair from beside the piece", async (t) => {

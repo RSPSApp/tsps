@@ -445,9 +445,10 @@ function assign(player, npcId, tierIndex) {
 }
 
 /**
- * The house contract hotspots: Repair (op3), Remove (op2), Build (op4). A refusal comes at once. rsprox captures: a Repair
- * or Remove walked up to is done two ticks after the last step, one from beside the piece at once. No recorded Build was
- * walked up to, so it doesn't wait. Clicks in the waiting tick are answered: no recording shows one dropped.
+ * The house contract hotspots: Repair (op3), Remove (op2), Build (op4). A refusal comes at once. rsprox captures: a job
+ * walked up to is done two ticks after the last step (a Build: rsprox.com 89146f6b t9881, step 9882, built 9884; 81e28de6
+ * t86, step 86, built 88), one from beside the piece at once. Clicks in the waiting tick are answered: no recording shows
+ * one dropped.
  */
 function hotspotOption(event) {
   const found = HOTSPOT_BY_LOC.get(event.objectId);
@@ -465,7 +466,7 @@ function hotspotOption(event) {
   const refused = refusal(player, contract, hotspot, state);
   if (refused) return player.sendMessage(refused), true;
   const walkedUp = player.getMovementQueue().didMovePreviousCycle();
-  if (!walkedUp || state === EMPTY) return workOn(player, contract, hotspot, state), true;
+  if (!walkedUp) return workOn(player, contract, hotspot, state), true;
   const start = player.getLocation().clone(), area = player.getPrivateArea();
   nextTick(player, () => {
     if (gone(player) || !player.getLocation().equals(start) || player.getPrivateArea() !== area) return;
@@ -473,7 +474,7 @@ function hotspotOption(event) {
     const late = refusal(player, contract, hotspot, state);
     if (late) return void player.sendMessage(late);
     workOn(player, contract, hotspot, state);
-    if (state === BROKEN) busyDue.set(player, player.getPacketSender().getBusyWrites());
+    if (state !== OLD) busyDue.set(player, player.getPacketSender().getBusyWrites());
   });
   return true;
 }
@@ -521,12 +522,12 @@ function workOn(player, contract, hotspot, state) {
   finishJob(player, contract, hotspot, REPAIRED, material === STEEL_BAR ? STEEL_REPAIR_XP : tier.repairXp);
 }
 
-/** Players whose Repair, walked up to, is to send busy this tick -> the busy writes as it was done. */
+/** Players whose Repair or Build, walked up to, is to send busy this tick -> the busy writes as it was done. */
 const busyDue = new WeakMap();
 
 /**
- * rsprox captures: a Repair the player walked up to sends busy for a tick; one from beside the piece, Remove and Build
- * don't. It is sent after the tick's clicks and taken back before the next tick's: a teleport's question, or a cast, ends
+ * rsprox captures: a Repair or Build the player walked up to sends busy for a tick (a Build: rsprox.com 89146f6b t9884-9885,
+ * 81e28de6 t88-89); one from beside the piece and a Remove don't. It is sent after the tick's clicks and taken back before the next tick's: a teleport's question, or a cast, ends
  * at any write of busy. Ours: nothing is sent while a window, a question or an input prompt is up, or once something else
  * has written busy.
  */

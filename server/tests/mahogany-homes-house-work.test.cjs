@@ -98,12 +98,18 @@ test("a player beside the piece works on the click, and is never busy", async (t
   assert.equal(repair.sent.busy, 0);
 });
 
-test("a Build walked up to doesn't wait, and is not busy", async (t) => {
-  // No recorded Build was walked up to: it is done as the player arrives, as before.
-  const f = worker(t, BESIDE[2], { ...ASSIGNED, 3: EMPTY });
+test("a Build walked up to works two ticks after the last step, and is busy for that tick", async (t) => {
+  // rsprox.com 89146f6b09594e6a90f1fd3e7e9864b5: click 9881, step 9882, work and busy 9884, busy off 9885;
+  // 81e28de66a01458eb353b0573a2fc27c: click and step 86, work and busy 88, busy off 89.
+  const f = worker(t, BESIDE[2], { ...ASSIGNED, 3: EMPTY }), had = planks(f);
   const build = await work(f, 3, BUILD);
-  assert.equal(build.at - build.lastStep, 1);
-  assert.equal(build.sent.busy, 0);
+  assert.equal(build.at - build.lastStep, 2);
+  assert.equal(build.sent.state, BUILT);
+  assert.deepEqual(animation(f, build.at), [HAMMER]);
+  assert.equal(build.sent.busy, 1);
+  assert.ok(planks(f) < had);
+  h.tick(f);
+  assert.equal(busy(f), 0);
 });
 
 test("the client's line comes once, a tick after the last job", async (t) => {
@@ -146,10 +152,11 @@ test("Remove clicked twice removes once and builds nothing", async (t) => {
 });
 
 /** Walks up to the Repair and stops in the tick between the arrival's own and the work. */
-async function waiting(t, count) {
-  const f = worker(t, [3037, 3346, 0], ASSIGNED, count);
-  await play(f, [click(2, REPAIR)], 2, ({ stepped }, log) => !stepped && log.some((entry) => entry.stepped));
-  assert.equal(state(f, 2), BROKEN, "the work is still to come");
+async function waiting(t, count, spot = 2, option = REPAIR) {
+  const was = { [REPAIR]: BROKEN, [REMOVE]: OLD, [BUILD]: EMPTY }[option];
+  const f = worker(t, spot === 2 ? [3037, 3346, 0] : BESIDE[2], { ...ASSIGNED, [spot]: was }, count);
+  await play(f, [click(spot, option)], spot, ({ stepped }, log) => !stepped && log.some((entry) => entry.stepped));
+  assert.equal(state(f, spot), was, "the work is still to come");
   return f;
 }
 
@@ -160,13 +167,13 @@ test("a player taken away before the work does none of it and pays nothing", asy
     "a forced move": (f) => f.player.setForceMovement(new core.ForceMovement(f.player.getLocation().clone(), new core.Location(1, 0, 0), 0, 150, 1, 819)),
     "a logout": (f) => { f.player.onLogout(); f.player.setRegistered(false); },
   };
-  for (const [name, leave] of Object.entries(exits)) {
-    const f = await waiting(t, 10);
+  for (const [name, leave] of Object.entries(exits)) for (const [spot, option, was] of [[2, REPAIR, BROKEN], [3, BUILD, EMPTY]]) {
+    const f = await waiting(t, 10, spot, option);
     const had = planks(f);
     if (/teleport/.test(name)) readyToTeleport(f);
     await leave(f);
     if (name === "a logout") { core.World.processCycle++; core.TaskManager.process(); } else h.ticks(f, name === "a forced move" ? 2 : 1);
-    assert.equal(state(f, 2), BROKEN, name);
+    assert.equal(state(f, spot), was, name);
     assert.equal(planks(f), had, name);
     assert.equal(busy(f) === 1 && !f.player.isTeleportingReturn(), false, `${name}: not held busy`);
   }
@@ -180,6 +187,12 @@ test("the plank is asked for again at the work", async (t) => {
   assert.equal(state(f, 2), BROKEN);
   assert.equal(xp(f), before);
   assert.equal(f.messages.at(-1).text, "You need a plank to repair that.");
+
+  const g = await waiting(t, 4, 3, BUILD), kept = xp(g);
+  g.player.getInventory().delete(h.core.ItemIdentifiers.PLANK, 4);
+  h.ticks(g, 3);
+  assert.deepEqual([state(g, 3), xp(g), busy(g)], [EMPTY, kept, 0]);
+  assert.match(g.messages.at(-1).text, /^You need \d planks to build that\.$/);
 });
 
 test("busy that something else holds, or has taken since, is left alone", async (t) => {
@@ -205,20 +218,20 @@ function duringClicks(f, act) {
 test("clicks in the tick of the wait are answered, and the work is done", async (t) => {
   const clicks = {
     "a walk": [{ type: "move", worldX: 3036, worldY: 3344, modifierFlags: 0 }, (f) => f.player.getLocation().getX() === 3036 && f.player.getLocation().getY() === 3344],
-    "another piece's Remove": [click(3, REMOVE), (f) => state(f, 3) === EMPTY],
+    "another piece": [(spot) => (spot === 2 ? click(3, REMOVE) : click(2, REPAIR)), (f, spot) => (spot === 2 ? state(f, 3) === EMPTY : state(f, 2) === REPAIRED)],
     "the run orb": [{ type: "varp_transmit", varpId: 173, value: 1 }, (f) => f.player.isRunningReturn()],
     "a logs' Drop": [null, (f) => f.player.getInventory().getAmount(h.core.ItemIdentifiers.LOGS) === 0],
   };
-  for (const [name, [packet, answered]] of Object.entries(clicks)) {
-    const f = await waiting(t, 10), { Item, ItemIdentifiers: I } = h.core, pack = f.player.getInventory();
+  for (const [name, [packet, answered]] of Object.entries(clicks)) for (const [spot, option, result] of [[2, REPAIR, REPAIRED], [3, BUILD, BUILT]]) {
+    const f = await waiting(t, 10, spot, option), { Item, ItemIdentifiers: I } = h.core, pack = f.player.getInventory();
     f.player.setRunning(false);
     pack.add(new Item(I.LOGS, 1), false);
     const slot = pack.getSlotForItemId(I.LOGS);
-    await f.connection.dispatch([packet ?? { type: "inventory_action", itemId: I.LOGS, slot, widgetId: 149 << 16, option: "Drop" }]);
+    await f.connection.dispatch([typeof packet === "function" ? packet(spot) : packet ?? { type: "inventory_action", itemId: I.LOGS, slot, widgetId: 149 << 16, option: "Drop" }]);
     h.tick(f);
-    assert.equal(state(f, 2), REPAIRED, `${name}: the Repair is done on its tick`);
-    h.ticks(f, 7);
-    assert.ok(answered(f), `${name} is answered`);
+    assert.equal(state(f, spot), result, `${name}: hotspot ${spot} is done on its tick`);
+    h.ticks(f, 12);
+    assert.ok(answered(f, spot), `${name} is answered over hotspot ${spot}`);
     assert.equal(busy(f), 0, name);
   }
 });
@@ -245,12 +258,11 @@ const open = ({ player }) => {
 test("a window or question opened around the work stays up, as before", async (t) => {
   const wrong = [];
   for (const [name, show] of Object.entries(WINDOWS)) {
-    for (const [spot, option, done] of [[2, REPAIR, REPAIRED], [3, REMOVE, EMPTY]]) {
+    for (const [spot, option, done] of [[2, REPAIR, REPAIRED], [3, REMOVE, EMPTY], [3, BUILD, BUILT]]) {
       for (const late of [0, 1]) { // in the tick before the work, and in the work's own
-        const f = worker(t, spot === 2 ? [3037, 3346, 0] : BESIDE[2]), { Item, ItemIdentifiers: I } = h.core;
+        const f = await waiting(t, 10, spot, option), { Item, ItemIdentifiers: I } = h.core;
         f.player.getInventory().add(new Item(I.CRYSTAL_SAW, 1), false);
-        await play(f, [click(spot, option)], spot, ({ stepped }, log) => !stepped && log.some((entry) => entry.stepped));
-        const label = `${name}, hotspot ${spot}, ${late}`, none = open(f);
+        const label = `${name}, hotspot ${spot} option ${option}, ${late}`, none = open(f);
         if (late) duringClicks(f, () => show(f)); else show(f);
         const shown = late ? null : open(f);
         h.tick(f);

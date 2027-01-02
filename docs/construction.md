@@ -957,10 +957,10 @@ pack holds a stack of its possible loot with no room for more (the Wiki's [Stack
 - **Hotspots:** Remove plays `human_throw_away` with synth 2097 or 2098 (delay 20), state 3 to 4;
   Build and Repair play `human_poh_build` with synth 938; Build goes 4 to 5 + tier, Repair 1 to **2**.
   Experience lands in the same tick (Novice 48 a plank, 160 a plank repair, 120 a steel repair;
-  Adept 72, 190, 120). A Repair or Remove walked up to is done two ticks after the last step, one from beside
-  the piece with the click; clicks in between are answered. No recorded Build was walked up to, so ours doesn't wait. A
-  Repair walked up to sends `busy` (12393) for its tick, a Repair from beside the
-  piece, a Remove and a Build don't. A tick after the last job:
+  Adept 72, 190, 120). A job walked up to is done two ticks after the last step, one from beside the piece
+  with the click; clicks in between are answered. A Repair or Build walked up to sends `busy` (12393) for its tick (a
+  Build: rsprox.com 89146f6b09594e6a90f1fd3e7e9864b5 t9881-9885, 81e28de66a01458eb353b0573a2fc27c t86-89), one from
+  beside the piece and a Remove don't. A tick after the last job:
   `@mes_hl_gre@<client> seems happy with your work. Talk to him/her for your reward.</col>` (resolved for the chatbox's
   transparency), with a space before `</col>` after a Build and none after a Repair. Read on normal worlds in 23 houses,
   e.g. rsprox.com 28de9193dfed4dd2a12a85b7b14b3ca4 t558-622 and 09f62b3399c74fa9800a659bee914445 t3037-3109. Without

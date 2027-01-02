@@ -136,7 +136,7 @@
   },
 
   "ritual": {
-    "_recorded": "rsprox 227/01850 t6292-6535 (8 of 8 steps), 01855, 01723 (4 steps): the Dryad, five ritual circles within 3 tiles a step, the odd one (its colour and its shape both unique among the five) to stand on, a step every 30 ticks scored at 27, the end after eight. Wiki: 20-21 bark a step, 2 x level + 60 XP a step, 2 x steps x level + 55 at the end; recorded lumps 143/144 for 8 steps and 72 for 4 (about 18 a step). 01850 also: sound 7540 at the Dryad as she comes and goes, each circle's spotanim (2583-2598) as a map_anim where it appears with sound 7549 at the tree, headbar 17 on the Dryad every 5 ticks and as a step is scored (fills 0-60 over eight steps), the scorer's circle spotanim and synth 7535 with the step's bark, synth 7531 at the end; chatheads chatquiz1 (player) and chathap2 (Dryad).",
+    "_recorded": "rsprox 227/01850 t6292-6535 (8 of 8 steps), 01855, 01723 (4 steps): the Dryad, five ritual circles within 3 tiles of the tree a step, the odd one (its colour and its shape both unique among the five) to stand on, a step every 30 ticks scored at 27, the end after eight. Wiki: 20-21 bark a step, 2 x level + 60 XP a step, 2 x steps x level + 55 at the end; recorded lumps 143/144 for 8 steps and 72 for 4 (about 18 a step). 01850 also: sound 7540 at the Dryad as she comes and goes, each circle's spotanim (2583-2598) as a map_anim where it appears with sound 7549 at the tree, headbar 17 on the Dryad every 5 ticks and as a step is scored (fills 0-60 over eight steps), the scorer's circle spotanim and synth 7535 with the step's bark, synth 7531 at the end; chatheads chatquiz1 (player) and chathap2 (Dryad).",
     "npc": 12519,
     "items": { "garland": 28655 },
     "garlandChance": 0.03333333333333333,

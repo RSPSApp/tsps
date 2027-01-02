@@ -118,7 +118,7 @@ function register(api, common, talk) {
       // Still at the tent (a logout sweep that cancelled rather than fast-forwarded): back by the catapult.
       const here = player.getLocation();
       if (here.getX() === TILE.TENT[0] && here.getY() === TILE.TENT[1]) common.moveTo(player, TILE.BACK);
-    } else if (phase.loaded && !common.has(player, ITEM.BOMB_FUSED)) common.give(player, ITEM.BOMB_FUSED);
+    } else if (phase.loaded) common.give(player, ITEM.BOMB_FUSED);
   }
 
   function fire(player, bomb) {
@@ -242,9 +242,17 @@ function register(api, common, talk) {
   settleAtShutdown(api, settleShot);
 
   // A save made in that window (a server stop) has the rabbit with the player: the login finds the guard back then too.
+  // One made during the shot has the loaded bomb until the tent has burnt: an autosave is all a killed server leaves.
   api.onCustomEvent("persistence:window-items", ({ player, items }) => {
+    if (stage(player) !== STAGE.BOOK) return;
     const token = away.get(player);
-    if (token && stage(player) === STAGE.BOOK) items.push(new api.core.Item(token.rabbit, 1));
+    if (token) items.push(new api.core.Item(token.rabbit, 1));
+    if (firing.get(player)?.loaded) items.push(new api.core.Item(ITEM.BOMB_FUSED, 1));
+  });
+
+  // Nobody can walk out of the tent: a save made there has the player by the catapult, where the shot and a logout leave them.
+  api.onCustomEvent("persistence:snapshot", ({ player, save }) => {
+    if (player.getLocation().equals(at(TILE.TENT))) save.setPosition(at(TILE.BACK));
   });
 
   return { fire, tentScene, bribed, TILE, PATHS, GUARD_AWAY_TICKS };

@@ -45,11 +45,25 @@ const EQUIVALENTS = new Set([
     "ConfigSection", "Range", "Units", "Alpha", "Skill", "RuneLite", "Varbits", "VarPlayer", "VarClientInt",
     "VarClientStr", "InventoryID", "WidgetInfo", "WidgetID", "ComponentID", "InterfaceID", "ItemID", "NpcID", "ObjectID",
     "NullItemID", "NullNpcID", "NullObjectID", "AnimationID", "SpriteID", "GraphicID", "SimplePolygon",
-    "RuneLiteAPI", "Varbit", "Varp", "VisibleForDevtools", "VisibleForExternalPlugins",
+    "RuneLiteAPI", "Varbit", "Varp", "VisibleForDevtools", "VisibleForExternalPlugins", "ConfigProfile", "ChatboxItemSearch",
 ]);
 
+/** RuneLite's own plugins are published ones here (RSPSApp/tsps-plugins): a port depends on the plugin that has the class. */
+const PUBLISHED: Record<string, string[]> = {
+    "bank-tags": ["AutoLayout", "BankSearch", "BankTagsPlugin", "BankTagsService", "LayoutManager", "TabInterface", "TabManager", "TagManager", "TagTab"],
+    "clue-scroll": ["AllRequirementsCollection", "AnyRequirementCollection", "ClueScrollPlugin", "Emote", "Enemy", "ItemRequirement",
+        "LocationClueScroll", "STASHUnit", "SingleItemRequirement"],
+    "menu-swapper": ["MenuEntrySwapperConfig"],
+    "npc-indicators": ["NpcIndicatorsConfig"],
+    "xp-tracker": ["XpTrackerPlugin", "XpTrackerService"],
+};
+const PUBLISHED_CLASSES = new Set(Object.values(PUBLISHED).flat());
+
 /** What these give is the value itself here: plain numbers. */
-const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit", "InputType.getType"]);
+const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit", "InputType.getType", "KitType.getIndex"]);
+
+/** Settings of RuneLite's own window, which a page doesn't have. */
+const WINDOW_SETTINGS = new Set(["RuneLiteConfig.gameAlwaysOnTop"]);
 
 // --- collect -------------------------------------------------------------------------------------
 
@@ -292,12 +306,12 @@ export function coverage(usage: UsageData, ours: OurApi) {
                 add("class", key, hasType(name));
                 continue;
             }
-            if (EQUIVALENTS.has(name) || swing.has(name) || eventNames.has(name)) continue;
+            if (EQUIVALENTS.has(name) || PUBLISHED_CLASSES.has(name) || swing.has(name) || eventNames.has(name)) continue;
             add("class", name, hasType(name) && (!plugin.services.includes(name) || ours.services.has(name)));
         }
         for (const method of plugin.methods) {
             const [type, name] = method.split(".");
-            if (swing.has(type) || EQUIVALENTS.has(type) || PLAIN_VALUES.has(method)) continue;
+            if (swing.has(type) || EQUIVALENTS.has(type) || PUBLISHED_CLASSES.has(type) || PLAIN_VALUES.has(method) || WINDOW_SETTINGS.has(method)) continue;
             // A missing event or class is one gap, not one for every method on it.
             if (eventNames.has(type) ? !ours.events.has(type) : !hasType(type)) {
                 if (!eventNames.has(type)) add("class", type, false);
@@ -385,6 +399,7 @@ export function report(targets: Targets, usage: UsageData, ours: OurApi, verifie
         "",
         "Includes a class we have but can't inject yet. Side panel classes are left out, as a port writes its panel in React.",
         `So are these, which have another form or name here: ${[...EQUIVALENTS].sort().map((name) => `\`${name}\``).join(", ")}.`,
+        `And these, which a published plugin has: ${Object.entries(PUBLISHED).map(([id, classes]) => `${classes.map((name) => `\`${name}\``).join(", ")} (\`${id}\`)`).join("; ")}.`,
         ...gaps("class", 50),
         "## Missing methods",
         "",

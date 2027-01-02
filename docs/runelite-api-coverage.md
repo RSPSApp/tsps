@@ -16,10 +16,10 @@ Usage is read from source without compiling it, so treat the counts as close, no
 |  | Used | Present | Verified | Share of all uses covered |
 | --- | --- | --- | --- | --- |
 | Events | 71 | 65 | 52 | 99% |
-| Classes and services | 261 | 193 | 99 | 97% |
-| Methods on types we have | 954 | 908 | 397 | 99% |
+| Classes and services | 237 | 199 | 105 | 98% |
+| Methods on types we have | 962 | 925 | 416 | 99% |
 
-Plugins with everything they need: **78 of 101**.
+Plugins with everything they need: **84 of 101**.
 
 ## Missing events
 
@@ -35,20 +35,14 @@ Plugins with everything they need: **78 of 101**.
 ## Missing classes and services
 
 Includes a class we have but can't inject yet. Side panel classes are left out, as a port writes its panel in React.
-So are these, which have another form or name here: `Alpha`, `AnimationID`, `ComponentID`, `Config`, `ConfigGroup`, `ConfigItem`, `ConfigSection`, `GraphicID`, `InterfaceID`, `InventoryID`, `ItemID`, `NpcID`, `NullItemID`, `NullNpcID`, `NullObjectID`, `ObjectID`, `PluginDependency`, `PluginInstantiationException`, `Provides`, `Range`, `RuneLite`, `RuneLiteAPI`, `SimplePolygon`, `Skill`, `SpriteID`, `Subscribe`, `Units`, `VarClientInt`, `VarClientStr`, `VarPlayer`, `Varbit`, `Varbits`, `Varp`, `VisibleForDevtools`, `VisibleForExternalPlugins`, `WidgetID`, `WidgetInfo`.
+So are these, which have another form or name here: `Alpha`, `AnimationID`, `ChatboxItemSearch`, `ComponentID`, `Config`, `ConfigGroup`, `ConfigItem`, `ConfigProfile`, `ConfigSection`, `GraphicID`, `InterfaceID`, `InventoryID`, `ItemID`, `NpcID`, `NullItemID`, `NullNpcID`, `NullObjectID`, `ObjectID`, `PluginDependency`, `PluginInstantiationException`, `Provides`, `Range`, `RuneLite`, `RuneLiteAPI`, `SimplePolygon`, `Skill`, `SpriteID`, `Subscribe`, `Units`, `VarClientInt`, `VarClientStr`, `VarPlayer`, `Varbit`, `Varbits`, `Varp`, `VisibleForDevtools`, `VisibleForExternalPlugins`, `WidgetID`, `WidgetInfo`.
+And these, which a published plugin has: `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `LayoutManager`, `TabInterface`, `TabManager`, `TagManager`, `TagTab` (`bank-tags`); `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement`, `LocationClueScroll`, `STASHUnit`, `SingleItemRequirement` (`clue-scroll`); `MenuEntrySwapperConfig` (`menu-swapper`); `NpcIndicatorsConfig` (`npc-indicators`); `XpTrackerPlugin`, `XpTrackerService` (`xp-tracker`).
 
 | Class | Plugins | Installs | Built-in plugins |
 | --- | --- | --- | --- |
-| `ConfigProfile` | 3 | 378,404 | 1 |
 | `PartyMemberMessage` | 3 | 347,629 | 4 |
 | `PartyService` | 3 | 347,629 | 6 |
 | `WSClient` | 3 | 347,629 | 4 |
-| `World` | 3 | 163,869 | 3 |
-| `WorldResult` | 3 | 163,869 | 3 |
-| `WorldService` | 3 | 163,869 | 3 |
-| `BankTagsPlugin` | 2 | 304,237 | 1 |
-| `BankTagsService` | 2 | 304,237 | 0 |
-| `TagManager` | 2 | 304,237 | 1 |
 | `PartyMember` | 2 | 250,180 | 3 |
 | `UserJoin` | 2 | 250,180 | 1 |
 | `UserPart` | 2 | 250,180 | 1 |
@@ -57,14 +51,6 @@ So are these, which have another form or name here: `Alpha`, `AnimationID`, `Com
 | `TimeTrackingPlugin` | 2 | 125,963 | 0 |
 | `SlayerPlugin` | 1 | 266,769 | 1 |
 | `SlayerPluginService` | 1 | 266,769 | 1 |
-| `AutoLayout` | 1 | 204,813 | 0 |
-| `BankSearch` | 1 | 204,813 | 1 |
-| `ChatboxItemSearch` | 1 | 204,813 | 1 |
-| `LayoutManager` | 1 | 204,813 | 0 |
-| `TabInterface` | 1 | 204,813 | 0 |
-| `TabManager` | 1 | 204,813 | 0 |
-| `TagTab` | 1 | 204,813 | 0 |
-| `MenuEntrySwapperConfig` | 1 | 149,155 | 0 |
 | `ShiftDepositMode` | 1 | 149,155 | 0 |
 | `ShiftWithdrawMode` | 1 | 149,155 | 0 |
 | `Component` | 1 | 115,140 | 11 |
@@ -73,9 +59,6 @@ So are these, which have another form or name here: `Alpha`, `AnimationID`, `Com
 | `InstanceTemplates` | 1 | 104,336 | 1 |
 | `FontTypeFace` | 1 | 99,496 | 1 |
 | `Rasterizer` | 1 | 99,496 | 0 |
-| `XpTrackerPlugin` | 1 | 92,371 | 6 |
-| `XpTrackerService` | 1 | 92,371 | 6 |
-| `NpcIndicatorsConfig` | 1 | 76,490 | 0 |
 | `AmbientSoundComposition` | 1 | 74,959 | 1 |
 | `AmbientSoundID` | 1 | 74,959 | 0 |
 | `RandomSound` | 1 | 74,959 | 0 |
@@ -85,12 +68,16 @@ So are these, which have another form or name here: `Alpha`, `AnimationID`, `Com
 | `TimeablePanel` | 1 | 67,512 | 0 |
 | `HerbiboarPlugin` | 1 | 65,571 | 0 |
 | `RenderOverview` | 1 | 65,571 | 0 |
-| `AllRequirementsCollection` | 1 | 60,372 | 0 |
-| `AnyRequirementCollection` | 1 | 60,372 | 0 |
-| `ClueScrollPlugin` | 1 | 60,372 | 0 |
-| `Emote` | 1 | 60,372 | 0 |
-
-And 18 more, each used by 1 or fewer plugins.
+| `ItemRequirements` | 1 | 60,372 | 0 |
+| `Filepath` | 1 | 59,440 | 0 |
+| `FlashNotification` | 1 | 58,451 | 1 |
+| `InfoPanel` | 1 | 58,451 | 0 |
+| `JRichTextPane` | 1 | 58,451 | 0 |
+| `NotificationSound` | 1 | 58,451 | 1 |
+| `OwnershipFilterMode` | 1 | 58,451 | 0 |
+| `RequestFocusType` | 1 | 58,451 | 1 |
+| `JagexColor` | 1 | 50,599 | 1 |
+| `RuneLiteObject` | 1 | 50,599 | 1 |
 
 ## Missing methods
 
@@ -102,7 +89,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `ParamHolder.setValue` | 2 | 157,947 | 0 |
 | `Client.loadModelData` | 2 | 150,095 | 1 |
 | `Client.getCanvas` | 2 | 117,891 | 2 |
-| `RuneLiteConfig.gameAlwaysOnTop` | 2 | 116,435 | 0 |
 | `Plugin.getInjector` | 1 | 204,813 | 0 |
 | `Client.getCrossSprites` | 1 | 115,140 | 1 |
 | `Client.setAllWidgetsAreOpTargetable` | 1 | 115,140 | 2 |
@@ -135,14 +121,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.closeInterface` | 1 | 58,451 | 1 |
 | `Client.getMouseIdleTicks` | 1 | 58,451 | 2 |
 | `PluginChanged.isLoaded` | 1 | 58,451 | 1 |
-| `KitType.getIndex` | 1 | 57,984 | 1 |
-| `NPC.getOverheadArchiveIds` | 1 | 57,984 | 0 |
-| `NPC.getOverheadSpriteIds` | 1 | 57,984 | 0 |
-| `Player.getOverheadIcon` | 1 | 57,984 | 0 |
-| `Client.changeWorld` | 1 | 54,089 | 2 |
-| `Client.createWorld` | 1 | 54,089 | 2 |
-| `Client.hopToWorld` | 1 | 54,089 | 1 |
-| `Client.openWorldHopper` | 1 | 54,089 | 1 |
 | `Client.createRuneLiteObject` | 1 | 50,599 | 1 |
 
 ## Events we have
@@ -247,12 +225,14 @@ Closest to ready first.
 | Monster Hp Percentage | Port | 108,533 | 0 of 57 |  |
 | Runecrafting Utilities | Into Menu Entry Swapper | 107,598 | 0 of 34 |  |
 | Crab Stun Timers | Into the cox-additions port | 106,269 | 0 of 46 |  |
+| Wasted Bank Space | Port | 99,424 | 0 of 169 |  |
 | Tree Despawn Timer | Port | 99,047 | 0 of 88 |  |
 | Crab Solver | Into the cox-additions port | 98,909 | 0 of 46 |  |
 | DT2 Boss Utilities | Port | 98,114 | 0 of 152 |  |
 | Improved Tile Indicators | Into Tile Indicators | 97,442 | 0 of 104 |  |
 | Plank Sack | Port | 97,203 | 0 of 41 |  |
 | Bossing Info | Port | 94,539 | 0 of 102 |  |
+| Stealing Artefacts | Port | 92,371 | 0 of 79 |  |
 | One Click Summer Garden | Port | 89,641 | 0 of 57 |  |
 | Larva Tracker | Port | 89,165 | 0 of 164 |  |
 | Max Hit | Port | 87,388 | 0 of 114 |  |
@@ -266,6 +246,7 @@ Closest to ready first.
 | Motherlode Mine Improved | Port | 78,394 | 0 of 87 |  |
 | Gauntlet Minimap | Into The Gauntlet | 78,320 | 0 of 46 |  |
 | Fight Cave Helper | Into the fight-cave-waves port | 77,885 | 0 of 8 |  |
+| Target True Tile | Into NPC Indicators | 76,490 | 0 of 99 |  |
 | Clue Juggling Timer | Into Clue Scroll | 75,525 | 0 of 84 |  |
 | 1 Tick Flick | Port | 72,436 | 0 of 45 |  |
 | Easy Blast Furnace | Port | 71,467 | 0 of 113 |  |
@@ -285,6 +266,7 @@ Closest to ready first.
 | Action Progress | Port | 59,178 | 0 of 136 |  |
 | Guardians of the Rift Optimizer | Into Guardians of the Rift Helper | 58,663 | 0 of 180 |  |
 | Pyramid Plunder Counter | Port | 58,586 | 0 of 47 |  |
+| PvP Performance Tracker | Port | 57,984 | 0 of 175 |  |
 | Weapon Charges (WIP) | Into the tictac7x-charges port | 57,983 | 0 of 145 |  |
 | Loot Logger | Into Loot Tracker | 57,376 | 0 of 65 |  |
 | Barrows Potential | Into the barrows-door-highlighter port | 57,369 | 0 of 58 |  |
@@ -292,36 +274,32 @@ Closest to ready first.
 | Not Empty | Into Menu Entry Swapper | 56,146 | 0 of 14 |  |
 | Menu Swapper Extended | Into Menu Entry Swapper | 55,420 | 0 of 24 |  |
 | Clue steps | Into Clue Scroll | 54,909 | 0 of 51 |  |
+| Shooting Stars Tracking | Port | 54,089 | 0 of 65 |  |
 | Bank Memory | Port | 53,110 | 0 of 67 |  |
 | Collection Log Popup Enhanced | Port | 52,079 | 0 of 122 |  |
 | Corner Tile Indicators | Into Tile Indicators | 51,983 | 0 of 43 |  |
+| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 0 of 232 |  |
 | Gauntlet Map | Into The Gauntlet | 51,580 | 0 of 55 |  |
 | Tree Count | Into the tree-despawn-timer port | 51,387 | 0 of 72 |  |
 | Fish Barrel | Port | 51,166 | 0 of 49 |  |
 | Delve Calculator | Port | 50,354 | 0 of 59 |  |
-| Target True Tile | Into NPC Indicators | 76,490 | 1 of 100 | `NpcIndicatorsConfig` |
+| Bank Tag Layouts | Into Bank Tags | 204,813 | 1 of 186 | `Plugin.getInjector` |
 | RaidReloader | Into the cox-additions port | 60,310 | 1 of 35 | `ImageUtil.getResourceStreamFromClass` |
 | Better NPC Highlight | Into NPC Indicators | 266,769 | 2 of 169 | `SlayerPlugin`, `SlayerPluginService` |
-| Stealing Artefacts | Port | 92,371 | 2 of 81 | `XpTrackerPlugin`, `XpTrackerService` |
-| Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 3 of 122 | `MenuEntrySwapperConfig`, `ShiftDepositMode`, `ShiftWithdrawMode` |
-| Wasted Bank Space | Port | 99,424 | 3 of 172 | `BankTagsPlugin`, `BankTagsService`, `TagManager` |
+| Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 2 of 121 | `ShiftDepositMode`, `ShiftWithdrawMode` |
+| Emote Clue Items | Into Clue Scroll | 60,372 | 2 of 106 | `ItemRequirements`, `Overlay.reset` |
 | ToB QoL | Port | 97,449 | 3 of 312 | `PartyMemberMessage`, `PartyService`, `WSClient` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 3 of 76 | `ClientUI`, `ObjectComposition.getMapIconId`, `RenderCallback.drawTile` |
 | Herbi AFK | Port | 65,571 | 3 of 94 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 108 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
-| GOTR Autopilot | Into Guardians of the Rift Helper | 51,796 | 3 of 230 | `World`, `WorldResult`, `WorldService` |
 | CoX Light Colors | Into the cox-additions port | 50,599 | 5 of 62 | `JagexColor`, `ModelData`, `RuneLiteObject`, `Client.createRuneLiteObject`, `Client.loadModelData` |
 | Visual Metronome | Port | 145,844 | 6 of 62 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
 | Time Tracking Reminder | Port | 67,512 | 6 of 111 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
 | Cox Additions | Into the cox-additions port | 104,336 | 8 of 215 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
-| Shooting Stars Tracking | Port | 54,089 | 8 of 53 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
 | Annoyance Mute | Port | 74,959 | 10 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 4 more |
-| PvP Performance Tracker | Port | 57,984 | 10 of 176 | `HeadIcon`, `World`, `WorldRegion`, `WorldResult`, `WorldService`, `KitType.getIndex` and 4 more |
-| Emote Clue Items | Into Clue Scroll | 60,372 | 11 of 115 | `AllRequirementsCollection`, `AnyRequirementCollection`, `ClueScrollPlugin`, `Emote`, `Enemy`, `ItemRequirement` and 5 more |
-| Bank Tag Layouts | Into Bank Tags | 204,813 | 12 of 200 | `AutoLayout`, `BankSearch`, `BankTagsPlugin`, `BankTagsService`, `ChatboxItemSearch`, `ConfigProfile` and 6 more |
 | Better Teleport Menu | Port | 99,496 | 12 of 130 | `PostStructComposition`, `ModelData`, `Rasterizer`, `Client.getRasterizer`, `Client.getStructCompositionCache`, `Client.loadModelData` and 6 more |
-| Resource packs | Port | 115,140 | 16 of 175 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `Skin`, `Client.getCrossSprites` and 10 more |
-| Watchdog (Custom Alerts) | Port | 58,451 | 17 of 329 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 11 more |
+| Resource packs | Port | 115,140 | 15 of 174 | `SessionClose`, `SessionOpen`, `Component`, `DiscordPlugin`, `Skin`, `Client.getCrossSprites` and 9 more |
+| Watchdog (Custom Alerts) | Port | 58,451 | 15 of 327 | `NotificationFired`, `ClientUI`, `FlashNotification`, `InfoPanel`, `JRichTextPane`, `NotificationSound` and 9 more |
 
 ## Plugins that don't count
 

@@ -30,6 +30,7 @@ import type { Tile } from "@runelite/api/Tile";
 import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
+import type { World } from "@runelite/api/World";
 import { WorldType } from "@runelite/api/WorldType";
 import type { WorldMap } from "@runelite/api/worldmap/WorldMap";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
@@ -67,6 +68,7 @@ import { SpritePixelsImpl } from "./SpritePixelsImpl";
 import { IndexedSpriteImpl } from "./IndexedSpriteImpl";
 import { modIcons, setModIcons } from "./ModIcons";
 import { childNode, getWidget, wrapWidget, type WidgetImpl } from "./WidgetImpl";
+import { WorldImpl } from "./WorldImpl";
 
 /** RuneLite's Constants.CLIENT_TICK_LENGTH. */
 const CLIENT_TICK_LENGTH = 20;
@@ -294,6 +296,23 @@ export class ClientImpl implements Client, PerspectiveClient {
     getWorldType(): Set<WorldType> {
         const { loginState, isMembersWorld } = this.osrsClient;
         return WorldType.fromMask(loginState.serverWorldFlags | (isMembersWorld ? 1 : 0));
+    }
+
+    createWorld(): World {
+        return new WorldImpl();
+    }
+
+    changeWorld(world: World): void {
+        const listed = this.osrsClient.worldSwitcher.listed().find((one) => one.id === world.getId());
+        if (listed && listed.index >= 0) this.osrsClient.chooseLoginServer(listed.index);
+    }
+
+    openWorldHopper(): void {
+        if (this.getGameState() === GameState.LOGGED_IN) this.osrsClient.worldSwitcher.open();
+    }
+
+    hopToWorld(world: World): void {
+        if (this.getGameState() === GameState.LOGGED_IN) this.osrsClient.worldSwitcher.pressWorld(world.getId());
     }
 
     isClientThread(): boolean {

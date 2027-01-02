@@ -4802,6 +4802,11 @@ export class OsrsClient {
         this.performLogout(() => this.processLoginAction({ type: "select_server", index }));
     }
 
+    /** A server of the list chosen on the login screen, as a click on its row. Nothing anywhere else. */
+    chooseLoginServer(index: number): void {
+        if (this.gameState === GameState.LOGIN_SCREEN) this.processLoginAction({ type: "select_server", index });
+    }
+
     private logoutInstructions?: string;
 
     private updateWorldListButtons(): void {

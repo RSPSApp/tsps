@@ -147,6 +147,24 @@ export class WorldSwitcher {
         return switcherWorlds(this.host.servers(), this.host.current());
     }
 
+    /** The worlds the switcher lists. Where the list is kept from the player, only the one they are on. */
+    listed(): SwitcherWorld[] {
+        const { worlds, current } = this.worlds();
+        return this.host.current().hideWorldList ? worlds.filter((world) => world.id === current) : worlds;
+    }
+
+    /** Whether there is a list to read: from the first answers on. */
+    listLoaded(): boolean {
+        return this.host.current().hideWorldList || (this.loadedOnce ||= this.host.listLoaded());
+    }
+
+    /** Have the list fetched and every world asked how it is; resolves when the answers are in. */
+    async refresh(): Promise<void> {
+        if (this.host.current().hideWorldList) return;
+        await this.host.refreshList();
+        this.loadedOnce = true;
+    }
+
     isOpen(): boolean {
         return this.host.mountedGroup() === WORLDSWITCHER_GROUP;
     }
@@ -248,6 +266,13 @@ export class WorldSwitcher {
             return false;
         }
         return true;
+    }
+
+    /** As pressing that world's row: nothing while the switcher isn't open. */
+    pressWorld(number: number): void {
+        if (!this.isOpen()) return;
+        this.host.playSound(SOUND_INTERFACE_CLICK);
+        this.switchTo(number);
     }
 
     private switchTo(number: number): void {

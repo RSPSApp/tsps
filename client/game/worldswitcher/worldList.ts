@@ -19,6 +19,10 @@ export interface SwitcherWorld {
     location: number;
     population: number;
     host: string;
+    /** The name alone, without what `activity` says before it. */
+    name: string;
+    /** It was asked how it is, and didn't answer. */
+    offline: boolean;
     /** Its place in the client's server list; -1 for the world we are on when the list lacks it. */
     index: number;
 }
@@ -164,6 +168,8 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
             location: worldLocation(server.location, server.name),
             population: typeof server.playerCount === "number" && server.playerCount >= 0 ? server.playerCount : 0,
             host: server.address,
+            name: server.name,
+            offline,
             index,
         });
     });
@@ -172,6 +178,8 @@ export function switcherWorlds(servers: ServerListEntry[], current: CurrentServe
             id: currentNumber,
             properties: currentProperties,
             activity: current.serverName || current.serverAddress,
+            name: current.serverName || current.serverAddress,
+            offline: false,
             location: worldLocation(undefined, current.serverName),
             population: 0,
             host: current.serverAddress,

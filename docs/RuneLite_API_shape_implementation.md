@@ -680,6 +680,16 @@ startUp() {
   - **Different from RuneLite:** the point stays inside the scene, and goes back to the player when they leave it. The server isn't told that Escape ended it.
 - **Also new:** `getVarps()` is the live list, and `setCameraShakeDisabled()` turns the server's camera shake off.
 
+### 4.36 Worlds
+
+- **The list:** `WorldService.getWorlds()` has the World Switcher's own worlds, by number. A world's activity is its name, and `getPlayers()` is -1 for one that doesn't answer and 0 for one that doesn't say. Null until the first answers are in.
+  - Asking every world opens a connection to each. That is done once a plugin injects the service, and again only when a list over ten minutes old is read in the game. RuneLite asks every ten minutes.
+  - `getRegion()` is null for a place we don't know. Canada, the Netherlands, Sweden and Finland are ours.
+  - A deployment that hides the world list has only the player's own world in it.
+- **Hopping:** `openWorldHopper()` opens the World Switcher, and `hopToWorld()` presses a world's row in it, so the player is asked first unless they turned that off. `changeWorld()` chooses a world on the login screen.
+  - **Different from RuneLite:** these go by the world's number, and only to a world on the list. An address a plugin fills in does nothing.
+- **Icons over heads:** `player.getOverheadIcon()` is the prayer, `npc.getOverheadArchiveIds()` and `getOverheadSpriteIds()` the sprites.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

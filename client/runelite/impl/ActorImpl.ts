@@ -4,6 +4,7 @@ import type { Actor, ActorSpotAnim, NPC, NPCComposition, Player, Point, WorldVie
 import { LocalPoint } from "@runelite/api/coords/LocalPoint";
 import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { WorldPoint } from "@runelite/api/coords/WorldPoint";
+import { HeadIcon } from "@runelite/api/HeadIcon";
 import type { KitType } from "@runelite/api/kit/KitType";
 import type { Model } from "@runelite/api/Model";
 import { Perspective, type PerspectiveClient } from "@runelite/api/Perspective";
@@ -13,6 +14,7 @@ import { baseNpcTypeId } from "../../custom/npcs/NpcModelOverrideRegistry";
 import type { OsrsClient } from "../../game/OsrsClient";
 import { npcFootprint, playerFootprint } from "../../game/scene/ActorFootprint";
 import { playerHeightOffset } from "../../game/scene/ActorHeight";
+import { shownNpcHeadIcons } from "../../game/sync/NpcHeadIcons";
 import type { PlayerAppearance } from "../../rs/config/player/PlayerAppearance";
 import type { NpcType } from "../../rs/config/npctype/NpcType";
 import { listHasPlayer } from "../../rs/cs2/SocialSort";
@@ -32,6 +34,7 @@ const KEPT = [
     "getFootprintSize", "getGraphic", "getSpotAnims", "getHealthRatio",
     "getHealthScale", "getOverheadText", "getOverheadCycle", "getLogicalHeight", "getSize", "getId", "getIndex", "getComposition",
     "getTeam", "getPlayerComposition", "isFriend", "isFriendsChatMember", "isClanMember",
+    "getOverheadIcon", "getOverheadArchiveIds", "getOverheadSpriteIds",
 ] as const;
 
 /** The store methods NPCs and players share. */
@@ -345,6 +348,18 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
     }
 
     /** The form the player's varbits give it. None while they hide it. */
+    getOverheadArchiveIds(): number[] | null {
+        return this.overheadIcons()?.map((icon) => icon.archiveId) ?? null;
+    }
+
+    getOverheadSpriteIds(): number[] | null {
+        return this.overheadIcons()?.map((icon) => icon.spriteId) ?? null;
+    }
+
+    private overheadIcons() {
+        return shownNpcHeadIcons(this.client.npcHeadIcons?.get(this.serverId()), this.shownType());
+    }
+
     private shownType(): NpcType | undefined {
         const type = this.baseType();
         return type?.transforms ? type.transform(this.client.varManager, this.client.npcTypeLoader) : type;
@@ -453,6 +468,11 @@ export class PlayerImpl extends ActorImpl implements Player {
     getLogicalHeight(): number {
         const tiles = this.store().getDefaultHeightTiles(this.slot);
         return tiles ? Math.round(tiles * 128) : DEFAULT_HEIGHT;
+    }
+
+    getOverheadIcon(): HeadIcon | null {
+        const icon = this.store().getHeadIconPrayer(this.slot);
+        return HeadIcon[icon] === undefined ? null : icon;
     }
 
     getAnimationHeightOffset(): number {

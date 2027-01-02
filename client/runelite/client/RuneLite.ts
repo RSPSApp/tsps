@@ -76,6 +76,7 @@ import { ServerContentPlugin } from "../../content/Plugins";
 import { widgetItemsIn } from "../impl/WidgetItems";
 import { GameEventManager } from "./util/GameEventManager";
 import { LootManager } from "./game/LootManager";
+import { WorldService } from "./game/WorldService";
 import { ChatCommandManager } from "./chat/ChatCommandManager";
 import { DrawManager } from "./ui/DrawManager";
 import { ImageCapture } from "./util/ImageCapture";
@@ -270,6 +271,7 @@ export class RuneLite {
         injector.provide(NPCManager, new NPCManager(this.client));
         injector.provide(GameEventManager, new GameEventManager(this.client, this.clientThread));
         injector.provide(ChatMessageManager, this.chatMessageManager);
+        injector.provideLazy(WorldService, () => new WorldService(this.client.worldSwitcher, () => this.client.isLoggedIn()));
         injector.provideLazy(ChatCommandManager, () => new ChatCommandManager(this.eventBus));
         injector.provide(DrawManager, this.drawManager);
         injector.provide(RenderCallbackManager, this.renderCallbackManager);

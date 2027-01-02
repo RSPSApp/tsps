@@ -13,10 +13,6 @@
  },
  "pages": {
   "A Kingdom Divided": {
-   "account": {
-    "On members worlds:": 1,
-    "On non-members worlds:": 1
-   },
    "state": {
     "If the player is not at Land's End:": 1,
     "If the player is not at Port Piscarilius:": 1,
@@ -134,12 +130,6 @@
     "If the player has partially completed Dragon Slayer II:": 1,
     "If the player has released Galvek:": 1,
     "If the player has the requirements for Dragon Slayer II:": 1
-   }
-  },
-  "Alek Constantine": {
-   "quest": {
-    "After The Blood Moon Rises:": 1,
-    "Before The Blood Moon Rises:": 1
    }
   },
   "Alexandra": {
@@ -391,11 +381,6 @@
   "Aurelia": {
    "chat": {
     "If Aurelia is distracting a wealthy citizen while being talked to": 1
-   }
-  },
-  "Aya": {
-   "quest": {
-    "During While Guthix Sleeps:": 1
    }
   },
   "Baba Yaga": {
@@ -700,12 +685,6 @@
     "If the player has not met the 85 Smithing requirement before:": 1
    }
   },
-  "Bob Barter (herbs)": {
-   "account": {
-    "If the player is on a free-to-play world:": 1,
-    "If the player is on a members world:": 1
-   }
-  },
   "Bologa": {
    "own": {
     "If the player has at least level 50 Prayer while wearing a Zamorakian item and having 75,000 coins:": 1,
@@ -716,12 +695,6 @@
    }
   },
   "Bone Voyage": {
-   "quest": {
-    "After completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure:": 1
-   },
    "state": {
     "If the player does not own the ship used during Dragon Slayer:": 1,
     "If the player owns the ship used during Dragon Slayer:": 1
@@ -730,8 +703,7 @@
   "Border Guard (Varlamore)": {
    "quest": {
     "If the player has completed Children of the Sun, and visited Varlamore:": 1,
-    "If the player has completed Children of the Sun, but has not travelled to Varlamore with Regulus Cento:": 1,
-    "If the player has not completed Children of the Sun:": 1
+    "If the player has completed Children of the Sun, but has not travelled to Varlamore with Regulus Cento:": 1
    },
    "state": {
     "If the player has not yet visited Varlamore:": 1
@@ -864,22 +836,11 @@
     "When given another clue scroll:": 1
    }
   },
-  "Caninelle Draynar": {
-   "quest": {
-    "After The Blood Moon Rises:": 2,
-    "Before The Blood Moon Rises:": 2
-   }
-  },
   "Capt' Arnav": {
    "scene": {
     "If the player does not respond in time:": 1,
     "Upon spawning in for the player:": 1,
     "While waiting for a response by the player:": 1
-   }
-  },
-  "Captain": {
-   "skill": {
-    "If the player has level 31 Thieving or higher:": 1
    }
   },
   "Captain Bleemadge": {
@@ -1164,22 +1125,10 @@
     "If the player has a Jagex Account, but does not have a bank PIN:": 1
    }
   },
-  "Crimsonette van Marr": {
-   "quest": {
-    "After The Blood Moon Rises:": 1,
-    "Before The Blood Moon Rises:": 1
-   }
-  },
   "Current duck": {
    "scene": {
     "Periodically, while at the end of the current:": 1,
     "Periodically, while tracking the current:": 1
-   }
-  },
-  "Daer Krand": {
-   "skill": {
-    "If the player does not have 99 Herblore:": 1,
-    "If the player has 99 Herblore:": 1
    }
   },
   "Daga": {
@@ -1276,9 +1225,6 @@
     "If the player does not have a second bedroom with a bed:": 1,
     "If the player has a servant already:": 1,
     "If the player has the above conditions met and the player doesn't have a servant:": 1
-   },
-   "skill": {
-    "If the player does not have at least 50 Construction:": 1
    }
   },
   "Demon butler (Butler's Bell)": {
@@ -1311,9 +1257,6 @@
     "If the term is valid and accessible:": 1,
     "If the term is valid but inaccessible, or if the player searches for the term \"Frostenhorn\" before Dr Banikan does:": 1
    },
-   "quest": {
-    "If the player has completed Desert Treasure II - The Fallen Empire:": 1
-   },
    "state": {
     "If the player has informed Sedridor of the Stone of Jas:": 1,
     "If the player has not previously informed Sedridor of the Stone of Jas following Desert Treasure II - The Fallen Empire:": 1
@@ -1339,11 +1282,6 @@
    },
    "chat": {
     "If the player had talked to Keith in the past:": 1
-   }
-  },
-  "Dockmaster": {
-   "skill": {
-    "If the player does not have at least 30 Crafting:": 1
    }
   },
   "Dodgy Squire": {
@@ -1490,12 +1428,6 @@
     "If the player has enough money:": 1
    }
   },
-  "Dusty Aliv": {
-   "quest": {
-    "If the player does not have dust devils as a slayer task:": 1,
-    "If the player has dust devils as a slayer task:": 1
-   }
-  },
   "Dwarf Cannon": {
    "scene": {
     "If all the railing are fixed:": 1,
@@ -1591,7 +1523,6 @@
   },
   "Elven Scout": {
    "quest": {
-    "After Song of the Elves:": 1,
     "During the Underground Pass battle segment of Song of the Elves:": 1
    }
   },
@@ -1655,12 +1586,6 @@
    "scene": {
     "If the player fails the interrogation:": 1,
     "If the player is successful with the interrogation:": 1
-   }
-  },
-  "Eve": {
-   "quest": {
-    "If the player does not have blue dragons as a slayer task:": 1,
-    "If the player has blue dragons as a slayer task:": 1
    }
   },
   "Evil Bob": {
@@ -1762,18 +1687,6 @@
     "If the player ran out of time:": 1
    }
   },
-  "Ferryman Sathwood": {
-   "skill": {
-    "If the player has not spoken to Captain Pudi with level 35 Fishing:": 2,
-    "If the player has spoken to Captain Pudi with level 35 Fishing:": 2
-   },
-   "account": {
-    "If the player is not on a free-to-play world, and has level 35 Fishing:": 1,
-    "If the player is not on a free-to-play world, but does not have level 35 Fishing:": 1,
-    "If the player is not on a free-to-play world:": 3,
-    "If the player is on a free-to-play world:": 4
-   }
-  },
   "First Mate Deri": {
    "scene": {
     "As soon as the mission begins:": 1,
@@ -1800,12 +1713,6 @@
     "If Tempoross uses the lightning attack:": 1,
     "If the nearby totem pole has been damaged from the wave attack:": 1,
     "Throughout the mission:": 1
-   }
-  },
-  "Fisherman (Port Piscarilius)": {
-   "skill": {
-    "If the player does not have level 82 Fishing:": 1,
-    "If the player has level 82 Fishing:": 1
    }
   },
   "Fishing Contest": {
@@ -1901,19 +1808,8 @@
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
     "If the player sided with the cultists in Hazeel Cult:": 2
    },
-   "skill": {
-    "If the player has 80 or more quest points:": 1,
-    "If the player has less than 80 quest points:": 1
-   },
    "state": {
     "(If the player with the Guardians of Armadyl:)": 1
-   }
-  },
-  "Garth (Theatre of Blood)": {
-   "quest": {
-    "After completing A Taste of Hope:": 1,
-    "After completing Sins of the Father:": 1,
-    "Before completing A Taste of Hope:": 1
    }
   },
   "Gatekeeper": {
@@ -2160,12 +2056,6 @@
     "If the player's lap counter is on:": 1
    }
   },
-  "Grigor Rasputin": {
-   "quest": {
-    "After The Blood Moon Rises:": 1,
-    "Before The Blood Moon Rises:": 1
-   }
-  },
   "Group Ironman tutor": {
    "state": {
     "If the player is not the group's leader:": 1,
@@ -2331,12 +2221,6 @@
     "Ore item request:": 1
    }
   },
-  "Hieve": {
-   "quest": {
-    "If the player does not have bronze, iron or steel dragons as a slayer task:": 1,
-    "If the player has bronze, iron or steel dragons as a slayer task:": 1
-   }
-  },
   "Historian Aldo": {
    "scene": {
     "If the player does not have Scurrius' spine:": 1,
@@ -2377,9 +2261,6 @@
    "refused": {
     "With an unconscious broav:": 1,
     "Without an unconscious broav:": 1
-   },
-   "quest": {
-    "After While Guthix Sleeps:": 1
    }
   },
   "Huntmaster Gilman (Novice)": {
@@ -2468,7 +2349,6 @@
     "If the player has completed The Dig Site quest, but has not helped with the exhibit:": 1,
     "If the player has completed at least one display case:": 1,
     "If the player has completed timeline exhibit:": 1,
-    "If the player has not completed The Dig Site quest:": 1,
     "If the player has over 150 Kudos, and has claimed the previous rewards:": 1,
     "If the player has over 150 Kudos, but has not claimed any of the previous rewards:": 1
    },
@@ -2514,14 +2394,6 @@
     "Sometimes the following dialogue is also added:": 1
    }
   },
-  "Jack Seagull": {
-   "quest": {
-    "After completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure:": 1
-   }
-  },
   "Jacky Jester": {
    "scene": {
     "When Jacky Jester is banished:": 1,
@@ -2542,7 +2414,6 @@
   },
   "Jatziri, Teoki of Ralos": {
    "quest": {
-    "Having completed The Final Dawn:": 1,
     "Having completed Twilight's Promise but not The Heart of Darkness:": 1
    },
    "skill": {
@@ -2619,9 +2490,6 @@
    "items": {
     "If the player doesn't have enough coins:": 1
    },
-   "skill": {
-    "If the player has 99 Sailing:": 1
-   },
    "state": {
     "After choosing a boat:": 1,
     "If the player's chosen boat has items in cargo:": 2,
@@ -2653,12 +2521,6 @@
     "With enough coins and inventory space:": 1,
     "Without enough coins:": 1,
     "Without enough inventory space:": 1
-   }
-  },
-  "Karl": {
-   "quest": {
-    "After The Giant Dwarf:": 1,
-    "During The Giant Dwarf:": 1
    }
   },
   "Kelyn": {
@@ -2764,9 +2626,6 @@
    }
   },
   "Kuradal": {
-   "quest": {
-    "During While Guthix Sleeps:": 1
-   },
    "items": {
     "If the player has not read Duradel's notes and it is not in their possession:": 1,
     "If the player has sufficient inventory space:": 1
@@ -2920,11 +2779,6 @@
     "If the player has completed the Wilderness Elite Diary, and noted lava dragon bones is enabled:": 1
    }
   },
-  "Librarian": {
-   "quest": {
-    "After completion of Between a Rock...": 1
-   }
-  },
   "Lieve McCracken": {
    "refused": {
     "If the player has 10 or more kraken tentacles stored with Lieve McCracken:": 1,
@@ -2946,25 +2800,9 @@
     "If the player doesn't have at least 500,000 coins in the coffer:": 1
    }
   },
-  "Litlihui, Teoki of Ralos": {
-   "skill": {
-    "If the player has full hitpoints:": 1
-   },
-   "account": {
-    "If the player is on a PvP world:": 1
-   }
-  },
   "Logosia": {
    "scene": {
     "With a full inventory:": 1
-   }
-  },
-  "Longbow Ben": {
-   "quest": {
-    "After completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure:": 1
    }
   },
   "Lost wooden crate": {
@@ -3096,11 +2934,6 @@
     "If the player has 100 Hallowed marks in their inventory:": 1
    }
   },
-  "Man (level 4)": {
-   "quest": {
-    "During Plague City": 1
-   }
-  },
   "Marisi": {
    "quest": {
     "If {{SCP|Quest}}Fairytale I has been started but not completed:": 1
@@ -3195,11 +3028,6 @@
    },
    "state": {
     "If the player already placed a bet:": 1
-   }
-  },
-  "Mernik": {
-   "quest": {
-    "After Another Slice of H.A.M.": 1
    }
   },
   "Messenger": {
@@ -3381,13 +3209,7 @@
   "Mysterious Stranger (dog)": {
    "scene": {
     "If the player doesn't have a dog with them:": 1,
-    "If the player has a dog with them:": 1,
-    "If the player has completed The Blood Moon Rises:": 2,
-    "If the player has not completed The Blood Moon Rises:": 2
-   },
-   "quest": {
-    "If the player has completed The Blood Moon Rises:": 1,
-    "If the player has not completed The Blood Moon Rises:": 1
+    "If the player has a dog with them:": 1
    },
    "state": {
     "If the player doesn't have a dog with them:": 1,
@@ -3563,13 +3385,6 @@
   },
   "Oswald": {
    "quest": {
-    "If A Kingdom Divided has not been started:": 1,
-    "If Client of Kourend has not been started:": 1,
-    "If Tale of the Righteous has not been started:": 1,
-    "If The Ascent of Arceuus has not been started:": 1,
-    "If The Depths of Despair has not been started:": 1,
-    "If The Forsaken Tower has not been started:": 1,
-    "If The Queen of Thieves has not been started:": 1,
     "If all quests above have been completed:": 1
    }
   },
@@ -3680,12 +3495,6 @@
     "Otherwise:": 1
    }
   },
-  "Poison Salesman": {
-   "quest": {
-    "After Murder Mystery": 1,
-    "After The Fremennik Trials": 1
-   }
-  },
   "Porkai": {
    "refused": {
     "If they're already holding onto an axe:": 1,
@@ -3699,15 +3508,6 @@
     "If the player has no active tasks:": 1,
     "If the player has no completed port tasks:": 1,
     "If the player has one or more active tasks:": 1
-   }
-  },
-  "Prayer tutor": {
-   "skill": {
-    "If the player has 99 prayer:": 1
-   },
-   "account": {
-    "If the player is a member:": 2,
-    "If the player is not a member:": 1
    }
   },
   "Priest in Peril": {
@@ -3797,13 +3597,6 @@
   },
   "Rassain": {
    "quest": {
-    "If A Kingdom Divided has not been started:": 1,
-    "If Client of Kourend has not been started:": 1,
-    "If Tale of the Righteous has not been started:": 1,
-    "If The Ascent of Arceuus has not been started:": 1,
-    "If The Depths of Despair has not been started:": 1,
-    "If The Forsaken Tower has not been started:": 1,
-    "If The Queen of Thieves has not been started:": 1,
     "If all quests above have been completed:": 1
    }
   },
@@ -3869,9 +3662,6 @@
     "If the player has at least one inventory space for a reward:": 1,
     "If the player has no inventory space for a reward:": 1
    },
-   "skill": {
-    "If the player's combat level is less than 10.": 1
-   },
    "chat": {
     "If talking to Reldo for the first time ever:": 1
    },
@@ -3894,13 +3684,6 @@
   },
   "Richard (Hosidius)": {
    "quest": {
-    "If A Kingdom Divided has not been started:": 1,
-    "If Client of Kourend has not been started:": 1,
-    "If Tale of the Righteous has not been started:": 1,
-    "If The Ascent of Arceuus has not been started:": 1,
-    "If The Depths of Despair has not been started:": 1,
-    "If The Forsaken Tower has not been started:": 1,
-    "If The Queen of Thieves has not been started:": 1,
     "If all quests above have been completed:": 1
    }
   },
@@ -3919,12 +3702,6 @@
     "While waiting for a response by the player:": 1
    }
   },
-  "Roavar": {
-   "quest": {
-    "After The Blood Moon Rises:": 1,
-    "Before The Blood Moon Rises:": 1
-   }
-  },
   "Rogue Trader": {
    "refused": {
     "If the player has completed Icthlarin's Little Helper:": 1,
@@ -3941,11 +3718,6 @@
    },
    "chat": {
     "First time:": 2
-   }
-  },
-  "Rokuh": {
-   "quest": {
-    "After Spirits of the Elid:": 1
    }
   },
   "Rolayne Twickit (hard)": {
@@ -4108,8 +3880,6 @@
     "If the player does not have a security book:": 1
    },
    "account": {
-    "If the player does not have a Bank PIN:": 1,
-    "If the player has a Bank PIN:": 1,
     "If the player's account is attached to a Jagex Account:": 1,
     "If the player's account is not attached to a Jagex Account:": 1
    }
@@ -4188,13 +3958,6 @@
   },
   "Sheryl": {
    "quest": {
-    "If A Kingdom Divided has not been started:": 1,
-    "If Client of Kourend has not been started:": 1,
-    "If Tale of the Righteous has not been started:": 1,
-    "If The Ascent of Arceuus has not been started:": 1,
-    "If The Depths of Despair has not been started:": 1,
-    "If The Forsaken Tower has not been started:": 1,
-    "If The Queen of Thieves has not been started:": 1,
     "If all quests above have been completed:": 1
    }
   },
@@ -4476,11 +4239,6 @@
     "If the player is wearing either Builder's boots or Carpenter's boots:": 1
    }
   },
-  "Shop keeper (Al Kharid)": {
-   "quest": {
-    "During Family Crest:": 1
-   }
-  },
   "Shop keeper (Fossil Island)": {
    "items": {
     "If the player doesn't have a Fossil island note book in their inventory or bank, or stored in their grave, Death's Office or an item retrieval service:": 1
@@ -4525,17 +4283,6 @@
    "refused": {
     "If the player doesn't have enough money:": 1,
     "If the player has enough money:": 1
-   },
-   "quest": {
-    "If the player has completed Cook's Assistant, Rune Mysteries, Sheep Shearer and The Restless Ghost:": 1,
-    "If the player has completed Ghosts Ahoy, Shades of Mort'ton, Creature of Fenkenstrain, and Haunted Mine:": 1,
-    "If the player has completed Merlin's Crystal and Holy Grail:": 1,
-    "If the player has completed Pirate's Treasure, Shilo Village, and Tai Bwo Wannai Trio:": 1,
-    "If the player has completed Plague City:": 1,
-    "If the player has completed Prince Ali Rescue, The Tourist Trap, The Feud, and The Golem:": 1,
-    "If the player has completed Roving Elves:": 1,
-    "If the player has completed The Giant Dwarf:": 1,
-    "If the player has completed Throne of Miscellania:": 1
    }
   },
   "Sir Tiffy Cashien": {
@@ -4575,12 +4322,6 @@
    "refused": {
     "If the player does not have cider in their inventory:": 1,
     "If the player has cider in their inventory:": 1
-   }
-  },
-  "Slieve": {
-   "quest": {
-    "If the player does not have black dragons as a slayer task:": 1,
-    "If the player has black dragons as a slayer task:": 1
    }
   },
   "Smiddi Ryak (hard)": {
@@ -4637,9 +4378,6 @@
    }
   },
   "Solztun": {
-   "quest": {
-    "If the player has not completed The Restless Ghost:": 1
-   },
    "items": {
     "If the player is not wearing an amulet of ghostspeak:": 1,
     "If the player is wearing an amulet of ghostspeak:": 1
@@ -4701,12 +4439,6 @@
     "If the player does not satisfy all three conditions:": 1
    }
   },
-  "Steve": {
-   "quest": {
-    "After Monkey Madness II:": 1,
-    "During Monkey Madness II:": 1
-   }
-  },
   "Stray dog (pumpkin costume)": {
    "account": {
     "In 2024:": 1,
@@ -4730,9 +4462,7 @@
   "Supreme Commander": {
    "quest": {
     "After completing Between a Rock... and Forgettable Tale... (?):": 1,
-    "After completing Forgettable Tale... (?):": 1,
-    "After completing The Giant Dwarf:": 1,
-    "Before completing The Giant Dwarf:": 1
+    "After completing Forgettable Tale... (?):": 1
    }
   },
   "Swan Song": {
@@ -4845,12 +4575,6 @@
     "If Tenoch is the traitor:": 2
    }
   },
-  "The Ascent of Arceuus": {
-   "quest": {
-    "If the player has completed The Queen of Thieves:": 1,
-    "If the player has not completed The Queen of Thieves:": 1
-   }
-  },
   "The Blood Moon Rises": {
    "scene": {
     "After making blisterwood stakes:": 1,
@@ -4912,9 +4636,6 @@
     "Otherwise:": 10,
     "Without enough gold:": 2,
     "Without two empty inventory spaces:": 2
-   },
-   "skill": {
-    "If the player has a combat level less than 40:": 1
    }
   },
   "The Final Dawn": {
@@ -4999,9 +4720,6 @@
   "The Knight's Sword": {
    "scene": {
     "If the player has a redberry pie:": 5
-   },
-   "quest": {
-    "If the player has not started Shield of Arrav:": 1
    },
    "items": {
     "If the player has a redberry pie:": 2
@@ -5115,24 +4833,10 @@
     "If the player does not have the requirements to start The Queen of Thieves:": 1
    }
   },
-  "Torrcs": {
-   "quest": {
-    "After the completed The Dig Site quest:": 1,
-    "If the player has not completed The Dig Site quest:": 1
-   }
-  },
   "Torrell": {
    "state": {
     "If the player has already paid for the crop.": 1,
     "If the player has no crops planted.": 1
-   }
-  },
-  "Tower Advisor": {
-   "skill": {
-    "If the player's Ranged level is 50 or lower:": 1,
-    "If the player's Ranged level is 71 or higher:": 1,
-    "If the player's Ranged level is between 51 and 60:": 1,
-    "If the player's Ranged level is between 61 and 70:": 1
    }
   },
   "Trader Stan": {
@@ -5230,11 +4934,6 @@
     "If the player doesn't have the requirements to start the quest:": 1
    }
   },
-  "Utrec": {
-   "skill": {
-    "If the player has under level 50 Construction:": 1
-   }
-  },
   "Valantay Eppel (medium)": {
    "own": {
     "After The Blood Moon Rises:": 1,
@@ -5290,9 +4989,6 @@
     "If you correctly guess all three items:": 1,
     "If you do not have appropriate diving gear equipped:": 1
    },
-   "skill": {
-    "If the player is below 38 Sailing:": 1
-   },
    "chat": {
     "If you answer incorrectly:": 1
    }
@@ -5305,12 +5001,6 @@
   "Vineyard foreman": {
    "quest": {
     "If the player has worked at Luthas' banana plantation in Karamja before:": 1
-   }
-  },
-  "Vormar Vakan": {
-   "quest": {
-    "After The Blood Moon Rises:": 1,
-    "Before The Blood Moon Rises:": 1
    }
   },
   "Vyrewatch": {
@@ -5412,10 +5102,6 @@
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
     "If the player sided with the cultists in Hazeel Cult:": 2
    },
-   "skill": {
-    "If the player has 80 or more quest points:": 1,
-    "If the player has less than 80 quest points:": 1
-   },
    "state": {
     "(If the player with the Guardians of Armadyl:)": 1
    }
@@ -5430,11 +5116,6 @@
    "scene": {
     "If the player does not have the supplies:": 5,
     "If the player has the supplies:": 5
-   }
-  },
-  "Woman (East Ardougne)": {
-   "quest": {
-    "After Song of the Elves:": 1
    }
   },
   "Woman-at-arms (hard)": {
@@ -5481,14 +5162,6 @@
     "If the player has not already talked to Fabia:": 1
    }
   },
-  "Xopanatl, Teoki of Ralos": {
-   "skill": {
-    "If the player has full hitpoints:": 1
-   },
-   "account": {
-    "If the player is on a PvP world:": 1
-   }
-  },
   "Yama": {
    "scene": {
     "If Yama has been defeated at least 100 times:": 1,
@@ -5505,14 +5178,6 @@
    },
    "state": {
     "If the coffer is already empty:": 1
-   }
-  },
-  "Yolotli, Teoki of Ralos": {
-   "skill": {
-    "If the player has full hitpoints:": 1
-   },
-   "account": {
-    "If the player is on a PvP world:": 1
    }
   },
   "Zaff": {

@@ -108,7 +108,7 @@ export const VARP_DESKTOP_TILE_HIGHLIGHT_SETTINGS = 2856;
 export const VARBIT_WORLDSWITCHER_DISABLE_CONFIRMATION = 4100;
 /** "Scroll wheel can change zoom distance": %camera_zoom_mouse_disabled, 1 stops the wheel (row 13). */
 export const VARBIT_CAMERA_ZOOM_MOUSE_DISABLED = 6357;
-/** "Minimenu long-press time": varp 3417 bits 4-13, milliseconds. 0 keeps the 450 ms default. */
+/** "Minimenu long-press time": varp 3417 bits 4-13, milliseconds. 0 keeps the 300 ms default. */
 export const VARBIT_MINIMENU_LONG_PRESS = 13835;
 
 /**

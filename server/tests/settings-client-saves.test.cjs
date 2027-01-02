@@ -238,6 +238,53 @@ test('Anti Drag - Delay closed without an answer clears the chatbox flags and ke
   assert.equal(login(p.attributes).getPacketSender().getVarbit(DELAY), 0);
 });
 
+const LongPressTime = require('../plugins/interface/MinimenuLongPressTime.plugin')._test;
+const LONG_PRESS = 13835;
+const DRAG_HAPTIC_OFF = 13832;
+
+/** Clicks the long-press row through Settings and gives what the prompt asked with. */
+function askLongPress(p) {
+  const asked = {};
+  p.setEnteredAmountAction = (action) => { asked.action = action; };
+  p.getPacketSender().sendEnterAmountPrompt = (text) => { asked.prompt = text; };
+  LongPressTime.setApi({ emitCustomEvent: (name, request) => { for (const fn of events.get(name) ?? []) fn(request); } });
+  const clicked = [...(events.get('settings:setting-clicked') ?? []), LongPressTime.settingClicked];
+  events.set('settings:setting-clicked', clicked);
+  try {
+    assert.equal(click(p, 233), true);
+  } finally {
+    events.set('settings:setting-clicked', clicked.slice(0, -1));
+  }
+  return asked;
+}
+
+test('Minimenu long-press time is 300 ms until chosen, and keeps a time from 100 to 1000 ms', () => {
+  assert.equal(login().getPacketSender().getVarbit(LONG_PRESS), 300, 'sent at login, as live does');
+  // The live mobile client: outside the limits it becomes the lowest or the highest.
+  for (const [answer, ms] of [[700, 700], [100, 100], [1000, 1000], [0, 100], [1, 100], [99, 100], [1001, 1000], [1023, 1000], [1024, 1000], [5000, 1000], [2147483647, 1000]]) {
+    const p = login();
+    p.getPacketSender().sendVarbit(DRAG_HAPTIC_OFF, 1);
+    const { action, prompt } = askLongPress(p);
+    assert.equal(prompt, 'Set minimenu long-press time in milliseconds (Min: 100, Max: 1000):');
+    action.execute(answer);
+    assert.equal(p.getPacketSender().getVarbit(LONG_PRESS), ms, `${answer} ms`);
+    assert.equal(p.getPacketSender().getVarbit(DRAG_HAPTIC_OFF), 1, 'the vibration rows on its varp stay');
+    assert.equal(login(p.attributes).getPacketSender().getVarbit(LONG_PRESS), ms, `${answer} ms is restored at login`);
+  }
+});
+
+test('Minimenu long-press time closed without an answer clears the chatbox flags and keeps the time', () => {
+  const p = login();
+  askLongPress(p).action.execute(700);
+  const { action } = askLongPress(p);
+  assert.equal(p.getPacketSender().getVarbit(16075), 1);
+  assert.equal(p.getPacketSender().getVarbit(12393), 1);
+  action.cancel();
+  assert.equal(p.getPacketSender().getVarbit(16075), 0);
+  assert.equal(p.getPacketSender().getVarbit(12393), 0);
+  assert.equal(login(p.attributes).getPacketSender().getVarbit(LONG_PRESS), 700);
+});
+
 test('Anti Drag enable and disable keys store the key code the cache reads back as the option', () => {
   // Script 3962 shows the option enum 4302 maps the varbit's key code to.
   const optionOf = new Map([...CacheDefinitions.getEnumValues(KEY_OPTIONS_ENUM)].map(([key, option]) => [Number(option), Number(key)]));

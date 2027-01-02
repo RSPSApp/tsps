@@ -195,9 +195,9 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
 - **Login text:** the mobile client draws the title scene 1:1 whenever the login box fits at that
   size (every landscape phone from 332 CSS px high). It used to draw it at about 0.85 and enlarge
   the result to the screen's pixels, which left the bitmap fonts soft.
-- **Long-press:** a still finger opens the minimenu after 600 ms (was 450), unless the All Settings
-  long-press row holds another time. Ours: the 600 comes from reading the mobile client, not from
-  a capture.
+- **Long-press:** a still finger opens the minimenu after 300 ms, unless the player chose another
+  time in All Settings ("Minimenu long-press time", 100 to 1000 ms). 300 is what live sends at login
+  ([settings.md](settings.md)).
 - **Haptics** (`game/input/Haptics.ts`): the cache's settings script 4618 writes game options 2-5
   from varbits 13831-13834 (on op, on drag, on minimenu open: on unless disabled; on minimenu
   entry hover: off unless enabled). A finger that interacts with the world (an op, a targeted

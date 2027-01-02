@@ -151,6 +151,7 @@
     "230": { "name": "Vibrate on drag", "varbit": 13832 },
     "231": { "name": "Vibrate when minimenu opens", "varbit": 13833 },
     "232": { "name": "Vibrate when hovering over minimenu entries", "varbit": 13834 },
+    "233": { "name": "Minimenu long-press time", "varbit": 13835, "default": 300 },
     "234": { "name": "Examine price info - Grand Exchange", "varbit": 13826, "default": 1 },
     "235": { "name": "Examine price info - Alchemy", "varbit": 13827, "default": 1 },
     "236": { "name": "Anti Drag - Delay", "varbit": 13830 },

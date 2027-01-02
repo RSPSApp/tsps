@@ -60,11 +60,6 @@ function lastAsTalk(player, request) {
   const task = new (class extends Task {
     constructor() { super(1, hold, false); }
     execute() { check(player); }
-    // Stopped by anything else (a server stop): nothing would watch the talk any more.
-    stop() {
-      super.stop();
-      if (hold.talk?.task === task) letGo({ player });
-    }
   })();
   hold.talk = { owner, cancel: request.cancel, serial: player.getTeleportSerial?.(), task };
   TaskManager.submit(task);

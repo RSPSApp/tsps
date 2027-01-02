@@ -1,0 +1,26 @@
+{
+  "item": "Minigames/Giants' Foundry",
+  "note": "2027-01-01, branch fix/pact-league-tasks-followup: drinking Kovac's grog sends its two lines as spam messages and plays sound 2401, as recorded (rsprox.net 1659 t139). Verified by server/tests/giants-foundry-rewards.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-and-rewards",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1659",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-23",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Drinking Kovac's grog: two spam lines, sequence 829, sound 2401, a beer glass, and the Attack, Ranged, Magic and Smithing changes, all on one tick (t139)."
+            ],
+            "excerptRef": "https://rsprox.net/download/1659"
+          }
+        ]
+      }
+    ]
+  }
+}

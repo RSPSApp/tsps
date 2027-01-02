@@ -142,16 +142,18 @@ test("712c716e t1613-1660: three clicks on a door get 'what's the rush?', the fo
   assert.deepEqual(at(f), [3623, 3224, 0], "nobody has moved");
 });
 
-test("with no way to the vyre's side the player stays and it comes to theirs just before the bite (not recorded)", async (t) => {
+test("with no way to the vyre's side the player stays and it lands at theirs, as before (not recorded)", async (t) => {
   const where = [3607, 3231, 0];
   const f = stopped(t, { stage: STAGE.COMPLETE, where, vyre: [3607, 3228, 0] });
   toMenu(f);
+  const landed = f.npc.getLocation();
+  assert.deepEqual([landed.getX(), landed.getY()], [3607, 3230], "with its walking form");
   await choose(f, "Okay, have a bite. (Offer a blood tithe).");
   const said = f.messages.length;
   tithed(f, {});
   assert.deepEqual(at(f), where);
   const vyre = f.npc.getLocation();
-  assert.deepEqual([vyre.getX(), vyre.getY()], [3607, 3230], "beside the player, no longer on the tile it landed on");
+  assert.deepEqual([vyre.getX(), vyre.getY()], [3607, 3230]);
   assert.equal(f.messages.length, said, "without \"I can't reach that!\"");
 });
 
@@ -262,6 +264,20 @@ test("after a tithe or an escape no vyrewatch stops the player for 100 ticks in 
     notice(f);
     assert.equal(stops(), 2, "then they stop the player again");
   }
+});
+
+test("a player who leaves the town before the vyre has taken off is left alone for the same 100 ticks once back", async (t) => {
+  const f = stopped(t, { stage: STAGE.COMPLETE, where: [3612, 3205, 0], vyre: [3613, 3205, 0] });
+  toMenu(f);
+  await choose(f, "Okay, have a bite. (Offer a blood tithe).");
+  for (let i = 0; i < 15 && varbit(f, VARBIT.VAMP_HASSLE) !== 2; i++) tick(f);
+  f.player.moveTo(new h.core.Location(...RESPAWN));
+  tick(f, 20);
+  f.player.moveTo(new h.core.Location(3612, 3205, 0));
+  tick(f, 90);
+  assert.equal(varbit(f, VARBIT.VAMP_HASSLE), 2);
+  tick(f, 12);
+  assert.equal(varbit(f, VARBIT.VAMP_HASSLE), 0);
 });
 
 /** The ways out of a stop, each at every tick of it. */

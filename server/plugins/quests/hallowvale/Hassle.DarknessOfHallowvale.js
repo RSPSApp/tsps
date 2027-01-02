@@ -412,6 +412,8 @@ module.exports = function attachHassle(context) {
       if (encounters.get(p) !== encounter) return;
       common.anim(npc, -1);
       npc.setNpcTransformationId(encounter.form.walk);
+      // Ours, as before: no recorded stop has a player without a way to its side.
+      if (!core.PathFinder.reachedEntity(p, npc) && !sideOf(p, npc)) npc.moveTo(nearSide(npc, encounter.size, p));
       npc.setPositionToFace(p.getLocation().clone());
     });
     common.later(player, T.LINES, (p) => {
@@ -546,16 +548,18 @@ module.exports = function attachHassle(context) {
 
   /** The tile beside the vyre the player can walk to within WALK_UP steps, or null. */
   function sideOf(player, npc) {
+    const movement = player.getMovementQueue(), held = movement.isMovementBlocked();
+    movement.setBlockMovement(false); // no route is found for a player who is held
     core.PathFinder.calculateEntityRoute(player, npc);
-    const movement = player.getMovementQueue(), route = movement.pointsReturn().map((point) => point.position);
-    movement.reset();
+    const route = movement.pointsReturn().map((point) => point.position);
+    movement.reset().setBlockMovement(held);
     const steps = route.reduce((sum, tile, i) => sum + chebyshev(i ? route[i - 1] : player.getLocation(), tile), 0);
     return route.length && steps < T.WALK_UP && chebyshev(route.at(-1), npc.getLocation()) <= 1 ? route.at(-1) : null;
   }
 
   /**
-   * The bite (98a0c03b t2540-2557): up to the vyre, face to face, the bite, and 3 ticks on the 6 damage (Wiki). Ours: a player
-   * with no way to its side stays, and the vyre comes to theirs, as it did before the walk was added. No recording shows one.
+   * The bite (98a0c03b t2540-2557): up to the vyre, face to face, the bite, and 3 ticks on the 6 damage (Wiki). Ours: one who
+   * cannot walk now (frozen) is bitten all the same, and the vyre comes to them.
    */
   function tithe(player, encounter) {
     encounter.phase = "bite";

@@ -9,6 +9,7 @@
 //   recruit spot. With no crew slot free they "depart for the Pandemonium" instead, whatever
 //   the Wiki transcript says (live recruits Captain Siad to the boat; his transcript doesn't).
 const common = require("./Common.Crew");
+const { closeFade } = require("../../../world/AtmosphereOverlay");
 const { fade } = require("../SailingContent.Sailing");
 
 /** "You recruit X as a crew member." and where they go: to the boat, or the Pandemonium (Ada's names neither). */
@@ -105,6 +106,8 @@ function showRecruitment(player, text) {
   TaskManager.submit(new CountdownTask(player, FADE_TICKS, () => {
     if (player.getDialogueManager().getCurrent?.() !== waiting) return;
     fade(player, false, FADE_CYCLES);
+    // Closes with the box, and not before the second tick (rsprox 3461 t8741-8743).
+    closeFade(common.core(), player, 2, { withBox: true });
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
   }));
 }

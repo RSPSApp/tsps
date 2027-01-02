@@ -3,6 +3,8 @@ import {
     MAX_ACCOUNT_NAME_LENGTH,
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
+    PASSWORD_CHARACTERS,
+    PASSWORD_PATTERN,
 } from "../../common/authentication";
 import {
     getBrowserHostWorldConfig,
@@ -707,6 +709,9 @@ export class LoginState {
         if (this.password.length > MAX_PASSWORD_LENGTH) {
             return `Password must be no more than ${MAX_PASSWORD_LENGTH} characters.`;
         }
+        if (!PASSWORD_PATTERN.test(this.password)) {
+            return `Password can only have ${PASSWORD_CHARACTERS.join("\n")}`;
+        }
         return undefined;
     }
 
@@ -714,7 +719,9 @@ export class LoginState {
     showCredentialValidationError(): void {
         const message = this.getCredentialValidationMessage();
         if (message) {
-            this.setResponse("", message, "", "");
+            const lines = message.split("\n");
+            if (lines.length === 1) lines.unshift("");
+            this.setResponse(lines[0], lines[1], "", "");
         }
     }
 }

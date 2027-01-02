@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Roving Elves",
+  "note": "2027-01-02, branch fix/roving-elves-plant-hold: the enchanted seed planted on the tick the raised room's door lets the player in holds them for all four ticks. The door's own release, a tick later, took that hold too, so they could walk off while the crystal grew. The door now releases only the hold it took. Verified by server/tests/roving-elves-plant-hold.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/roving-elves-plant-hold.test.cjs"
+  ]
+}

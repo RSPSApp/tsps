@@ -1547,9 +1547,9 @@ export interface PluginApi {
    */
   replaceMapRegionData(regionId: number, terrainData: Uint8Array, objectData: Uint8Array | null): boolean;
   /** Register all patch regions before reloading or streaming any of them. */
-  registerMapPatch(rows: readonly { region: number; terrain: Uint8Array; objects: Uint8Array }[]): void;
+  registerMapPatch(rows: readonly import("../game/collision/MapRegionReplacementManager").MapPatchRow[]): void;
   /**
-   * Drop this plugin's runtime replacement: native clipping returns and connected clients get
+   * Drop this plugin's layer and replay remaining patches, or restore native clipping and send
    * the native map. False when it was refused (another owner, no native map: the replacement is
    * kept) or when a connected client could not be sent the native map.
    */
@@ -2002,6 +2002,8 @@ export interface PluginCoreApi {
   CreationMenu: any;
   PlayerRights: any;
   PlayerRanks: any;
+  /** Password rules, hashing and the random password of a reset. */
+  PasswordUtil: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;

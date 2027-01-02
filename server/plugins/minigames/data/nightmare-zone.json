@@ -212,6 +212,7 @@
     "preparedPractice": [["npc", "I've prepared your dream. Drink from the vial in the enclosure when you're ready to fight.", 568]],
     "preparedEndurance": [["npc", "I've prepared your dream. Drink from the vial in the enclosure when you're ready to fight. I'll deduct {cost} coins from the coffer when you do.", 569]],
     "preparedRumble": [["npc", "I've prepared your dream. Step into the enclosure, invite up to 4 players to join you, then drink from the vial to begin. Each of you will need to unlock the coffer and have {cost} coins deposited first.", 569]],
+    "tooInexperienced": [["npc", "I'm afraid your brain is far too inexperienced for these dreams. Come back when you've experienced some more adventures.", -1]],
     "alreadyPrepared": [["npc", "I've already created a dream for you. Do you want me to cancel it?", 576]],
     "keepIt": [["player", "No, don't cancel it.", 575]],
     "cancelIt": [["player", "Yes, please cancel it.", 575], ["npc", "Okay, I've emptied the vial. I have not taken any money from you for that dream, since you never started it.", 568]],

@@ -116,7 +116,16 @@ function payIzzy({ player }, talk = {}) {
 /** The transcript's "You hand Cap'n Izzy 200 coins." takes the fee, shown with the coins. */
 function transcriptPayment(event) {
   if (event.kind !== "message" || event.stepId !== TRANSCRIPT_PAY_STEP) return;
-  if (!Transitions.stillTalking(event) || !takeFee(event.player)) {
+  if (!Transitions.stillTalking(event)) {
+    event.end = true;
+    return;
+  }
+  // A fee already paid is not taken again: no coins change hands and Izzy's next line, IZZY_PAID's words, follows (inferred).
+  if (hasPaid(event.player)) {
+    event.handled = true;
+    return;
+  }
+  if (!takeFee(event.player)) {
     event.end = true;
     return;
   }

@@ -1,0 +1,34 @@
+{
+  "item": "Leagues/Demonic Pacts",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the fade of the way out of Yama's Lair closes two ticks after the screen is back (rsprox 1098, Leagues VI, t1981-1983). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "yamas-lair-exit-fade",
+        "name": "The way out of Yama's Lair closes its fade",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1098",
+            "visibility": "public",
+            "revision": 237,
+            "captureDate": "2026-04-15",
+            "worldActivity": "Leagues VI",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The way out: in t1981, closed t1983."
+            ],
+            "excerptRef": "https://rsprox.net/download/1098"
+          }
+        ],
+        "notes": "The exit's fade closes as recorded.",
+        "uncovered": [
+          "A player moved or dead during the exit's fade: no public recording."
+        ]
+      }
+    ]
+  }
+}

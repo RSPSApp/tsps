@@ -23,6 +23,10 @@ Lumbridge and Rellekka were skipped with `::tele`, and the bards' and Pax's scen
 Newest first. The first group is from the reviews of PR 8307, checked by `server/tests/cold-war-play.test.cjs` (real
 players, every plugin), not replayed in the client.
 
+- **fixed** The zoo penguin's talk broken off at stage 40, or the debriefing at 95, could not be had again and the quest
+  stopped. Both go on from there (ours). A zoo report that is not carried can be asked for again, as recorded (rsprox.com
+  07d147fd384b410589451d29498965ee t1151, t2128-2133), and the debriefing names it (t1846). Checked by
+  `server/tests/cold-war-stuck-talks.test.cjs`.
 - **fixed** Play on the cowbells or the penguin bongos did nothing in the penguin suit. As recorded (ColdWar.bin, revision
   243.1, normal world: cowbells t2210-2214, bongos t3350-3355) the player becomes the penguin with that instrument (npc 836 or
   838) in its playing stance (5673 or 5674) with its jingle (241 or 240), is busy for four ticks, then is the suit's penguin again; after a step it starts a

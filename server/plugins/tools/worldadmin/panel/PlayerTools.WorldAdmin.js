@@ -1,18 +1,42 @@
 "use strict";
 
+/** Works for an offline player too. The pane isn't refreshed after: that would clear the password, which is shown only here. */
+function passwordReset(player, running, el, api, flash) {
+  const status = el("p", { role: "status" });
+  const button = el("button", { type: "button", text: "Reset password", disabled: !running, async onclick() {
+    if (button.disabled || !window.confirm(`Reset the password of ${player.username}? The current one stops working.`)) return;
+    button.disabled = true;
+    try {
+      const result = await api("/api/players/action?name=" + encodeURIComponent(player.id), { action: "reset-password" });
+      if (!result.ok) throw new Error(result.body?.error || "The password was not reset.");
+      status.replaceChildren("New password: ", el("code", { text: result.body.password }), ". Copy it now, it is not shown again.");
+    } catch (error) {
+      flash("error", error.message);
+    } finally {
+      button.disabled = false;
+    }
+  } });
+  return el("details", null, [
+    el("summary", { text: "Reset password" }),
+    el("p", { text: "Gives the account a random password, on every character, and signs out its remembered logins. The player can change it with ::changepassword." }),
+    button, status,
+  ]);
+}
+
 // Extends the existing player selection and detail pane. No second player list or login.
 window.LocalPlayerTools = {
   render(detail, running, el, api, flash, refresh) {
     const tools = detail.tools;
-    if (!tools?.enabled) return null;
     const player = detail.player;
+    const reset = passwordReset(player, running, el, api, flash);
+    if (!tools?.enabled) return el("section", { className: "local-player-tools", "aria-label": `Tools for ${player.username}` }, [reset]);
     const available = running && player.online;
     let busy = false;
     const root = el("section", { className: "local-player-tools", "aria-label": `Tools for ${player.username}` });
     const controls = el("fieldset", { disabled: !available });
     root.append(el("h3", { text: `Manage ${player.username}` }), el("p", {
       text: available ? "Changes apply now and save immediately." : "Log this player into the running world to use these tools.",
-    }), controls);
+    }), controls, reset);
 
     const label = (text, input) => el("label", null, [el("span", { text }), input]);
     const input = (value, min, max) => el("input", { type: "number", value, min, max, step: 1, required: true });

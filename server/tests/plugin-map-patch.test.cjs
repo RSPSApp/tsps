@@ -12,10 +12,14 @@ function fixture() {
       Item: { pluginAliases },
       CachePipeline: { getActive: () => ({ revision: 243 }) },
       CacheMaps: { getRegion: id => regions.get(id) },
-      MapRegionReplacementManager: { getSource: () => null },
+      MapRegionReplacementManager: { getSource: () => null, hasPatchLayers: () => false },
     },
     registerMapPatch(rows) {
-      for (const { region, terrain, objects } of rows) regions.set(region, { terrainData: terrain, objectData: objects });
+      for (const row of rows) {
+        const base = regions.get(row.region);
+        const { terrain, objects } = row.apply ? row.apply({ terrain: base.terrainData, objects: base.objectData }, new Set()) : row;
+        regions.set(row.region, { terrainData: terrain, objectData: objects });
+      }
     },
     registerDefinitionSource: (kind, source) => sources.set(kind, source.load()),
     onCustomEvent() {},

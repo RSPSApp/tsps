@@ -252,6 +252,25 @@ test('a dream needs five of the quests (Wiki)', () => {
   assert.ok(p.messages.includes(Common.message('notEnoughQuests', { needed: 5 })));
 });
 
+test('the five are quests, not bosses: four quests with fifteen bosses get no dream from his talk or from the vial', () => {
+  const four = ['recipe_for_disaster', 'desert_treasure_i', 'dream_mentor', 'vampyre_slayer'];
+  const p = fakePlayer({ quests: four });
+  assert.equal(Common.unlockedBosses(p).length, 15);
+  const refusal = Common.message('notEnoughQuests', { needed: 5 });
+  chooseDream(p);
+  assert.deepEqual(p.messages, [refusal]);
+  Common.setCoffer(p, 10_000);
+  Common.setPreparedDream(p, { mode: 'endurance', difficulty: 'normal' });
+  Dream.start(p);
+  assert.deepEqual(p.messages, [refusal, refusal]);
+  assert.equal(Common.coffer(p), 10_000, 'no fee');
+  assert.equal(Dream.dreams.has(p), false);
+  p.quests.add('fight_arena');
+  Dream.start(p);
+  assert.equal(Dream.dreams.has(p), true);
+  assert.equal(Common.coffer(p), 9_000);
+});
+
 test('the coffer: "The coffer is empty.", Deposit money., in thousands (nzone_cash 10000 for 10,000,000)', () => {
   const p = fakePlayer({ coins: 10_000_500 });
   hooks.objects.get("Dominic's coffer:Use")({ player: p });

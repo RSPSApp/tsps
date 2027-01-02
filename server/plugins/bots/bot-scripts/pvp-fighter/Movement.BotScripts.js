@@ -117,6 +117,7 @@ function wander(sdk, state, bounds, nowMs) {
       z: bounds.z ?? here.z,
     };
     if (tile.x === here.x && tile.y === here.y) continue;
+    if (bounds.polygon && !bounds.rows[tile.y - bounds.minY].some(([left, right]) => left <= tile.x && tile.x <= right)) continue;
     if (bounds.wilderness && !sdk.client.queries.wildernessTile(tile)) continue;
     if (!open(sdk, me, tile) || others.some((at) => at && at.x === tile.x && at.y === tile.y && at.z === tile.z)) continue;
     return walkToward(sdk, tile.x, tile.y, tile.z);

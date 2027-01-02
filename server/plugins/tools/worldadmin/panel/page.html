@@ -153,7 +153,7 @@
   .settings-categories { display: flex; gap: 24px; margin-top: 16px; border-bottom: 1px solid var(--rule); }
   .settings-categories button { padding: 7px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
   .settings-categories button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
-  #settings-client { --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --host-rule: var(--rule); }
+  #settings-zones, #settings-client { --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --host-rule: var(--rule); }
   #settings-client .host-world-category-tabs { display: flex; gap: 22px; margin: 12px 0 20px; border-bottom: 1px solid var(--rule); }
   #settings-client .host-world-category-tabs button { padding: 9px 0; background: none; border: 0; border-radius: 0; border-bottom: 2px solid transparent; color: var(--muted); }
   #settings-client .host-world-category-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
@@ -313,9 +313,11 @@
         </div>
         <div class="settings-categories" role="tablist" aria-label="Settings categories">
           <button type="button" id="settings-tab-general" role="tab" aria-selected="true" aria-controls="settings-fields">General</button>
+          <button type="button" id="settings-tab-zones" role="tab" aria-selected="false" aria-controls="settings-zones" tabindex="-1">Zones</button>
           <button type="button" id="settings-tab-client" role="tab" aria-selected="false" aria-controls="settings-client" tabindex="-1">Client</button>
         </div>
         <div id="settings-fields" role="tabpanel" aria-labelledby="settings-tab-general"></div>
+        <div id="settings-zones" role="tabpanel" aria-labelledby="settings-tab-zones" hidden></div>
         <div id="settings-client" role="tabpanel" aria-labelledby="settings-tab-client" hidden>
         </div>
       </div>
@@ -637,28 +639,55 @@
 
   var sections = ["settings", "players", "plugins", "bots"];
   var settingsCategory = "general";
-  var clientPanel, refreshClient;
+  var clientPanel, refreshClient, zonesPanel, zoneData, loadingZones;
+  var categories = ["general", "zones", "client"];
+  function refreshZones() {
+    if (!state.data || state.tab !== "settings" || settingsCategory !== "zones" || loadingZones) return;
+    zonesPanel ||= window.LocalPanelComponents.zonesPanel(document.getElementById("settings-zones"));
+    if (!state.edits.zones && zoneData?.localHash !== state.data.layers.localHash) {
+      if (readOnly()) return zonesPanel("Zones are unavailable while the server changes state.");
+      loadingZones = true;
+      zonesPanel("Loading zones…");
+      api("/api/zones").then(function (res) {
+        loadingZones = false;
+        if (!res.ok || !Array.isArray(res.body?.zones)) return zonesPanel("Could not load zones. Retrying…");
+        zoneData = res.body;
+        if (zoneData.localHash === state.data.layers.localHash) refreshZones();
+      }, function () { loadingZones = false; zonesPanel("Could not load zones. Retrying…"); });
+      return;
+    }
+    var spawn = state.data.catalog.world.find(function (option) { return option.key === "spawn"; });
+    zonesPanel({ spawn: spawn && pluginPanel.currentValue("world", spawn), zones: state.edits.zones || zoneData.zones, defaultPvp: zoneData.defaultPvp,
+      disabled: readOnly() || busy() || zoneConflict(), onChange: function (zones) {
+        if (same(zones, zoneData.zones)) delete state.edits.zones;
+        else state.edits.zones = zones;
+        refreshZones();
+        updateFooter();
+      } });
+  }
   function selectSettingsCategory(category) {
     settingsCategory = category;
     var client = category === "client";
-    ["general", "client"].forEach(function (name) {
+    categories.forEach(function (name) {
       var button = document.getElementById("settings-tab-" + name);
       button.setAttribute("aria-selected", String(name === category));
       button.tabIndex = name === category ? 0 : -1;
     });
-    document.getElementById("settings-fields").hidden = client;
+    document.getElementById("settings-fields").hidden = category !== "general";
+    document.getElementById("settings-zones").hidden = category !== "zones";
+    refreshZones();
     document.getElementById("settings-client").hidden = !client;
-    if (state.tab === "settings") document.querySelector("header .search").hidden = client;
+    if (state.tab === "settings") document.querySelector("header .search").hidden = category !== "general";
     if (client) refreshClient?.();
   }
   document.querySelector(".settings-categories").addEventListener("click", function (event) {
     var button = event.target.closest("[role=tab]");
-    if (button) selectSettingsCategory(button.id === "settings-tab-client" ? "client" : "general");
+    if (button) selectSettingsCategory(button.id.slice("settings-tab-".length));
   });
   document.querySelector(".settings-categories").addEventListener("keydown", function (event) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    var next = event.key === "Home" ? "general" : event.key === "End" ? "client" : settingsCategory === "general" ? "client" : "general";
+    var next = event.key === "Home" ? "general" : event.key === "End" ? "client" : categories[(categories.indexOf(settingsCategory) + (event.key === "ArrowLeft" ? -1 : 1) + categories.length) % categories.length];
     selectSettingsCategory(next);
     document.getElementById("settings-tab-" + next).focus();
   });
@@ -669,6 +698,7 @@
   function selectTab(tab) {
     if (tab !== state.tab) document.querySelector("main").scrollTop = 0;
     state.tab = tab;
+    if (state.data) renderStaticBanners();
     sections.forEach(function (name) {
       var button = document.getElementById("tab-" + name);
       var selected = name === tab;
@@ -680,7 +710,7 @@
     document.getElementById("page-title").textContent = title;
     renderBroadcast(tab === "players", serverOnline);
     document.getElementById("search").placeholder = "Search " + title.toLowerCase();
-    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "client");
+    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory !== "general");
     document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots";
     if (tab === "players") {
       playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash);
@@ -691,6 +721,7 @@
       botsPanel ||= window.LocalPanelComponents.botsPanel(document.getElementById("panel-bots"), api, flash);
     }
     botsPanel?.(tab === "bots", serverOnline);
+    refreshZones();
     if (tab === "plugins" && document.getElementById("plugins-installed")) pluginPanel.selectPluginView(state.pluginView);
   }
   sections.forEach(function (tab) {
@@ -773,15 +804,17 @@
   // ---------- edits, footer ----------
 
   function editCount() {
-    return Object.keys(state.edits.world).length + Object.keys(state.edits.plugins).length + Object.keys(state.edits.pluginConfig).length;
+    return (state.edits.zones ? 1 : 0) + Object.keys(state.edits.world).length + Object.keys(state.edits.plugins).length + Object.keys(state.edits.pluginConfig).length;
   }
-  function anyInvalid() { return state.rows.some(function (r) { return r.invalid; }); }
+  function zoneConflict() { return !!state.edits.zones && zoneData?.localHash !== state.data?.layers.localHash; }
+  function anyInvalid() { return zoneConflict() || state.rows.some(function (r) { return r.invalid; }); }
   function busy() {
     var d = state.data;
     return !!state.reconnect || !!(d && (d.pending || (d.countdown && d.countdown.scheduled)));
   }
 
   function updateFooter() {
+    refreshZones();
     var save = document.getElementById("save");
     var discard = document.getElementById("discard");
     var status = document.getElementById("footer-status");
@@ -796,6 +829,7 @@
     if (!state.data) status.textContent = "";
     else if (state.data.layers.localError) status.textContent = "Read only: world.local.json does not parse.";
     else if (readOnly()) status.textContent = "Settings are unavailable while the server changes state.";
+    else if (zoneConflict()) status.textContent = "World settings changed on disk. Discard the stale edits to reload zones.";
     else if (invalid) status.textContent = "Fix the highlighted values before saving.";
     else if (busy()) status.textContent = "A restart is pending.";
     else status.textContent = count === 0 ? "No unsaved edits." : count + (count === 1 ? " unsaved edit." : " unsaved edits.");
@@ -838,6 +872,7 @@
       });
       changes[section] = out;
     });
+    if (state.edits.zones) changes.zones = state.edits.zones;
     return changes;
   }
 
@@ -861,7 +896,7 @@
     if (d && d.countdown && d.countdown.available === false) {
       items.push({ kind: "warn", text: "Countdown unavailable (GameUpdate is off): Apply restarts immediately." });
     }
-    if (d && d.mode === "manual") {
+    if (d && d.mode === "manual" && !d.offlinePluginEditing && (state.tab === "settings" || state.tab === "plugins")) {
       items.push({ kind: "info", text: "This server can't restart itself, so saving only writes world.local.json. Restart the server by hand for it to take effect." });
     }
     var signature = JSON.stringify(items);
@@ -1069,6 +1104,18 @@
         settleApply(res.body, false, false);
         return;
       }
+      panelVersion ??= res.body.panelVersion;
+      if (panelVersion && res.body.panelVersion && panelVersion !== res.body.panelVersion &&
+          !editCount() && !busy() && !anyInvalid() && !document.querySelector("dialog[open]") && !window.LocalBotsPlans?.hasUnsavedPlans?.() &&
+          !document.activeElement?.matches("input, textarea, [contenteditable]")) {
+        var url = new URL(location.href);
+        url.searchParams.set("view", state.tab);
+        if (state.tab === "settings") url.searchParams.set("settings", settingsCategory);
+        else url.searchParams.delete("settings");
+        history.replaceState(null, "", url);
+        location.reload();
+        return;
+      }
       var hadData = !!state.data;
       var hashChanged = hadData && state.data.layers.localHash !== res.body.layers.localHash;
       var statusChanged = hadData && state.data.serverStatus !== res.body.serverStatus;
@@ -1108,6 +1155,7 @@
     if (state.pollTimer) clearTimeout(state.pollTimer);
     state.pollTimer = null;
   }
+  var panelVersion;
   function schedulePoll() {
     stopPolling();
     var status = state.data?.serverStatus;
@@ -1148,14 +1196,17 @@
       box.appendChild(el("h3", { text: "Warnings" }));
       box.appendChild(el("ul", { className: "list" }, plan.warnings.map(function (w) { return el("li", { text: w }); })));
     }
+    function zoneSummary(zones) {
+      return zones.length + " zones · Global PvP " + (zones.some(z => z.z === undefined && z.tags.includes("pvp")) ? "on" : "off");
+    }
     if (plan.diff && plan.diff.length) {
       var table = el("table", { className: "diff" }, [
         el("thead", null, [el("tr", null, [el("th", { scope: "col", text: "Key" }), el("th", { scope: "col", text: "Before" }), el("th", { scope: "col", text: "After" })])]),
         el("tbody", null, plan.diff.map(function (d) {
           return el("tr", null, [
             el("td", { text: d.path }),
-            el("td", { text: d.before === undefined ? "(not set)" : JSON.stringify(d.before) }),
-            el("td", { text: d.after === undefined ? "(removed)" : JSON.stringify(d.after) }),
+            el("td", { text: d.before === undefined ? "(not set)" : d.path === "zones" ? zoneSummary(d.before) : JSON.stringify(d.before) }),
+            el("td", { text: d.after === undefined ? "(removed)" : d.path === "zones" ? zoneSummary(d.after) : JSON.stringify(d.after) }),
           ]);
         })),
       ]);
@@ -1258,6 +1309,7 @@
 
   var initialTab = new URLSearchParams(window.location.search).get("view");
   if (sections.includes(initialTab)) selectTab(initialTab);
+  if (new URLSearchParams(location.search).get("settings") === "zones") selectSettingsCategory("zones");
   if (["client", "images", "client-profile"].includes(new URLSearchParams(location.search).get("settings"))) selectSettingsCategory("client");
   load(true);
 })();

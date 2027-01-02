@@ -148,6 +148,11 @@ function unlockedBosses(player) {
   return data.bosses.map((boss, index) => (questComplete(player, boss.quest) ? index : -1)).filter((index) => index >= 0);
 }
 
+/** Wiki: a dream needs five of the quests done. Some quests have several bosses, so `bosses` is counted by quest. */
+function enoughQuests(bosses) {
+  return new Set(bosses.map((index) => data.bosses[index].quest)).size >= data.questsNeeded;
+}
+
 /** A boss's forms, as npc ids for the difficulty (the cache's nzone_<form>_<difficulty>). */
 function bossForms(index, difficulty) {
   return data.bosses[index].forms.map((form) => core.CacheDefinitions.getNpcId(`nzone_${form}_${difficulty}`)).filter((id) => id != null);
@@ -286,6 +291,7 @@ module.exports = {
   dreamCode,
   questComplete,
   unlockedBosses,
+  enoughQuests,
   bossForms,
   bossName,
   talk,

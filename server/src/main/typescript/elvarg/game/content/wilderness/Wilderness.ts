@@ -1,4 +1,5 @@
 import { Location } from "../../model/Location";
+import { PolygonalBoundary } from "../../model/PolygonalBoundary";
 import { Boundary } from "../../model/Boundary";
 import { Mobile } from "../../entity/impl/Mobile";
 import { groundLocation } from "../../GroundLocation";
@@ -59,7 +60,7 @@ export class Wilderness {
 
     /** A PvP zone with no map bounds covers every tile (a PvP world's global tag). */
     private static isGlobalPvpBoundary(boundary: Boundary): boolean {
-        return boundary.getX() <= 0 && boundary.getX2() >= 0x3fff
+        return !(boundary instanceof PolygonalBoundary) && boundary.getX() <= 0 && boundary.getX2() >= 0x3fff
             && boundary.getY() <= 0 && boundary.getY2() >= 0x3fff;
     }
 
@@ -101,18 +102,13 @@ export class Wilderness {
             return false;
         }
         return WORLD_ZONE_BOUNDARIES.pvp.some((boundary) => {
-            const boundaryZ = boundary.height ?? 0;
-            const boundaryMinX = boundary.getX();
-            const boundaryMaxX = boundary.getX2();
-            const boundaryMinY = boundary.getY();
-            const boundaryMaxY = boundary.getY2();
-            return (
-                boundaryZ === z &&
-                boundaryMinX <= maxX &&
-                boundaryMaxX >= minX &&
-                boundaryMinY <= maxY &&
-                boundaryMaxY >= minY
-            );
+            if ((boundary.height ?? 0) !== z || boundary.getX() > maxX || boundary.getX2() < minX ||
+                boundary.getY() > maxY || boundary.getY2() < minY) return false;
+            if (!(boundary instanceof PolygonalBoundary)) return true;
+            for (let y = Math.max(boundary.getY(), Math.ceil(minY)); y <= Math.min(boundary.getY2(), maxY); y++) {
+                if (boundary.runs(y).some(([left, right]) => left <= maxX && right >= minX)) return true;
+            }
+            return false;
         });
     }
 }

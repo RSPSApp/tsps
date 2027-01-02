@@ -41,7 +41,7 @@ tint, drag and Hide), and `tabReorder.ts` holds the ordering rules.
   | `quickprayer_init` (466) | `prayer_quicksort` (465) | `quickPrayerSort` |
 
   The callback runs with the list's enum and length on the int stack and the array on the object
-  stack. A plugin gets it as `ClientPlugin.onScriptCallback`. The block is appended to the script and
+  stack. A plugin gets it as the `ScriptCallbackEvent` event. The block is appended to the script and
   the sort's `invoke` jumps to it, so the script's other jumps don't move. If a cache update changes
   the code around a sort, the patch is skipped with a console warning and the tab keeps its cache order.
 - **Dragging** sets RuneLite's `DRAG` and `DRAG_ON` widget flags on each entry while reordering is on.

@@ -1,0 +1,9 @@
+{
+  "item": "Consumables/Tablets & teleport items",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: the Revenant cave teleport, icy and stony basalt, the calcified moth, the grand seed pod and Another Slice of H.A.M.'s goblin village sphere keep their questions with the clicked item (server/plugins/combat/TeleportQuestions.js), as tablets do: another copy in its place no longer pays, and a window or a forced move ends the question. Charged items and those that use nothing up are left as they were. These safeguards are local. Verified by server/tests/boat-teleport-warning-items.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/RevenantCaves.plugin.js",
+    "server/plugins/items/BasaltTeleports.plugin.js",
+    "server/plugins/items/CalcifiedMoth.plugin.js"
+  ]
+}

@@ -3,6 +3,7 @@
  * portal's Leave takes the player to Civitas illa Fortis through a shadow fade, as recorded
  * (237/01098). Only the league's own portal loc, for its own characters.
  */
+const { closeFade } = require("../../world/AtmosphereOverlay");
 const { aboard } = require("../../world/Landing");
 const Common = require("./Common.LeagueAreaUnlocks");
 
@@ -14,10 +15,13 @@ const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
+/** The fade closes this long after the screen opens (rsprox 1098, Leagues VI, t1981-1983). */
+const FADE_CLOSE_TICKS = 2;
 
 function fade(player, out) {
   const args = out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES];
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, FADE_OVERLAY, 1, { postScripts: [{ scriptId: FADE_SCRIPT, args }] });
+  if (!out) closeFade(Common.core, player, FADE_CLOSE_TICKS);
 }
 
 function exitOf(player, object) {

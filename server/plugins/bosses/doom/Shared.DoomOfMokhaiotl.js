@@ -8,6 +8,8 @@
  * come from.
  */
 
+const { closeFade } = require("../../world/AtmosphereOverlay");
+
 const state = { api: null, core: null };
 
 function bind(api) {
@@ -121,6 +123,8 @@ const FADE_OVERLAY_UID = (161 << 16) | 1;
 const FADE_GROUP = 174;
 const FADE_SCRIPT = 948;
 const FADE_CYCLES = 50;
+/** The fade closes with the jump's box, and not before this many ticks (rsprox 1164, Leagues VI: 15 of 23 at 2, t811-865 with the box). */
+const FADE_CLOSE_TICKS = 2;
 
 function loc(tile, z) {
   const { Location } = core();
@@ -222,6 +226,7 @@ function fade(player, out) {
   player.getPacketSender().sendSubInterface(FADE_OVERLAY_UID, FADE_GROUP, 1, {
     postScripts: [{ scriptId: FADE_SCRIPT, args }],
   });
+  if (!out) closeFade(core(), player, FADE_CLOSE_TICKS, { withBox: true });
 }
 
 /** Fades out, runs `action` two ticks later while the screen is black, then fades back in. */

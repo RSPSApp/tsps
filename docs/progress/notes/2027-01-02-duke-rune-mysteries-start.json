@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Rune Mysteries",
+  "note": "2027-01-02, branch fix/duke-rune-mysteries-start: Duke Horacio starts the quest, hands over the talisman and replaces a lost one while Dragon Slayer I or The Lost Tribe owns his conversation; a hand-over into a full inventory ends the talk instead of showing its item box. Source: Transcript:Rune Mysteries and Transcript:Duke Horacio; no recording shows the Duke in this state. Verified by server/tests/rune-mysteries.test.cjs. Task statuses unchanged."
+}

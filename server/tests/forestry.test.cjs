@@ -479,6 +479,38 @@ test('a sapling is harder with more players; a late joiner helps but gets nothin
   assert.equal(c.messages.filter((m) => /eligible/.test(m)).length, 1, 'told once');
 });
 
+test('the bars: the timer rounds down, and both go out again every five ticks (aa7538c2f23b4e1da6a0b4ab8d0e7859 t612-677)', () => {
+  const p = fakePlayer();
+  const event = startEvent('sapling', [p]);
+  const { npc } = event;
+  const sent = () => npc.getHeadbars().splice(0).map(({ id, fill, endFill, duration }) => [id, fill, endFill, duration]);
+  assert.deepEqual(sent(), [[6, 60, 0, 12000], [17, 1, 1, 0]]);
+  const timers = [59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 51, 50];
+  timers.forEach((fill, i) => {
+    ticks(4);
+    assert.deepEqual(sent(), [], 'nothing in between');
+    ticks(1);
+    assert.deepEqual(sent(), [[6, fill, 0, 11850 - 150 * i], [17, 1, 1, 0]]);
+  });
+  // Hits of 6, 18 and 6 leave the progress bar at 1, 1 and 2 (t629, t650, t666), sent once with each.
+  for (const [total, percent, fill] of [[6, 10, 1], [24, 30, 1], [30, 10, 2]]) {
+    event.recipe = [0, 0, 0];
+    event.progress = total - 0.6 * percent;
+    // 10 is no right ingredient, 30 two in the wrong slot.
+    if (percent === 30) event.recipe = [0, 1, 4];
+    feedWith(p, event, percent === 30 ? [1, 0, 2] : [1, 2, 3]);
+    assert.equal(event.progress, total);
+    assert.deepEqual(sent(), [[17, fill, fill, 0]]);
+    assert.equal(npc.isHealthBarHidden(), true, 'the splat brings no second bar');
+  }
+  // A feed on a resend tick: the bar shows the progress after it.
+  ticks(5);
+  event.progress = 444;
+  event.recipe = [0, 0, 0];
+  feedWith(p, event, [1, 2, 3]);
+  assert.deepEqual(sent().filter(([id]) => id === 17), [[17, 30, 30, 0]]);
+});
+
 test('not saved in 400 ticks: it withers', () => {
   const p = fakePlayer();
   const event = startEvent('sapling', [p]);

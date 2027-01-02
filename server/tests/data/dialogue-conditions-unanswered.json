@@ -2011,10 +2011,6 @@
    }
   },
   "Golrie": {
-   "items": {
-    "If the player does not have Cadarn lineage in their inventory:": 1,
-    "If the player does not have Glarial's pebble in their inventory:": 1
-   },
    "chat": {
     "After choosing \"I managed to find that device.\":": 1
    }
@@ -2482,13 +2478,6 @@
     "If they're already holding onto an axe:": 1,
     "If they're not already holding onto an axe:": 1,
     "If you don't have a valid axe to give:": 1
-   }
-  },
-  "Kamen": {
-   "items": {
-    "With enough coins and inventory space:": 1,
-    "Without enough coins:": 1,
-    "Without enough inventory space:": 1
    }
   },
   "Kelyn": {
@@ -3226,11 +3215,6 @@
    "state": {
     "If the player attempts to cast the Druidic spell without being blessed:": 1,
     "If the player attempts to enter the Grotto:": 1
-   }
-  },
-  "Ned": {
-   "items": {
-    "If the player has inventory space:": 2
    }
   },
   "Nelta of Ralos": {
@@ -4451,13 +4435,6 @@
     "If the player has the items:": 1,
     "Ore item request:": 1,
     "Pickaxe request:": 1
-   }
-  },
-  "Tegdak": {
-   "items": {
-    "If the player does not have any free inventory spaces:": 1,
-    "If the player does not have enough coins:": 1,
-    "If the player has enough coins and 1 free inventory space:": 1
    }
   },
   "Temple of the Eye": {

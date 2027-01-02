@@ -40,7 +40,7 @@ const HEALTH_BAR = { id: 22, width: 160 };
 /** Each Beast's own state: its 7-tick timer, its empty-room heal and who has hurt it how much. */
 function stateOf(npc) {
   if (!npc.__corp) {
-    npc.__corp = { ticks: 0, regen: 0, damage: new Map(), core: null };
+    npc.__corp = { ticks: 0, regen: 0, damage: new Map(), core: null, starter: null, invalidated: false };
     npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
     // Its hitpoints heal only by the scripted 7-tick heal below; the 20 ticks are for drained
     // stats alone (Wiki, Corporeal Beast/Strategies: "regenerates each drained stat once every
@@ -55,6 +55,35 @@ function isCorp(npc) {
   return npc?.getId?.() === Shared.NPC.CORP;
 }
 
+/**
+ * Ironman room kill credit (Wiki, Corporeal Beast/Strategies, Mechanics > Ironmen room):
+ * "other players cannot assist in the encounter in any way: should someone damage or be attacked
+ * by the boss after the fight has been started by another player, kill credit will be invalidated
+ * for all players." The starter is the first player to damage the Beast in the ironman copy; the
+ * normal room is unaffected. Invalidation clears the engine's damage record, and onBeforeDeath
+ * clears it again at the killing hit, so NPCDeathTask settles no killer: no credit, loot or count.
+ * The lobby brazier that lights blue while such a fight runs is not done: no Corp brazier loc
+ * exists in the cache gamevals or the lobby's placed locs (docs/corporeal-beast.md).
+ */
+function invalidate(npc, state) {
+  if (state.invalidated) return;
+  state.invalidated = true;
+  npc.getCombat?.()?.clearDamageMap?.();
+}
+
+function noteDamager(npc, attacker) {
+  if (!Shared.isIronmanRoom(npc.getLocation())) return;
+  const state = stateOf(npc);
+  if (!state.starter) state.starter = attacker;
+  else if (state.starter !== attacker) invalidate(npc, state);
+}
+
+function noteBeastAttack(npc, player) {
+  if (!Shared.isIronmanRoom(npc.getLocation())) return;
+  const state = stateOf(npc);
+  if (state.starter && state.starter !== player) invalidate(npc, state);
+}
+
 function underneath(npc, player) {
   const at = npc.getLocation();
   const p = player.getLocation();
@@ -67,6 +96,7 @@ function stomp(npc, players) {
   if (victims.length === 0) return;
   npc.performAnimation(new Animation(STOMP.anim));
   for (const player of victims) {
+    noteBeastAttack(npc, player);
     player.sendMessage("You get trampled under the Beast's massive legs.");
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Shared.randomInclusive(STOMP.min, STOMP.max), HitMask.RED).markAttack()]);
   }
@@ -78,6 +108,8 @@ function regenerate(npc, state, players) {
     npc.heal(REGEN.first + state.regen * REGEN.step);
     state.regen++;
     state.damage.clear();
+    state.starter = null;
+    state.invalidated = false;
     return;
   }
   state.regen = 0;
@@ -122,6 +154,7 @@ function onHit({ npc, hit }) {
   if (!isCorp(npc)) return;
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
+  noteDamager(npc, attacker);
   if (halved(attacker, hit.getCombatType(), hit)) {
     hit.multiplyRolls(0.5);
   }
@@ -133,15 +166,37 @@ function onHit({ npc, hit }) {
   DarkCore.beastHit(npc, hit.getTotalDamage());
 }
 
-/** It has died: everyone's count starts again. */
-function onDeath({ npc }) {
-  if (!isCorp(npc)) return;
-  const state = stateOf(npc);
+/** The Beast's hit landing on a player (its melee and magic attacks; the stomp is in stomp()). */
+function onPlayerHit({ player, hit }) {
+  const attacker = hit.getAttacker?.();
+  if (isCorp(attacker)) noteBeastAttack(attacker, player);
+}
+
+/** Death cleanup that must run whether or not a killer is settled: counts reset, the core goes. */
+function resetAfterDeath(npc, state) {
   for (const player of state.damage.keys()) player.getPacketSender().sendVarbit(Shared.VARBIT.DAMAGE, 0);
   state.damage.clear();
   state.regen = 0;
   state.ticks = 0;
+  state.starter = null;
+  state.invalidated = false;
   DarkCore.beastDied(npc);
+}
+
+/** It has died: everyone's count starts again. */
+function onDeath({ npc }) {
+  if (!isCorp(npc)) return;
+  resetAfterDeath(npc, stateOf(npc));
+}
+
+/**
+ * An invalidated ironman kill settles no killer (see invalidate), so onNpcDeath never fires for
+ * it: clear the engine's damage record here, before NPCDeathTask reads it, and clean up here.
+ */
+function onBeforeDeath({ npc }) {
+  if (!isCorp(npc) || !npc.__corp?.invalidated) return;
+  npc.getCombat?.()?.clearDamageMap?.();
+  resetAfterDeath(npc, stateOf(npc));
 }
 
 function start() {
@@ -154,10 +209,12 @@ module.exports = function registerCorporealBeast(api) {
   api.registerNpcCombatMethodProvider([Shared.NPC.CORP], Attacks.method(), { singleton: false });
   api.onServerStartup(start);
   api.onNpcHitModify(onHit);
+  api.onPlayerHitModify?.(onPlayerHit);
+  api.onNpcBeforeDeath?.(onBeforeDeath);
   api.onNpcDeath(onDeath);
 };
 
 Object.assign(module.exports, {
   RESPAWN_TICKS, HEALTH_BAR, TIMER, STOMP, REGEN, STAT_RESTORE_TICKS,
-  start, tickBeast, stomp, regenerate, halved, onHit, onDeath, stateOf,
+  start, tickBeast, stomp, regenerate, halved, onHit, onPlayerHit, onDeath, onBeforeDeath, stateOf, noteDamager, noteBeastAttack,
 });

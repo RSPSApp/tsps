@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/Corporeal Beast",
+  "note": "2027-01-02, branch fix/gaps21-corp: in the ironman copy, the first player to damage the Beast starts the fight; any other player damaging it, or being attacked by it (hits and stomp), invalidates kill credit for all (Wiki, Corporeal Beast/Strategies, Mechanics > Ironmen room). The engine damage record is cleared on invalidation and again before death, so no killer settles: no loot, kill count or slayer credit. The normal room is unchanged. The lobby brazier lit blue while a fight runs is not done: no Corp brazier loc exists in the cache gamevals or the lobby's placed locs, and no recording identifies its variant, so no id was invented. Verified by server/tests/corporeal-beast.test.cjs. Task statuses unchanged."
+}

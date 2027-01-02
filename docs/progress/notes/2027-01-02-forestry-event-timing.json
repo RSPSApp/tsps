@@ -1,14 +1,15 @@
 {
   "item": "Minigames/Forestry",
-  "note": "2027-01-02, branch fix/forestry-event-timing: Entlings make their first call 2-5 ticks after they appear and one that is due on the despawn tick. The sapling's timer bar rounds down and its progress bar is resent with it every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree. How often each circle layout and clover rotation comes is ours. Verified by server/tests/forestry.test.cjs, server/tests/forestry-events-3.test.cjs, server/tests/forestry-leprechaun.test.cjs and server/tests/forestry-members.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/forestry-event-timing: Entlings make their first call 2-5 ticks after they appear, the next one 3-6 ticks after 'Almost time to go!', and one that is due on the despawn tick. The sapling's timer bar is 1 + floor(59 x left / 400) and its progress bar 1 + floor(60 x progress / target), both sent every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree. How often each circle layout and clover rotation comes is ours. Verified by server/tests/forestry.test.cjs, server/tests/forestry-events-3.test.cjs, server/tests/forestry-leprechaun.test.cjs and server/tests/forestry-members.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
         "id": "event-state-machine",
-        "notes": "Entlings make their first call 2-5 ticks after they appear and one that is due on the despawn tick. The sapling's timer bar rounds down and its progress bar is resent with it every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree.",
+        "notes": "Entlings make their first call 2-5 ticks after they appear, the next one 3-6 ticks after 'Almost time to go!', and one that is due on the despawn tick. The sapling's timer bar is 1 + floor(59 x left / 400) and its progress bar 1 + floor(60 x progress / target), both sent every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree.",
         "uncovered": [
+          "The sapling's progress bar is inferred: 6 of the 42 feed ticks of aa7538c2f23b4e1da6a0b4ab8d0e7859 are one lower than 1 + floor(60 x progress / 1800), at t804 and t973-996.",
           "Rising Roots, eligibility, complete event cycles, XP, bark, unique rolls and recovery need normal-world verification.",
-          "How often each ritual circle layout comes: 9 of 25 recorded steps are two by two, ours one in three.",
+          "How often each ritual circle layout comes: 14 of 40 recorded steps are two by two, ours one in three.",
           "Clover rotation 3: none of 13 normal-world recordings shows it."
         ],
         "removeUncovered": [
@@ -23,7 +24,8 @@
             "worldActivity": "normal world 562",
             "qualifiesForTargetMode": true,
             "covered": [
-              "First calls of the five entlings at t3465, 3467, 3467, 3468 and 3468 after they appear at t3463; two calls on the despawn tick t3662."
+              "First calls of the five entlings at t3465, 3467, 3467, 3468 and 3468 after they appear at t3463; two calls on the despawn tick t3662.",
+              "'Almost time to go!' at t3618: next calls at t3621 to t3624, one of them nine ticks after the call before it."
             ]
           },
           {
@@ -45,7 +47,8 @@
             "worldActivity": "normal world 398",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t612-677: headbar 6 at 60, 59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 51, 50, every five ticks with headbar 17."
+              "t612-997: headbar 6 every five ticks with headbar 17, 60 at 400 left, 43 at 285 (t727), 3 at 15.",
+              "42 feed ticks t629-996 at a target of 1,800: headbar 17 from 1 at 6 and 24, 2 at 30, to 58 at 1,746."
             ]
           },
           {
@@ -111,7 +114,8 @@
             "worldActivity": "normal world 489",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t13410-13485: headbar 6 at 60, 59, 58, 57, 57, 56, 55, 54, 54, 53, 52, 51, 51, 50, 49, 48, every five ticks."
+              "t15261-15656: headbar 6 at all 80 resends of one life, 60 at 400 left to 1 at 5.",
+              "31 feeds t13425-13685: headbar 17 from 1 at 24 to 59 at 1,752, as 1 + floor(60 x progress / 1800)."
             ]
           },
           {

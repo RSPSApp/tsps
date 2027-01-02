@@ -31,6 +31,7 @@ const { DATA, PAGE, stepsBetween, createCutscene } = require("./Cutscene.GardenO
 
 const { gone } = require("../../world/ScopedTalks");
 const { onNextLine } = require("../../world/NextLine");
+const { onTheWay } = require("../../world/Landing");
 
 const CHATBOX = (162 << 16) | 568;
 const LINES = new Set([231, 217]);
@@ -98,7 +99,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
   function play(player, onDone) {
     if (playing.has(player) || unavailable(player)) return false;
     const words = { scene: lines(), tail: tailLines() };
-    const state = { scene: null, cast: {}, onDone };
+    const state = { scene: null, cast: {}, onDone, there: onTheWay(player) };
     playing.set(player, state);
     cut.closeChat(player);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -111,6 +112,11 @@ module.exports = function createFinaleScene(api, deps = {}) {
 
   function open(player, state, words) {
     if (playing.get(player) !== state) return;
+    // A server stop that is called off ends a death early: the respawned player is alive, and no longer in the garden.
+    if (!state.there()) {
+      Scenes.closeFade(player);
+      return abort(player, false);
+    }
     const scene = Scenes.open(player, SCENE, D.bounds, { musicTrack: D.song }, { instance: D.instance, at: D.at, exit: D.exit });
     state.scene = scene;
     // An item used in the fade can have put its own hold in the place of this one.

@@ -50,7 +50,9 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   [rsprox.com e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t2186-2755 and
   [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t7889-8251. Wiki: the dagger, holy water's lines, and that
   the heroes stay beaten. Ours: the drains' remainders, bolt hits of 1 to 20, the dagger's rate, when he or a hero leaves.
-- **Yommi tree and totem:** capture t7200-8180. Wiki: 45 Herblore, a seed's chance of growing, 50 Woodcutting and a rune axe, the log table. Ours: the
+- **Yommi tree and totem:** capture t7200-8180. The bowl, and the pole replaced:
+  [e3c9417b](https://rsprox.com/recordings/e3c9417b978a45c0ba8c3d662e8fe1f9/) t2116-2123 and t2753-2766,
+  [fa746e61](https://rsprox.com/recordings/fa746e61c0834004a78ca44d04ed3a17/) t7803-7809 and t8247-8263. Wiki: 45 Herblore, a seed's chance of growing, 50 Woodcutting and a rune axe, the log table. Ours: the
   rot time past the sapling (53 ticks, the sapling's), one tree per player.
 
 ## Not built
@@ -110,6 +112,14 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   A server stop that is called off ends the fight if it falls in a hero's last lines, in the gap before the demon is back or in
   the demon's own last lines. Whoever was beaten stays beaten and the totem carries on from there. A player who dies on the
   tick the demon falls has not won: the stage stays 32 and he is fought again.
+- **fixed** (2027-01-01) Watering the sapling and replacing the pole took the first bowl or totem in the pack, not the one used, and
+  the empty bowl stayed in its slot; live puts it in the first free one. Replacing the pole came a tick late, `busy` was not
+  held while the pole's box was up, and Gujuo stood north-east of the pole without a word. He now comes from the player's
+  north-west (two tiles west, four north), walks up and speaks first to a player who stands still; one on the move, as in
+  e3c9417b, hears nothing until they talk to him or stop. **Ours:** with a box or window up he waits to be talked to.
+- **fixed** (2027-01-01) A seed dropped while it was being planted still grew a tree, and a watering cut short by a death, a teleport
+  or a server stop cost the water for nothing. **Ours:** no recording shows either.
+- **open** The pole's two other faces show to everybody near it in live (fee5a648 t17610-17676); here only to the player.
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **fixed** (2026-12-25) An item with no use on an NPC said nothing; it says "Nothing interesting happens.", as live does and

@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Barbarian Assault",
+  "note": "2027-01-02, #11987: Poisoned food does 54 damage to a Penance Healer over 100 ticks, and a green egg's poison runs beside it (every 30 ticks on a Healer, five on the others). OSRS Wiki: Penance Healer, Green egg. Checked by tests, not in a client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/barbarianassault/Match.BarbarianAssault.js",
+    "server/tests/barbarian-assault.test.cjs"
+  ]
+}

@@ -191,7 +191,9 @@ floor drop would leave an untracked copy behind.
   current call; a runner eating good bait within one tile of a trap dies and spends
   one charge. Broken traps need a hammer and logs to fix.
 - Healer: poisoned food is used on a Penance Healer. The correct poison deals 4 and
-  then 1 every five ticks; wrong food is refused with the Wiki message.
+  then five hits each of 4, 3, 2 and 1, one every five ticks (54 in all); wrong
+  food is refused with the Wiki message. A green egg's poison runs beside it: five
+  hits of 1, every 5 ticks, or every 30 on a Healer.
 - Queen: the collector takes yellow eggs, hands them to the healer (item-on-player),
   the healer dunks them in a poison crater, the attacker adds spikes and hands the
   egg to the defender, the defender dunks it in a lava crater, and the collector

@@ -281,6 +281,7 @@ class BarbarianAssaultMatch {
     npc.__baWave = this.wave;
     npc.__baNextAction = this.elapsedTicks;
     npc.__baPoison = null;
+    npc.__baEggPoison = null;
     npc.__baStunUntil = 0;
     npc.__baLastAttacker = null;
     npc.setFlag("movement:walk-through-entities");
@@ -624,14 +625,18 @@ class BarbarianAssaultMatch {
   }
 
   processPoison(npc) {
-    const poison = npc.__baPoison;
-    if (!poison || this.elapsedTicks < poison.next) return;
-    poison.next = this.elapsedTicks + 5;
-    poison.ticks--;
-    const damage = Math.max(1, poison.damage);
-    poison.damage = Math.max(1, poison.damage - 1);
-    this.damageNpc(npc, damage, null);
-    if (poison.ticks <= 0) npc.__baPoison = null;
+    // Wiki (Green egg): the egg's poison runs beside poisoned food, neither touching the other.
+    for (const slot of ["__baPoison", "__baEggPoison"]) {
+      const poison = npc[slot];
+      if (!poison || this.elapsedTicks < poison.next) continue;
+      poison.next = this.elapsedTicks + (poison.every ?? 5);
+      poison.ticks--;
+      const damage = Math.max(1, poison.damage);
+      // Wiki (Penance Healer): each amount hits five times before it drops by one.
+      if (poison.ticks % 5 === 0) poison.damage--;
+      this.damageNpc(npc, damage, null);
+      if (poison.ticks <= 0) npc[slot] = null;
+    }
   }
 
   nearestPlayer(at) {
@@ -895,7 +900,8 @@ class BarbarianAssaultMatch {
       player.sendMessage("That's the wrong type of poisoned food to use! Penalty!");
       return true;
     }
-    npc.__baPoison = { ticks: 5, next: this.elapsedTicks + 5, damage: 4 };
+    // 4 now, then 4x5, 3x5, 2x5, 1x5, one hit every 5 ticks: 54 over 60 seconds; a new feed starts again.
+    npc.__baPoison = { ticks: 20, next: this.elapsedTicks + 5, damage: 4 };
     this.damageNpc(npc, 4, player);
     player.sendMessage("You poison the Penance Healer.");
     return true;
@@ -1204,7 +1210,9 @@ class BarbarianAssaultMatch {
       player.sendMessage("The red egg explodes.");
     } else if (call === data.CALL.GREEN) {
       this.damageNpc(target, 1, player);
-      target.__baPoison = { ticks: 5, next: this.elapsedTicks + 5, damage: 1 };
+      // Wiki (Green egg): five hits, every 3 seconds, or every 18 seconds on a Healer.
+      const every = this.npcMeta.get(target)?.type === "healer" ? 30 : 5;
+      target.__baEggPoison = { ticks: 5, next: this.elapsedTicks + every, every, damage: 1 };
       player.sendMessage("The green egg poisons the Penance.");
     } else {
       target.__baStunUntil = this.elapsedTicks + 10;

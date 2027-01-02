@@ -81,7 +81,7 @@ function withdraw(player) {
     refreshed(player);
     // A successful withdrawal sounds synth 2115 (rsprox-428 tick 2272), then the menu reopens.
     player.getPacketSender().sendSound(Common.data.sounds.coffer, 100, 0);
-    menu(player);
+    if (!asksForLisa(player)) menu(player);
   });
 }
 
@@ -93,7 +93,6 @@ function asksForLisa(player) {
 }
 
 function menu(player) {
-  if (asksForLisa(player)) return;
   const stored = Profile.coffer(player);
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   if (stored <= 0) {

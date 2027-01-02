@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Brimhaven Agility Arena",
-  "note": "2027-01-01, branch fix/brimhaven-arena-izzy-fee: Cap'n Izzy's \"I'd like to use the Agility Arena, please.\" takes the 200-coin fee from a player with 200 coins or more. It had refused everyone with fewer than 99,000, the price of the Agility cape he also sells. A tag's count line reads \"Your Agility Arena Total Ticket count is:\", as recorded. Verified by server/tests/brimhaven-agility-arena-fee.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01, branch fix/brimhaven-arena-izzy-fee: Cap'n Izzy's \"I'd like to use the Agility Arena, please.\" takes the 200-coin fee from a player with 200 coins or more. It had refused everyone with fewer than 99,000, the price of the Agility cape he also sells. A tag's count line reads \"Your Agility Arena Total Ticket count is:\", as recorded. A player who has already paid is not charged again in the talk: Izzy goes on to \"May the wind be in ye sails!\", as his Pay option does (inferred). Verified by server/tests/brimhaven-agility-arena-fee.test.cjs and server/tests/brimhaven-izzy-fee-once.test.cjs. Task statuses unchanged.",
   "parity": {
     "aspects": [
       {
@@ -18,6 +18,9 @@
               "t313-314: Pay on Cap'n Izzy with 5,000 coins carried leaves 4,800, sets agilityarena_canenter (5964) and opens the coins' item box."
             ]
           }
+        ],
+        "uncovered": [
+          "Cap'n Izzy's talk about the fee: no public recording plays it, so what he says to a player who has already paid is not known."
         ]
       },
       {
@@ -35,11 +38,16 @@
               "t475-477: the dispenser at (2783,9546) is clicked and tagged: \"Your Agility Arena Total Ticket count is: 1.\" as a game message, then the ticket's line as spam and the item box (193)."
             ]
           }
+        ],
+        "uncovered": [
+          "Whether a double award counts as two.",
+          "At tick 477 the collection log's and the diary's lines come before the count; the server sends the count first."
         ]
       }
     ]
   },
   "implementedIn": [
-    "server/tests/brimhaven-agility-arena-fee.test.cjs"
+    "server/tests/brimhaven-agility-arena-fee.test.cjs",
+    "server/tests/brimhaven-izzy-fee-once.test.cjs"
   ]
 }

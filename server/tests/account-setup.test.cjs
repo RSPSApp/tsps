@@ -230,7 +230,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
   const plan = applySetup(player, { appearance: { kits: { hair: 5, torso: 20 }, colors: { skin: 7, hair: 9 } } }, core);
   assert.equal(look()[A.HEAD], 5);
   assert.equal(look()[A.CHEST], 20);
-  assert.equal(look()[A.LEGS], 38, "kits not named stay as they were");
+  assert.equal(look()[A.LEGS], 36, "kits not named stay as they were");
   assert.equal(look()[A.SKIN_COLOUR], 7);
   assert.equal(look()[A.HAIR_COLOUR], 9);
   assert.match(describeSetup(plan), /appearance/);
@@ -242,7 +242,7 @@ test("an account setup changes the character's looks: gender, kits and colours",
   assert.deepEqual([A.HAIR_COLOUR, A.TORSO_COLOUR, A.LEG_COLOUR, A.FEET_COLOUR, A.SKIN_COLOUR].map((i) => look()[i]), [1, 2, 3, 4, 5]);
   applySetup(player, { appearance: { gender: 0 } }, core);
   assert.equal(look()[A.GENDER], 0);
-  assert.equal(look()[A.HEAD], 3, "male defaults come back with the gender");
+  assert.equal(look()[A.HEAD], 0, "male defaults come back with the gender");
 
   for (const [appearance, error] of [
     [{ gender: "robot" }, /gender is male, female/],

@@ -248,8 +248,6 @@ export class PlayerSave {
 
     private static readonly MAX_FRIENDS = 200;
     private static readonly MAX_IGNORES = 100;
-    private static readonly DEFAULT_MALE_APPEARANCE = [0, 3, 18, 26, 34, 38, 42, 14, 2, 14, 5, 4, 0];
-    private static readonly DEFAULT_FEMALE_APPEARANCE = [1, 48, 57, 65, 68, 77, 80, -1, 2, 14, 5, 4, 0];
     private static readonly MALE_LOOK_RANGES: Array<[number, number]> = [
         [0, 8],   // head
         [10, 17], // beard
@@ -750,8 +748,8 @@ export class PlayerSave {
         const raw = Array.isArray(appearance) ? appearance : [];
         const gender = PlayerSave.toFiniteInt(raw[Appearance.GENDER], 0) === 1 ? 1 : 0;
         const defaults = gender === 1
-            ? PlayerSave.DEFAULT_FEMALE_APPEARANCE
-            : PlayerSave.DEFAULT_MALE_APPEARANCE;
+            ? Appearance.DEFAULT_FEMALE_LOOK
+            : Appearance.DEFAULT_MALE_LOOK;
         const lookRanges = gender === 1
             ? PlayerSave.FEMALE_LOOK_RANGES
             : PlayerSave.MALE_LOOK_RANGES;

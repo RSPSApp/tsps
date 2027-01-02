@@ -1,0 +1,36 @@
+{
+  "item": "Core engine/Accounts & sessions",
+  "note": "2027-01-02, branch fix/default-appearance, Refs #12147: a new character starts bald with a goatee, in green and khaki, as a new account logs in (rsprox.com, revision 241), and body type B with the kits recorded on switching to it, in the designer too, whose type B had a moustache and beard. It had other hair, hands and legs in grey, blue-grey and mustard. Saved looks stay as they are. Verified by server/tests/makeover-persistence.test.cjs and server/tests/makeover-design.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/model/Appearance.ts",
+    "server/plugins/npcs/MakeOverMage.plugin.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "default-look",
+        "name": "A new character's default look",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:f31903ebe79747f59829d457af41bf24",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-13",
+            "worldActivity": "normal world 335",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The new account's look at t0: kits 0, 18, 26, 33, 36, 42 and jaw 10, all five colours 0.",
+              "Switching to body type B at t202: 45, 56, 61, 67, 70, 79 and jaw 296, colours 0."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/f31903ebe79747f59829d457af41bf24/?from=202&to=202#t202"
+          }
+        ],
+        "notes": "The first logins in rsprox.com 2790f96cd2fa47668f76273c18f7892e (speedrun world) and 676c911480d64863b635bd8d753b93d6 (Deadman world) match, as corroboration.",
+        "uncovered": [
+          "Not seen in a running client."
+        ]
+      }
+    ]
+  }
+}

@@ -108,12 +108,11 @@ test('a completed Halloween event unlocks every Halloween skin colour and shows 
   assert.equal(state.attributes[RED], undefined);
 });
 
-test('body type B takes the first female kit of each part; Confirm closes the designer', () => {
-  const { state, player } = designer([0, 0, 18, 26, 33, 36, 42, 10, 0, 0, 0, 0, 0]);
+test('body type B takes its recorded default kits, clean-shaven, and keeps the colours; Confirm closes the designer', () => {
+  const { state, player } = designer([0, 0, 18, 26, 33, 36, 42, 10, 1, 2, 3, 4, 5]);
   const { clickDesign } = MakeOverMage._test;
   clickDesign({ player, buttonId: button(69) });
-  assert.equal(state.look[0], 1);
-  assert.equal(state.look[1], selectable(7)[0], 'female head');
+  assert.deepEqual(state.look, [1, 45, 56, 61, 67, 70, 79, 296, 1, 2, 3, 4, 5], 'rsprox.com f31903ebe79747f59829d457af41bf24 t202');
   assert.deepEqual(state.varbits.at(-1), [14021, 1]);
   clickDesign({ player, buttonId: button(74) });
   assert.deepEqual(state.messages, [], 'no purpose recorded: an account-creation confirm is silent (Grid Master rsprox 3275 t36)');

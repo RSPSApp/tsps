@@ -21713,7 +21713,7 @@ test('RFD antique lamp advertises level 50 and consumes only after awarding XP',
   let level = 49, xp = 1000;
   const player = {
     getAttribute: key => key === 'quest.recipe_for_disaster.stage' ? 5 : undefined,
-    getInventory: () => ({ get: slot => items[slot], deleteAtSlot: slot => items.splice(slot, 1) }),
+    getInventory: () => ({ get: slot => items[slot], getItems: () => items, deleteAtSlot: slot => items.splice(slot, 1) }),
     getSkillManager: () => ({ getMaxLevel: () => level, getExperience: () => xp, addExperience: (_skill, amount) => { xp += amount; } }),
   };
   const rub = itemActions[0].Rub;
@@ -24212,7 +24212,9 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
 
   let rewardRequest = null;
   handlers.custom.set('xpreward:open', [(request) => { rewardRequest = request; }]);
-  const rub = { player, itemId: ids.LAMP_OF_KNOWLEDGE, handled: false };
+  const knowledgeLamp = { getId: () => ids.LAMP_OF_KNOWLEDGE, getAmount: () => 1 };
+  inventory.getItems = () => [knowledgeLamp];
+  const rub = { player, item: knowledgeLamp, itemId: ids.LAMP_OF_KNOWLEDGE, slot: 0, handled: false };
   handlers.namedItemActions.get('Lamp of knowledge').Rub(rub);
   assert.equal(rub.handled, true);
   assert.equal(rewardRequest.minLevel, 40);

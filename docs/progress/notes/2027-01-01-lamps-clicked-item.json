@@ -1,0 +1,8 @@
+{
+  "item": "Distractions & diversions/Random events",
+  "note": "2027-01-01, branch review/lamps-r2: every lamp and tome that opens the skill chooser (240) as the genie's lamp does is found in the pack by the item that was used (server/plugins/interface/RewardItem.js), so one dragged to another slot while the chooser is open still pays, and another copy never pays for one that is gone: the Shield of Arrav group, diary, combat achievement, Museum, Adventure Paths, Grid Master, One Small Favour, Client of Kourend, Dream Mentor, Great Brain Robbery, King's Ransom, Recipe for Disaster, A Tail of Two Cats, X Marks the Spot and A Kingdom Divided lamps, the lamp of knowledge, and the Darkness of Hallowvale, Taste of Hope, Sins of the Father and The Blood Moon Rises tomes. An item or spell used on the chooser is no choice. A Kingdom Divided's lamp no longer pays when none is left. No recording shows these cases: they are this server's own safeguards. Verified by server/tests/xp-reward-callers.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/RewardItem.js",
+    "server/plugins/interface/XpReward.plugin.js"
+  ]
+}

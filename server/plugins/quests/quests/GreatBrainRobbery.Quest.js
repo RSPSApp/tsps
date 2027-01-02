@@ -79,6 +79,7 @@ const createMiGor = require("./MiGor.GreatBrainRobbery");
 const createScenes = require("./Scenes.GreatBrainRobbery");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 const { holdSceneClicks } = require("../QuestScenes");
+const { rewardSlot } = require("../../interface/RewardItem");
 
 module.exports = function registerGreatBrainRobberyQuest(api) {
   const {
@@ -1830,24 +1831,25 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   /** The blessed lamp's cache action is "Pray-over"; the reward is 5,000 XP (min level 30). */
   function prayOverLamp(event) {
     if (event.itemId !== BLESSED_LAMP_ITEM_ID) return false;
-    const { player, item, slot } = event;
+    const { player, item } = event;
     if (!held(player, BLESSED_LAMP_ITEM_ID) || flag(player, LAMP_USED_ATTRIBUTE)) return false;
-    if (lampPending.get(player)?.item === item) return false;
-    lampPending.set(player, { item, slot });
+    if (lampPending.get(player) === item) return false;
+    lampPending.set(player, item);
     api.emitCustomEvent("xpreward:open", {
       player,
       minLevel: 30,
       title: "Choose the stat you wish to be advanced!",
-      onConfirm: (skill, name) => confirmLamp(player, item, slot, skill, name),
+      onConfirm: (skill, name) => confirmLamp(player, item, skill, name),
     });
     return true;
   }
 
-  function confirmLamp(player, item, slot, skill, name) {
-    if (lampPending.get(player)?.item !== item) return null;
+  function confirmLamp(player, item, skill, name) {
+    if (lampPending.get(player) !== item) return null;
     lampPending.delete(player);
     const inventory = player.getInventory();
-    if (inventory.get(slot) !== item) return null;
+    const slot = rewardSlot(player, item, BLESSED_LAMP_ITEM_ID);
+    if (slot < 0) return null;
     const skills = player.getSkillManager();
     const before = skills.getExperience(skill);
     skills.addExperience(skill, 5000, true);

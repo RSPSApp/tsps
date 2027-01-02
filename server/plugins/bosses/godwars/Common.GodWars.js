@@ -86,6 +86,19 @@ function keepsEssence(player) {
   return query.keep === true;
 }
 
+/** Whether a Combat Achievements tier's rewards are claimed and its points still held. */
+function tierClaimed(player, tier) {
+  const request = { player, tier, claimed: false, currentThresholdMet: false };
+  api?.emitCustomEvent("combat-achievements:tier", request);
+  return request.claimed === true && request.currentThresholdMet === true;
+}
+
+/** The essence a boss door takes and a private chamber's fee, by the highest tier claimed (Wiki, Combat Achievements). */
+function bossPrice(player) {
+  return data.combatTiers.find(({ tier }) => tierClaimed(player, tier))
+    ?? { essence: data.essence.required, instanceCost: data.instanceCost };
+}
+
 function resetEssence(player) {
   for (const faction of essenceGods) setEssence(player, faction, 0);
 }
@@ -367,6 +380,8 @@ module.exports = {
   syncEssence,
   resetEssence,
   keepsEssence,
+  tierClaimed,
+  bossPrice,
   isGodItem,
   godItemCount,
   outsideChamber,

@@ -147,6 +147,8 @@ test("two players at the same place: one leaves, the other's talk goes on", asyn
   const one = await into(t, [setup, id, picks], 3), two = await into(t, [setup, id, picks], 3);
   one.f.player.moveTo(new h.core.Location(3222, 3218, 0));
   await go(two.f, ...picks.slice(picks.indexOf(two.wanted)));
+  h.ticks(two.f, 16); // the machine spins
+  await h.finishChat(two.f);
   assert.equal(count(two.f, ITEM.CLOTHES), 1);
   await go(one.f);
   assert.equal(count(one.f, ITEM.CLOTHES), 0);

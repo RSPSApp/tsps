@@ -11,6 +11,8 @@ import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { ClientState } from "../game/ClientState";
 import { GameState as EngineGameState } from "../game/login/GameState";
 import { MapManager } from "../game/MapManager";
+import { interpolateActorHeight } from "../game/scene/BridgeHeightSampler";
+import { TILE_SURFACE_NONE, TILE_SURFACE_PLAIN } from "../game/scene/TileSurface";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { GfxCache } from "../render/gfx/GfxCache";
 import { GfxManager } from "../render/gfx/GfxManager";
@@ -160,9 +162,11 @@ test("the renderer draws its model as it is, also off the middle of a tile", () 
     assert.deepEqual(aside, middle.map(([x, z]) => [x + 10, z - 20]));
 });
 
-test("its model stands on the ground at its own place, also on a slope", () => {
-    // Half a tile up for each tile to the east, and a quarter for each to the north; twice that a level higher.
-    client.sceneGeometry = { tileHeight: (x: number, y: number, level: number) => -((x - 3200) / 2 + (y - 3200) / 4) * (level + 1) };
+test("its model stands on the ground at its own place, also on an uneven tile", () => {
+    // Each tile has one high corner, in the south-east, and is drawn as two triangles; twice as high a level up.
+    const ground = (surface: number) => (x: number, y: number, level: number) =>
+        -interpolateActorHeight(392, 536, 392, 392, x - Math.floor(x), y - Math.floor(y), surface) / 128 * (level + 1);
+    client.sceneGeometry = { tileHeight: ground(TILE_SURFACE_NONE), actorTileHeight: ground(TILE_SURFACE_PLAIN) };
     const model = beam().light(), cache = new GfxCache(client.renderer);
     const lifted = (x: number, y: number, level: number) => {
         const object = api.createRuneLiteObject();
@@ -172,7 +176,7 @@ test("its model stands on the ground at its own place, also on a slope", () => {
         const { spotId } = [...gfx.activeInstances()].at(-1)!;
         return cache.getModel(spotId, 0)!.verticesY[0] - model.getVerticesY()[0];
     };
-    assert.deepEqual([lifted(1344, 1600, 0), lifted(1280, 1600, 0), lifted(1344, 1632, 0), lifted(1280, 1600, 1)], [0, 32, -8, 64]);
+    assert.deepEqual([lifted(1344, 1600, 0), lifted(1280, 1536, 0), lifted(1344, 1632, 0), lifted(1280, 1536, 1)], [0, 72, 36, 144]);
 });
 
 /** A square with the one object, as the renderer's index has it. */

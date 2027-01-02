@@ -46,8 +46,9 @@ export class RuneLiteObjectImpl implements RuneLiteObject {
         // A graphic stands in the middle of its tile, and on the ground there.
         const x = (point.getX() & 127) - 64, z = (point.getY() & 127) - 64;
         const middle = new LocalPoint(point.getX() - x, point.getY() - z, point.getWorldView());
-        const y = Perspective.getTileHeight(this.client, point, level) - Perspective.getTileHeight(this.client, middle, level);
-        const graphic = registerClientModel(model, [x, y, z]);
+        // As graphics are drawn: getTileHeight is the smooth blend, which an uneven tile isn't.
+        const ground = (at: LocalPoint) => Perspective.getFootprintTileHeight(this.client, at, level, 0);
+        const graphic = registerClientModel(model, [x, ground(point) - ground(middle), z]);
         this.shown = { manager, id: manager.spawnAtTile(graphic, { x: tile.getX(), y: tile.getY(), level }, { loop: true }) };
     }
 

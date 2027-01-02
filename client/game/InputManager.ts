@@ -514,6 +514,8 @@ export class InputManager {
     keyEvents: KeyEvent[] = [];
     /** At most one: WASD camera's (All Settings > Controls). */
     keyRemapper?: KeyRemapper;
+    /** While this says so, characters go to nothing that is typed in: they move the free camera. */
+    isTypingOff?: () => boolean;
     /**
      * The Key Remapping plugin's, used in place of `keyRemapper` while it is on. Keys pressed on the
      * game are remapped before the side-panel hotkeys see them (onRemappedHotkey).
@@ -1705,7 +1707,7 @@ export class InputManager {
                     ...tag,
                 });
             }
-            if (left !== "key") {
+            if (left !== "key" && (prioritizeChat || !this.isTypingOff?.())) {
                 this.keyEvents.push({
                     keyTyped: -1,
                     keyPressed: charCode,

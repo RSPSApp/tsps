@@ -200,7 +200,12 @@ export const followedPlace = (): CameraTarget | undefined => followed;
 
 /** Runs `main`, the camera of this renderer, for what a plugin lets it follow. A target that the game itself gave the camera goes first. */
 export function follow(host: any, player: number | undefined, view: number, main: () => void): void {
-    const client = host.osrsClient, target = client.cameraTarget ? undefined : clientPlugins(client)?.cameraFollowTarget(host, player, view);
+    const client = host.osrsClient, free = client.freeCamera?.place();
+    const target = free || client.cameraTarget ? undefined : clientPlugins(client)?.cameraFollowTarget(host, player, view);
+    if (free) {
+        host.followCamFocalXSub = free.x;
+        host.followCamFocalZSub = free.y;
+    }
     followed = target;
     if (!target) return main();
     const height = client.camFollowHeight;

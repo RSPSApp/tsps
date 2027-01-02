@@ -184,6 +184,8 @@ export interface Client extends OAuthApi {
     isGpu(): boolean;
     getLocalPlayer(): Player | null;
     getVarpValue(varpId: number): number;
+    /** All of them, by id, as they are now. Copy them to keep them. */
+    getVarps(): ArrayLike<number>;
     getVarbitValue(varbitId: number): number;
     /** As the server last sent it, before anything a client script predicted. */
     getServerVarpValue(varpId: number): number;
@@ -213,6 +215,7 @@ export interface Client extends OAuthApi {
     getViewportHeight(): number;
     /** How large the scene is drawn: the pixels a local unit takes, times its distance in local units. */
     get3dZoom(): number;
+    getScale(): number;
     getPreferences(): Preferences;
     /** Plays a sound at the player, as loud as the player set sound effects. */
     playSoundEffect(id: number): void;
@@ -376,10 +379,45 @@ export interface Client extends OAuthApi {
     getLocalDestinationLocation(): LocalPoint | null;
     /** The player's pet, or who follows them on a quest, or null when it isn't in view. */
     getFollower(): NPC | null;
+    /** Where the camera is, in local units: x east, y north and z the height, negative up. */
+    getCameraX(): number;
+    getCameraY(): number;
+    getCameraZ(): number;
+    getCameraFpX(): number;
+    getCameraFpY(): number;
+    getCameraFpZ(): number;
     /** Which way the camera looks, 16384 to a full turn. */
     getCameraYaw(): number;
+    /** How far it looks down, 16384 to a full turn. */
+    getCameraPitch(): number;
+    /** Those in radians. */
+    getCameraFpYaw(): number;
+    getCameraFpPitch(): number;
     /** That, as the minimap is turned. */
     getCameraYawTarget(): number;
+    /** 0: the camera follows the player. 1: the free camera, that the player moves with W, A, S, D, R and F until Escape. */
+    getCameraMode(): number;
+    setCameraMode(mode: number): void;
+    /** How fast the free camera goes; the game's own is 12. */
+    setFreeCameraSpeed(speed: number): void;
+    /**
+     * The point the camera turns around, in local units. Here y is the height and z goes north, unlike
+     * `getCameraX()` and its kin. Only the free camera's can be set.
+     */
+    getCameraFocalPointX(): number;
+    getCameraFocalPointY(): number;
+    getCameraFocalPointZ(): number;
+    setCameraFocalPointX(x: number): void;
+    setCameraFocalPointY(y: number): void;
+    setCameraFocalPointZ(z: number): void;
+    /** @deprecated `getCameraMode()` and its kin, by their older names. */
+    getOculusOrbState(): number;
+    /** @deprecated */
+    setOculusOrbState(state: number): void;
+    /** @deprecated */
+    setOculusOrbNormalSpeed(speed: number): void;
+    isCameraShakeDisabled(): boolean;
+    setCameraShakeDisabled(disabled: boolean): void;
     /** Pixels per tile on the minimap: 4 unless the player zoomed. */
     getMinimapZoom(): number;
     /** In a script event: the widget the script's `cc_` instructions act on. */

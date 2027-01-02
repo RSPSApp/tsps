@@ -1,4 +1,7 @@
 import { MenuTargetType, type OsrsMenuEntry } from "../../rs/MenuEntry";
+import type { SimpleMenuEntry } from "./MenuEngine";
+import { MENU_ACTION_DEPRIORITIZE_OFFSET } from "./MenuAction";
+import { inferMenuOpcode, MenuOpcode } from "./MenuState";
 
 /**
  * The minimenu block slots the cache's scripts set with minimenu_setblockmode (script 7468 at
@@ -43,5 +46,23 @@ export function filterMinimenuEntries(
     return entries.filter((entry) => {
         const slot = blockSlotOf(entry);
         return slot < 0 || !blocked(blockModes, slot);
+    });
+}
+
+/** An option of an object, NPC, player or ground item other than Examine, or using an item or a spell on one. */
+function isWorldOp(opcode: number): boolean {
+    return (opcode >= MenuOpcode.ItemUseOnGameObject && opcode <= MenuOpcode.GroundItemFifthOption) || opcode === MenuOpcode.GameObjectFifthOption ||
+        (opcode >= MenuOpcode.PlayerFirstOption && opcode <= MenuOpcode.PlayerEighthOption);
+}
+
+/**
+ * A world menu without what uses the things in it, as RuneLite has it while the free camera is on:
+ * it would let a player act on what they can't see from where they stand. Walk here and Examine stay.
+ */
+export function withoutWorldOps(entries: SimpleMenuEntry[]): SimpleMenuEntry[] {
+    return entries.filter((entry) => {
+        // A plugin's own row says nothing about what the game does for it.
+        if (entry.opcode === undefined && entry.action === undefined && entry.actionIndex === undefined) return true;
+        return !isWorldOp(inferMenuOpcode(entry) % MENU_ACTION_DEPRIORITIZE_OFFSET);
     });
 }

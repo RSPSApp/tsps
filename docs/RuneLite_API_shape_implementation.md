@@ -668,6 +668,19 @@ startUp() {
 - **The ground:** `scene.getExtendedTileSettings()` and `getTileHeights()` have the tiles of `getExtendedTiles()`, so tile (x, y) of the scene is at `[plane][x + 40][y + 40]`. They are read again only after a map square changed.
 - **Also new:** `inject(Hooks)` has RuneLite's older `registerRenderableDrawListener`, and `pluginManager.startPlugin(plugin)` and `stopPlugin(plugin)` run or halt another plugin without switching it on or off. Both post `PluginChanged` and resolve when that is done. One that the world needs isn't halted.
 
+### 4.35 The camera
+
+- **Where it is:** `getCameraX/Y/Z()` in local units, with y north and z the height, `getCameraPitch()` and `getCameraYaw()` with 16384 to a turn. The same with `Fp` are exact, and their angles are in radians. With `getScale()` (also `get3dZoom()`) and the viewport that is all RuneLite's own drawing formula takes.
+- **What it turns around:** `getCameraFocalPointX/Y/Z()`. Mind the order: here y is the height and z goes north, as in RuneLite.
+- **The free camera:** `setCameraMode(1)` is the game's own. It turns around a point that W, A, S and D move and R and F raise and lower. Shift does so slowly, at the speed a script sets, and Escape ends it, as does leaving the world. `setFreeCameraSpeed()` sets the usual speed (12), and `setCameraFocalPointX/Y/Z()` put the point somewhere; without the free camera those throw. The `OculusOrb` names are older ones for the same.
+  - Meanwhile letters type nothing, and sounds are still those around the player.
+  - A plugin that places the camera itself (`handleCameraFollow`, as First Person and Isometric Camera do) goes first: the free camera ends at once, and `getCameraMode()` is 0 again.
+  - Objects, NPCs, players and ground items can't be used meanwhile, also not with an item or a spell. Walk here and Examine stay, and so do a boat's and a plugin's own options. RuneLite does the same.
+  - A login ends one that was turned on before it. In a cutscene its keys do nothing, and Escape still ends it.
+  - With Key Remapping on, W, A, S and D are arrow keys, so they don't move it.
+  - **Different from RuneLite:** the point stays inside the scene, and goes back to the player when they leave it. The server isn't told that Escape ended it.
+- **Also new:** `getVarps()` is the live list, and `setCameraShakeDisabled()` turns the server's camera shake off.
+
 ## 5. Event source map
 
 Each emitter lives in `impl/events/<area>.ts` and subscribes to an existing engine source. **Core only gets generic hooks.** Where no hook exists, add a listener set (as in `network/serverConnection/state.ts`) or a single callback list, never plugin-specific code.

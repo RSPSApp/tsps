@@ -17,9 +17,9 @@ Usage is read from source without compiling it, so treat the counts as close, no
 | --- | --- | --- | --- | --- |
 | Events | 71 | 65 | 52 | 99% |
 | Classes and services | 261 | 193 | 99 | 97% |
-| Methods on types we have | 954 | 898 | 387 | 99% |
+| Methods on types we have | 954 | 908 | 397 | 99% |
 
-Plugins with everything they need: **76 of 101**.
+Plugins with everything they need: **78 of 101**.
 
 ## Missing events
 
@@ -104,13 +104,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Client.getCanvas` | 2 | 117,891 | 2 |
 | `RuneLiteConfig.gameAlwaysOnTop` | 2 | 116,435 | 0 |
 | `Plugin.getInjector` | 1 | 204,813 | 0 |
-| `Client.getCameraFpPitch` | 1 | 191,979 | 0 |
-| `Client.getCameraFpX` | 1 | 191,979 | 0 |
-| `Client.getCameraFpY` | 1 | 191,979 | 0 |
-| `Client.getCameraFpYaw` | 1 | 191,979 | 0 |
-| `Client.getCameraFpZ` | 1 | 191,979 | 0 |
-| `Client.getScale` | 1 | 191,979 | 2 |
-| `Client.getVarps` | 1 | 191,979 | 1 |
 | `Client.getCrossSprites` | 1 | 115,140 | 1 |
 | `Client.setAllWidgetsAreOpTargetable` | 1 | 115,140 | 2 |
 | `Client.setCompass` | 1 | 115,140 | 1 |
@@ -127,9 +120,6 @@ Only on types we have. A missing class above stands for all of its methods.
 | `Model.drawFrustum` | 1 | 99,496 | 0 |
 | `Model.drawOrtho` | 1 | 99,496 | 0 |
 | `Widget.getFont` | 1 | 99,496 | 1 |
-| `Client.getOculusOrbState` | 1 | 79,954 | 1 |
-| `Client.setOculusOrbNormalSpeed` | 1 | 79,954 | 1 |
-| `Client.setOculusOrbState` | 1 | 79,954 | 1 |
 | `Client.getAmbientSound` | 1 | 74,959 | 0 |
 | `Client.getMusicVolume` | 1 | 74,959 | 0 |
 | `Client.setAmbientSound` | 1 | 74,959 | 1 |
@@ -236,6 +226,7 @@ Closest to ready first.
 | Hunter Rumours | Port | 195,046 | 0 of 137 |  |
 | Fight Cave Waves | Port | 194,790 | 0 of 23 |  |
 | Skills Progress | Port | 192,527 | 0 of 56 |  |
+| Port Tasks | Port | 191,979 | 0 of 230 |  |
 | Totem Fletching | Port | 183,431 | 0 of 68 |  |
 | Fight Caves Spawn Predictor | Into the fight-cave-waves port | 177,380 | 0 of 80 |  |
 | Equipment Inspector | Port | 176,721 | 0 of 57 |  |
@@ -269,6 +260,7 @@ Closest to ready first.
 | Projectile Override | Port | 83,571 | 0 of 32 |  |
 | Zalcano | Port | 83,047 | 0 of 48 |  |
 | Improved Tears Interface | Port | 82,660 | 0 of 56 |  |
+| Detached Camera | Into Camera | 79,954 | 0 of 13 |  |
 | BA Call Highlight | Into the ba-minigame port | 79,156 | 0 of 19 |  |
 | Collection Log Luck | Port | 78,560 | 0 of 79 |  |
 | Motherlode Mine Improved | Port | 78,394 | 0 of 87 |  |
@@ -314,7 +306,6 @@ Closest to ready first.
 | Custom Menu Swaps | Into Menu Entry Swapper | 149,155 | 3 of 122 | `MenuEntrySwapperConfig`, `ShiftDepositMode`, `ShiftWithdrawMode` |
 | Wasted Bank Space | Port | 99,424 | 3 of 172 | `BankTagsPlugin`, `BankTagsService`, `TagManager` |
 | ToB QoL | Port | 97,449 | 3 of 312 | `PartyMemberMessage`, `PartyService`, `WSClient` |
-| Detached Camera | Into Camera | 79,954 | 3 of 13 | `Client.getOculusOrbState`, `Client.setOculusOrbNormalSpeed`, `Client.setOculusOrbState` |
 | Ground Object Hider | Into Entity Hider | 71,023 | 3 of 76 | `ClientUI`, `ObjectComposition.getMapIconId`, `RenderCallback.drawTile` |
 | Herbi AFK | Port | 65,571 | 3 of 94 | `HerbiboarPlugin`, `RenderOverview`, `Client.getRenderOverview` |
 | Gauntlet Chest Popup | Into The Gauntlet | 59,440 | 3 of 108 | `Filepath`, `Client.getCanvas`, `Plugin.getPluginDirectory` |
@@ -322,7 +313,6 @@ Closest to ready first.
 | CoX Light Colors | Into the cox-additions port | 50,599 | 5 of 62 | `JagexColor`, `ModelData`, `RuneLiteObject`, `Client.createRuneLiteObject`, `Client.loadModelData` |
 | Visual Metronome | Port | 145,844 | 6 of 62 | `PartyMember`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` |
 | Time Tracking Reminder | Port | 67,512 | 6 of 111 | `SummaryState`, `TabContentPanel`, `TimeTrackingConfig`, `TimeTrackingPlugin`, `TimeablePanel`, `ObjectComposition.getVarbitId` |
-| Port Tasks | Port | 191,979 | 7 of 230 | `Client.getCameraFpPitch`, `Client.getCameraFpX`, `Client.getCameraFpY`, `Client.getCameraFpYaw`, `Client.getCameraFpZ`, `Client.getScale` and 1 more |
 | Cox Additions | Into the cox-additions port | 104,336 | 8 of 215 | `InstanceTemplates`, `PartyMemberMessage`, `PartyService`, `UserJoin`, `UserPart`, `WSClient` and 2 more |
 | Shooting Stars Tracking | Port | 54,089 | 8 of 53 | `World`, `WorldResult`, `WorldService`, `WorldUtil`, `Client.changeWorld`, `Client.createWorld` and 2 more |
 | Annoyance Mute | Port | 74,959 | 10 of 68 | `AmbientSoundChanged`, `AmbientSoundEffectCreated`, `AmbientSoundComposition`, `AmbientSoundID`, `RandomSound`, `Client.getAmbientSound` and 4 more |

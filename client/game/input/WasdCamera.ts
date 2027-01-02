@@ -50,7 +50,7 @@ export interface WasdCameraSetting {
 /** What WASD camera reads from the client. */
 export type WasdCameraClient = Pick<
     OsrsClient,
-    "inputManager" | "isLoggedIn" | "isWidgetTextInputActive" | "followPlayerCamera" | "varManager" |
+    "inputManager" | "isLoggedIn" | "isWidgetTextInputActive" | "followPlayerCamera" | "freeCamera" | "varManager" |
     "widgetManager" | "executeScriptListener"
 >;
 
@@ -160,7 +160,7 @@ export class WasdCamera implements KeyRemapper {
     private active(): boolean {
         const client = this.client;
         return this.detachSetting !== undefined && this.setting.isEnabled() && client.isLoggedIn() &&
-            client.followPlayerCamera && !client.isWidgetTextInputActive() && !this.keysTakenElsewhere() &&
+            client.followPlayerCamera && !client.freeCamera?.active && !client.isWidgetTextInputActive() && !this.keysTakenElsewhere() &&
             this.chatLineTakesKeys();
     }
 

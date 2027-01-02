@@ -397,6 +397,7 @@ import { PlayerMovementSync } from "./movement/PlayerMovementSync";
 import { NpcInstanceFlushController } from "./npc/NpcInstanceFlushController";
 import { ClientPluginManager } from "./plugins/ClientPluginManager";
 import { followedPlace, raisedDeck } from "../content/Hooks";
+import { FreeCamera } from "./camera/FreeCamera";
 import { setCombatLevel } from "../content/CombatLevel";
 import { rowsOf } from "../content/PluginContent";
 import { createHelmSteeringDeps, handleTileClick, headingIndexToward, isHeadingTile, steerToHeading } from "./sailing/HelmSteering";
@@ -1115,11 +1116,26 @@ export class OsrsClient {
         | { worldEntityIndex: number }
         | undefined;
 
-    /** The camera target's position in 1/128 tiles (tile centres), or undefined to follow the local player. */
-    getCameraTargetPosition(): { x: number; y: number; level: number } | undefined {
-        const target = this.cameraTarget;
+    /** The camera that the player moves about by itself. */
+    readonly freeCamera = new FreeCamera(this);
+
+    /** What the camera looks at in 1/128 tiles (tile centres), or undefined to follow the local player. `height` in tiles, where that isn't the ground. */
+    getCameraTargetPosition(): { x: number; y: number; level: number; height?: number } | undefined {
+        return this.freeCamera.place() ?? this.getSpectatedPosition();
+    }
+
+    /** What the camera follows when the player doesn't move it about: its target, or the local player. */
+    getFollowedPosition(): { x: number; y: number; level: number } | undefined {
+        return this.getSpectatedPosition() ?? this.positionOf({ playerServerId: this.controlledPlayerServerId });
+    }
+
+    /** The camera target's position, or undefined without one. */
+    getSpectatedPosition(): { x: number; y: number; level: number } | undefined {
         // Without one of the game, that of a plugin (content/Hooks.ts).
-        if (!target) return followedPlace();
+        return this.cameraTarget ? this.positionOf(this.cameraTarget) : followedPlace();
+    }
+
+    private positionOf(target: NonNullable<OsrsClient["cameraTarget"]>): { x: number; y: number; level: number } | undefined {
         if ("playerServerId" in target) {
             const index = this.playerEcs.getIndexForServerId(target.playerServerId);
             if (index === undefined) return undefined;
@@ -1556,6 +1572,7 @@ export class OsrsClient {
         );
         this.bindFullscreen();
         this.inputManager.onRemappedHotkey = (event) => this.handleHotkeys(event);
+        this.bindFreeCameraKeys();
         this.inputManager.onIdleLogout = () => {
             if (this.isLoggedIn()) this.performLogout();
         };
@@ -3782,7 +3799,7 @@ export class OsrsClient {
                         if (hasPosition && payload.radius !== undefined) {
                             this.updateSoundListener();
                             // Native receipt admission uses pathX/Y[0], before drawing catches up.
-                            const tile = this.getCameraTargetPosition() ? undefined : this.getControlledPlayerMovementTile();
+                            const tile = this.getSpectatedPosition() ? undefined : this.getControlledPlayerMovementTile();
                             if (!this.soundEffectSystem.isAreaSoundInRange(
                                 payload.x!, payload.y!, payload.radius, tile?.tileX, tile?.tileY,
                             )) return;
@@ -6643,6 +6660,8 @@ export class OsrsClient {
 
         if (newState === GameState.CONNECTING) {
             ClientState.scenePositionReady = false;
+            // As the game's login. One a plugin turned on at the login screen has no place to look at.
+            this.freeCamera?.setActive(false);
             this.loginState.setResponse("", "Connecting to server...", "", "");
 
             // Set up loading requirements BEFORE server responds
@@ -6963,6 +6982,11 @@ export class OsrsClient {
             this.gameState === GameState.RECONNECTING ||
             this.gameState === GameState.PLEASE_WAIT
         );
+    }
+
+    /** The free camera's keys type nothing, while the player looks through it. */
+    private bindFreeCameraKeys(): void {
+        this.inputManager.isTypingOff = () => this.freeCamera.active && this.followPlayerCamera && this.isLoggedIn();
     }
 
     /** Adds a client-side system message to the in-game chatbox. */
@@ -8112,8 +8136,8 @@ export class OsrsClient {
         const soundSystem = this.soundEffectSystem;
         if (!soundSystem) return;
         try {
-            // A spectator (cam_target) hears from the actor the camera follows.
-            const cameraTarget = this.getCameraTargetPosition();
+            // A spectator (cam_target) hears from the actor the camera follows. A free camera moves no ears.
+            const cameraTarget = this.getSpectatedPosition();
             if (cameraTarget) {
                 soundSystem.updateListenerPosition(cameraTarget.x, cameraTarget.y, cameraTarget.level * 128);
                 return;
@@ -9860,6 +9884,7 @@ export class OsrsClient {
      */
     resetWorld(fullReset: boolean = false): void {
         this.continuousMovement?.reset();
+        this.freeCamera?.setActive(false);
         if (fullReset) {
             this.modelHighlightManager.reset();
             this.entityOverlayManager.reset();

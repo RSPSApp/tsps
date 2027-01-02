@@ -11,6 +11,7 @@ import { mobileHudScale } from "../../game/widgets/MobileHudLayout";
 import { FONT_BOLD_12, FONT_VERDANA_13 } from "../fonts";
 import { getChooseOptionMenuRect, getMenuRenderScale } from "../../widgets/gl/choose-option";
 import { clickCrossOverlay } from "../ClickCross";
+import { tapLabelOverlay } from "../TapLabel";
 import { MINIMAP_DOTS_MS, MINIMAP_REFRESH_MS, minimapDotsSignature, minimapSignature } from "../../widgets/gl/minimapSignature";
 
 import { GLRenderer } from "../../widgets/gl/renderer";
@@ -1064,10 +1065,11 @@ export class WidgetsOverlay implements Overlay {
             this.rootSetChanged = true;
         }
         const gameFrame = plugins?.activeGameFrame?.();
-        // The click cross goes last: over the interfaces and every plugin overlay, under the menu.
+        // The click cross and a tap's label go last: over the interfaces and every plugin overlay, under the menu.
         const allWidgetOverlays: WidgetOverlay[] = overlaysForRootInterface([
             ...(this.ctx.getGameContext?.()?.osrsClient?.clientPlugins?.widgetOverlays?.() ?? []),
             clickCrossOverlay,
+            tapLabelOverlay,
         ], this.ctx.getWidgetManager?.()?.rootInterface ?? -1);
         // Below-widget overlays draw first in a full pass; the rest draw in or above the tree.
         this.insideOverlays = allWidgetOverlays.filter((overlay) => overlay.drawAfter);

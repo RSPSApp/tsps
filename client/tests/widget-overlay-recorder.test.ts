@@ -14,6 +14,7 @@ async function main() {
 const { recorder, UI_FULL, UI_REDRAW } = await import("../common/debug/FrameRecorder");
 const { overlayFontsVersion } = await import("../runelite/client/ui/overlay/OverlayFonts");
 const { clickCrossOverlay } = await import("../ui/ClickCross");
+const { tapLabelOverlay } = await import("../ui/TapLabel");
 const { RenderPhase } = await import("../ui/devoverlay/Overlay");
 const { WidgetsOverlay } = await import("../ui/devoverlay/WidgetsOverlay");
 assert.ok(recorder);
@@ -66,8 +67,9 @@ Object.assign(overlay, {
 // What the overlay compares between passes, recorded as it is now (as a first full pass leaves
 // it), so nothing of its own is dirty.
 overlay.rootSetChanged = false;
-overlay.lastWidgetOverlays = [clickCrossOverlay];
+overlay.lastWidgetOverlays = [clickCrossOverlay, tapLabelOverlay];
 overlay.lastOverlaySignatures.set(clickCrossOverlay, clickCrossOverlay.signature());
+overlay.lastOverlaySignatures.set(tapLabelOverlay, tapLabelOverlay.signature());
 overlay.lastOverlayFontsVersion = overlayFontsVersion();
 overlay.lastMenuVisualSignature = overlay.getMenuVisualState(canvas.__ui).signature;
 overlay.lastTradeAmountOverlaySignature = overlay.getTradeAmountOverlaySignature(widgetManager);

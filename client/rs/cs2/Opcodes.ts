@@ -835,6 +835,7 @@ export enum Opcodes {
     HIGHLIGHT_OBJ_ON = 7021, // pop 4 ints (objTypeId, coordPacked, slot, group)
     HIGHLIGHT_OBJ_OFF = 7022, // pop 4 ints (objTypeId, coordPacked, slot, group)
     HIGHLIGHT_OBJ_GET = 7023, // pop 4 ints (objTypeId, coordPacked, slot, group), push boolean
+    HIGHLIGHT_OBJ_CLEAR = 7024, // pop 1 int (slot)
     HIGHLIGHT_OBJTYPE_SETUP = 7025, // pop 5 ints (slot, colorRgbOrMinusOne, thickness, alphaPercent, flags)
     HIGHLIGHT_OBJTYPE_ON = 7026, // pop 2 ints (objTypeId, slot)
     HIGHLIGHT_OBJTYPE_OFF = 7027, // pop 2 ints (objTypeId, slot)
@@ -843,6 +844,7 @@ export enum Opcodes {
     HIGHLIGHT_PLAYER_ON = 7031, // pop 1 string + 1 int (playerName, slot)
     HIGHLIGHT_PLAYER_OFF = 7032, // pop 1 string + 1 int (playerName, slot)
     HIGHLIGHT_PLAYER_GET = 7033, // pop 1 string + 1 int (playerName, slot), push boolean
+    HIGHLIGHT_PLAYER_CLEAR = 7034, // pop 1 int (slot)
     HIGHLIGHT_TILE_SETUP = 7035, // pop 5 ints (slot, colorRgbOrMinusOne, thickness, alphaPercent, flags)
     HIGHLIGHT_TILE_ON = 7036, // pop 3 ints (coordPacked, slot, group)
     HIGHLIGHT_TILE_OFF = 7037, // pop 3 ints (coordPacked, slot, group)

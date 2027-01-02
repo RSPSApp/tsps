@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 
 import { overlayFontsVersion } from "../runelite/client/ui/overlay/OverlayFonts";
 import { clickCrossOverlay } from "../ui/ClickCross";
+import { tapLabelOverlay } from "../ui/TapLabel";
 import { RenderPhase } from "../ui/devoverlay/Overlay";
 import { WidgetsOverlay } from "../ui/devoverlay/WidgetsOverlay";
 
@@ -55,8 +56,9 @@ Object.assign(overlay, {
     drawMouseOverText() {},
 });
 overlay.rootSetChanged = false;
-overlay.lastWidgetOverlays = [clickCrossOverlay];
+overlay.lastWidgetOverlays = [clickCrossOverlay, tapLabelOverlay];
 overlay.lastOverlaySignatures.set(clickCrossOverlay, clickCrossOverlay.signature());
+overlay.lastOverlaySignatures.set(tapLabelOverlay, tapLabelOverlay.signature());
 overlay.lastOverlayFontsVersion = overlayFontsVersion();
 overlay.lastMenuVisualSignature = overlay.getMenuVisualState(canvas.__ui).signature;
 overlay.lastTradeAmountOverlaySignature = overlay.getTradeAmountOverlaySignature(widgetManager);

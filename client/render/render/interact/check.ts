@@ -1,5 +1,6 @@
 import { menuCooldownBlocksPass } from "./menuCooldown";
 import { wrapExamineWithClickCross } from "./checkExamineCross";
+import { showTapLabelFor } from "./tapHighlight";
 import { isGroundItemOperationEnabled } from "../../../game/data/ground/GroundItemStore";
 import { buildPlayerActionEntries } from "./playerMenu";
 import Denque from "denque";
@@ -1739,7 +1740,10 @@ export function checkInteractions(host: WebGLOsrsRendererHost, ): void {
                 if (hasSelectedSpell && (!act || act !== MenuAction.Cast)) {
                     host.osrsClient.clearSelectedSpell();
                 }
-                if (defaultEntry) host.onInteractHighlightEntryInvoked(defaultEntry, clicked);
+                if (defaultEntry) {
+                    host.onInteractHighlightEntryInvoked(defaultEntry, clicked);
+                    showTapLabelFor(host, defaultEntry);
+                }
             };
             if (defaultEntry) {
                 const xy = host.toGLClickXY();

@@ -211,6 +211,8 @@ untouched. `client/tests/mobile-touch-ui.test.ts` covers them.
   Safari (no Vibration API), the tick WebKit plays for a switch checkbox toggled through its
   label; there is one strength. A finger arriving on another minimenu entry pulses when that
   setting is on. Tab stones (click listeners, not ops) do not pulse.
+- **What a tap shows:** a growing circle for a walk instead of the cross, and an outline and a label
+  for an action on something in the scene ([settings.md](settings.md#highlight-entities-on-tap-212)).
 - **Tap tolerance:** a touch stays a tap while it moves at most 12 interface pixels on each axis
   (`dragThresholdPx` × `pointerScale`, the canvas pixels per interface pixel). It was 12 canvas
   pixels of straight-line distance, which is 4 points on a 3x canvas.

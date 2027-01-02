@@ -160,6 +160,7 @@ function questItemDrop(request) {
   OrnamentKit.answer(request, 'leviathan', !!fight.awakened && !fight.quest);
 }
 function attach(api) {
+  OrnamentKit.attach(api);
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_APART_ATTRIBUTE, 0);

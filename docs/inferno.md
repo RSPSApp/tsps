@@ -24,8 +24,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **The way in** is a leap, not a teleport: two force-movement waypoints at client cycles 15 and 255,
   which arcs the player over ~8 ticks. Landing animation 4367 on (2270,5344), the arena's centre;
   leaving puts the player near (2495,5113), within 2 tiles.
-- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30354 at
-  (2274,5351) and 30355 at (2267,5335).
+- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30355 at
+  (2274,5351) and 30354 at (2267,5335).
 - **Spawning.** A wave's creatures take the recording's nine tiles, one per creature and no tile twice
   in a wave, at random: (2258,5353), (2260,5347), (2262,5335), (2258,5330), (2272,5330), (2280,5333),
   (2280,5346), (2279,5353), (2273,5341). All 189 wave-start spawns of the first run landed on those
@@ -253,6 +253,11 @@ death on that tick is, and as an escape crystal or the cave exit is before the p
 fit in the pack of a player whose connection is gone wait for the next login, also while the fight still holds them in the
 world; those of a player who is dying come back at the respawn. Anybody else finds them at their feet. What is laid on the
 floor is said, with a message of ours. A server stop runs no logout: one that completes before the pay-out saves wave 69 to be fought again.
+
+A TokKul stack near its limit of 2,147,483,647 takes what it can, and the rest goes the same way as a reward with no slot: at
+the player's feet, or kept for the respawn or the next login. That holds for a lost run's TokKul too. The Wiki (Infernal cape, Trivia)
+has the cape and the TokKul of a full pack on the ground. For a stack near its limit it says nothing and no public recording
+shows one, so this is ours, as in the Fight Cave, the Fight Pit and TzHaar-Ket-Rak's challenges.
 
 `player_in_inferno` (11878) is 1 from the landing or the login into a run until the player is put out (rsprox 3958 tick 233,
 3961 ticks 1 and 23). Put out with TokKul, the player hears "Well done in Inferno, you can take this TokKul as reward." (3961

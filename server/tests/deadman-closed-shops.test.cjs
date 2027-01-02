@@ -59,8 +59,9 @@ function character(t, profile, [x, y] = [3200, 3200]) {
   t.mock.method(player, "sendMessage", (text) => { if (LINES.includes(text)) refusals.push(text); return player; });
   const sender = player.getPacketSender();
   t.mock.method(sender, "sendPlayerOption", (slot, text) => { if (text) options.push(text); return sender; });
-  const sub = sender.sendSubInterface;
-  t.mock.method(sender, "sendSubInterface", function (target, group, ...rest) { opened.push(group); return sub.call(this, target, group, ...rest); });
+  // Every window is mounted here: sendSubInterface and sendInterface come through it too.
+  const mount = sender.mountSubInterface;
+  t.mock.method(sender, "mountSubInterface", function (target, group, ...rest) { opened.push(group); return mount.call(this, target, group, ...rest); });
   const manager = player.getDialogueManager();
   const start = manager.startDialogues;
   t.mock.method(manager, "startDialogues", function (chain, ...rest) {
@@ -76,6 +77,7 @@ function character(t, profile, [x, y] = [3200, 3200]) {
   });
   return { player, refusals, opened, options };
 }
+const isUp = (player, group) => player.getPacketSender().isSubInterfaceOpen(group);
 /** The NPC's menu option, by its name, with the NPC's own definition. */
 function choose(player, npcId, option) {
   const definition = core.NpcDefinition.forId(npcId);
@@ -128,12 +130,13 @@ test("Lanthus doesn't trade on Deadman but still switches combat XP", (t) => {
 });
 
 test("the Nightmare Zone rewards chest, the arena's load-out chest and the Clan Cup portal refuse a Deadman character", (t) => {
-  for (const [loc, line] of [["nzone_lobby_chest", MINIGAME], ["pvpa_lobby_supplies_chest", MINIGAME]]) {
+  for (const [loc, line, name] of [["nzone_lobby_chest", MINIGAME, "nzone_rewards"], ["pvpa_lobby_supplies_chest", MINIGAME, "pvp_arena_stagingarea_supplies"]]) {
+    const window = core.CacheDefinitions.getInterfaceId(name);
     const dead = character(t, "deadman");
-    assert.deepEqual([search(dead.player, loc), dead.refusals, dead.opened.length], [true, [line], 0], loc);
+    assert.deepEqual([search(dead.player, loc), dead.refusals, dead.opened, isUp(dead.player, window)], [true, [line], [], false], loc);
     const main = character(t, "main");
     search(main.player, loc);
-    assert.deepEqual([main.refusals, main.opened.length > 0], [[], true], loc);
+    assert.deepEqual([main.refusals, main.opened.filter((group) => group === window), isUp(main.player, window)], [[], [window], true], loc);
   }
   const { player, refusals } = character(t, "deadman");
   const objectId = core.ObjectIdentifiers.CLAN_CUP_PORTAL;

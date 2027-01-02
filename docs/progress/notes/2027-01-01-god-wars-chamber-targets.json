@@ -1,0 +1,40 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2027-01-01, branch fix/god-wars-chamber-targets: the four generals and their bodyguards fight only the players in their chamber, and nobody outside its door, as in rsprox 234/801 and 234/3282 (Grid Master world 679), where a player waits a tile outside each door and no general turns to them. Ours: the door's own tile counts as inside. Tested with every plugin loaded and real world ticks in server/tests/god-wars-chamber-door.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/godwars/Common.GodWars.js",
+    "server/plugins/bosses/godwars/Dungeon.GodWars.js",
+    "server/tests/god-wars-chamber-door.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-attacks-and-phases",
+        "rsprox": [
+          {
+            "id": "234/00801",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-19",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The player waits a tile outside the doors of Kree'arra, K'ril and Zilyana, and none of the three turns to them."
+            ]
+          },
+          {
+            "id": "234/03282",
+            "visibility": "public",
+            "revision": 234,
+            "captureDate": "2025-10-17",
+            "worldActivity": "Grid Master world 679",
+            "qualifiesForTargetMode": false,
+            "covered": [
+              "The player waits a tile outside General Graardor's door between fights, and he does not turn to them."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

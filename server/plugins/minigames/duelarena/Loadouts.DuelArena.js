@@ -523,13 +523,19 @@ function nearby(a, b) {
     && a.getLocation().getDistance(b.getLocation()) <= 16;
 }
 
+/** Whether this player shares load-outs with another now: the window of one closes the other's with it. */
+function sharing(player) {
+  return viewing.has(player);
+}
+
 /**
  * Load-outs (player option 4 in the Emir's Arena): an offer, or the answer to theirs. An offer stands for as long as
  * its player is here, so the answer may come while one of them has a duel's screen or a trade up. That stays: the
  * answer is an offer too, which the other can answer once it's closed.
  */
 function offerShare(player, target) {
-  if (!nearby(player, target) || viewing.has(player) || viewing.has(target)) return;
+  if (!nearby(player, target) || sharing(player)) return;
+  if (sharing(target)) return player.sendMessage(Common.TARGET_UNAVAILABLE);
   if (offers.get(target) === player && !withAnother(player) && !withAnother(target)) {
     offers.delete(target);
     offers.delete(player);
@@ -635,6 +641,7 @@ registerEditor(SUPPLIES, { canEdit: (player, build) => lockedBuild(player) == nu
 
 module.exports = {
   attachLoadouts,
+  sharing,
   registerEditor,
   openChest,
   lockBuild,

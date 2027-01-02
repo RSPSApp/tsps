@@ -9,8 +9,11 @@ const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 
 const STRANGER_IDS = [9806, 9639, 9640];
 const SHARDS_GIVEN = 5;
-/** Recorded: a shard's teleport lands 3 ticks after the cast. */
+/** Recorded (3299 T25323 to T25326): a shard's teleport lands 3 ticks after the click, and is heard 5 tiles round. */
 const SHARD_TICKS = 3;
+const SHARD_SOUND_RANGE = 5;
+/** A shard works up to this Wilderness level, as other teleports do. */
+const SHARD_WILDERNESS_LEVEL = 20;
 
 function flag(player, name) {
   return player.getAttribute(Common.data.attributes[name]) === true;
@@ -84,36 +87,32 @@ function talkTo({ player }) {
   return true;
 }
 
-/** Players a shard is taking back: clicked again meanwhile, it costs no second shard. */
-const casting = new WeakSet();
+let shardType = null;
 
-/** Activate on a crystal shard: back to the lobby, ending a run; outside one the teleport rules apply. */
-function activateShard(event) {
-  const { player } = event;
-  const { Animation, TeleportHandler, TeleportType } = Common.core;
-  if (casting.has(player)) return true;
+/** The recorded teleport: the cast and its graphic and sound on the click, and the animation ended on landing. */
+function shardTeleport() {
+  const { Animation, Graphic, Priority, Sound, TeleportType } = Common.core;
+  shardType ??= new TeleportType(SHARD_TICKS, new Animation(Common.seq("castTeleport"), Priority.HIGH), null, Animation.DEFAULT_RESET_ANIMATION,
+    new Graphic(Common.data.spotanims.teleportCasting, 0, 92), null, null,
+    { sound: new Sound(Common.data.sounds.shardTeleport, 1, 0, 0), areaSoundRange: SHARD_SOUND_RANGE });
+  return shardType;
+}
+
+/** Activate on a crystal shard: back to the lobby by the server's own teleport, whose landing ends a run. Outside one its checks apply. */
+function activateShard({ player }) {
+  const { TeleportHandler } = Common.core;
+  const { shard } = Common.data.items;
   const run = Run.runOf(player);
   if (!run && !questDone(player)) {
     player.sendMessage(Common.message("needQuest"));
     return true;
   }
   const destination = Common.toLocation(Common.data.lobby.shardTile);
-  if (!run && TeleportHandler?.checkReqs && !TeleportHandler.checkReqs(player, destination)) return true;
-  casting.add(player);
-  player.getInventory().delete(Common.data.items.shard, 1);
-  Common.animate(player, "castTeleport");
-  Common.graphic(player, "teleportCasting", 92);
-  player.getPacketSender().sendSound(Common.data.sounds.shardTeleport, 1, 0);
-  player.getMovementQueue().reset();
-  Common.later(SHARD_TICKS, () => {
-    casting.delete(player);
-    if (!player.isRegistered?.()) return;
-    const current = Run.runOf(player);
-    if (current) current.toLobby(Common.data.lobby.shardTile);
-    else player.moveTo(destination);
-    player.performAnimation(new Animation(-1));
-    Common.song(player, "lobby");
-  });
+  if (!run && !TeleportHandler.checkReqs(player, destination, SHARD_WILDERNESS_LEVEL)) return true;
+  TeleportHandler.confirm(player, destination, () => {
+    player.getInventory().delete(shard, 1);
+    TeleportHandler.teleport(player, destination, shardTeleport(), false, () => Common.song(player, "lobby"));
+  }, SHARD_WILDERNESS_LEVEL, { item: shard });
   return true;
 }
 

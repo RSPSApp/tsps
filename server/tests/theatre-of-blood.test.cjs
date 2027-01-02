@@ -1734,28 +1734,30 @@ test('Theatre books: separate drops for eligible players, including a jailed pla
 
   raid.room.complete();
 
-  // Owning a copy (carried or banked) does not stop the drop (Wiki drop tables: "No longer
-  // dropped after reading the book"). rsprox 3299's repeat drops are of a book never taken,
-  // so they fit either gate and are not the evidence here.
-  assert.equal(drops.length, 4);
+  // Owning a copy, carried or banked, stops the drop (local 1000287/1000304/1000362 hold all
+  // six books in bank and complete waves with no drop).
+  assert.equal(drops.length, 2);
   assertBookDrop(drops[0], raid, ann, 22504, [3168, 4447, 0]);
   assertBookDrop(drops[1], raid, bob, 22504, [3168, 4447, 0]);
-  assertBookDrop(drops[2], raid, carrying, 22504, [3168, 4447, 0]);
-  assertBookDrop(drops[3], raid, banked, 22504, [3168, 4447, 0]);
 });
 
-test('Theatre books: a book the player has read is no longer dropped (Wiki drop notes)', (t) => {
+test('Theatre books: a book read and then lost drops again (local 1000283)', (t) => {
   const Books = require('../plugins/minigames/tob/Books.TheatreOfBlood');
-  const { raid, players: [reader, other] } = startRaid(['BookReader', 'BookOther']);
+  const { raid, players: [reader, owner] } = startRaid(['BookReader', 'BookOwner']);
   t.after(() => raid.dispose());
   const drops = captureBookDrops(t);
-  Books.readBook({ player: reader, itemId: 22504 });
-  assert.equal(Books.hasRead(reader, 22504), true);
-  assert.equal(Books.hasRead(reader, 22506), false, 'reading one book does not stop another');
+  // The recording's player takes The Wild Hunt, reads it, then drops it; Xarpus drops it again.
+  // Ownership, not reading, is the gate: having read it does not stop the drop once it is lost.
+  reader.inventory.setItem(0, new Item(22504, 1));
+  Books.readBook({ player: reader });
+  reader.inventory.setItem(0, new Item(-1, 0));
+  const bank = fakeContainer(10);
+  bank.setItem(0, new Item(22504, 1));
+  owner.getBanks = () => [bank];
   raid.room.start();
   raid.room.complete();
   assert.equal(drops.length, 1);
-  assertBookDrop(drops[0], raid, other, 22504, [3168, 4447, 0]);
+  assertBookDrop(drops[0], raid, reader, 22504, [3168, 4447, 0]);
 });
 
 for (const [x, y] of [[3299, 4448], [3288, 4441]]) {

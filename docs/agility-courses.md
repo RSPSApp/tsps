@@ -45,7 +45,7 @@ It lists "Rooftop Agility Laps", the nine rooftops from Draynor Village to Ardou
 "Miscellaneous Course:" and fifteen other courses, each row "<course> - N Laps" ("Laps" even for
 1; the Brimhaven row has no space before its dash), every row ending in a line break. The counts
 are the plugin's per-course lap map (`agility.laps`); the Brimhaven Agility Arena row is the
-arena's own tag count (`brimhaven-agility-arena:laps`, the one "Your Agility Arena lap count is: N"
+arena's own tag count (`brimhaven-agility-arena:laps`, the one "Your Agility Arena Total Ticket count is: N"
 reports). Dorgesh-Kaan, Penguin and Skullball have no lap count here, so their rows read 0 (ours). Toggle Counter only
 turns the lap message off; the counts keep going.
 
@@ -550,7 +550,7 @@ course's `marks` block:
   to nearby players one tick after the 1114/1115 launch. Its 24-cycle sequence plays once:
   `frameStep=-1` ends it despite the default `maxLoops=99`.
 - **Tags:** ticket 29480 (the 2024 ticket; 2996 is the discontinued one) and a voucher, after the
-  lap count line, with the ticket's item box and jingle 71. The first tag is the Karamja medium
+  count line, with the ticket's item box and jingle 71. The first tag is the Karamja medium
   task; the elite Karamja diary doubles a tag 1 time in 10. Karamja gloves 2-4 add 10% to obstacle
   XP (Wiki).
 - **Helper highlights:** the arena is a course to the cache's helper too — enum 3507's id 2,

@@ -1,0 +1,230 @@
+{
+  "item": "Quests/Holy Grail",
+  "note": "2027-01-02, branch fix/holy-grail-rsprox-parity: compared step by step with five public normal-world recordings of revision 243. The 73 recorded lines of the quest's page, and the three of Galahad's talk before the quest, have live's chat heads. King Arthur's feather is in the pack as its box shows; Galahad's tea and its diary task come as the box is continued, and his kettle has its box before the quest too. The fisherman's bell comes as his last line is continued; ringing it is heard and turns the player to the nearest Grail Maiden. The two whistles in Draynor Manor lie for 35 ticks. Sir Percival comes out as the sack's box is continued, and he and the player turn to each other. The Black Knight Titan is heard as it is hit, strikes and dies; beaten without Excalibur he says two lines in red and the stage becomes 7. Verified by server/tests/holy-grail-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ChatHeads.HolyGrail.js",
+    "server/tests/holy-grail-rsprox-parity.test.cjs",
+    "server/tests/holy-grail-percival-facing.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "register-quest-state-and-requirements",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:da9e4dcf8a2040388b5ddd5f90ba1af8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t185-228: King Arthur's start; varp 5 is 2 as \"I'd enjoy trying that.\" is continued (t219).",
+              "t293, t463: stages 3 and 4, each as one line is continued."
+            ]
+          },
+          {
+            "id": "rsprox.com:2868d44e310244c49f1501c15a083ea2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 408",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t6015, t6114, t6349, t7490, t7844, t8263: stages 2, 3, 4, 8, 9 and 10, each as one line is continued."
+            ]
+          },
+          {
+            "id": "rsprox.com:69e77f2e35164ea5bc05ee030bded49a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12: stage 4 becomes 7 as the Titan is beaten without Excalibur."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "The start refused below 20 Attack and the combat level warning: no public recording found."
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:da9e4dcf8a2040388b5ddd5f90ba1af8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t185-307, t435-463, t575-601: King Arthur, Merlin, the High Priest and the crone, Galahad's napkin: words, menus and chat heads."
+            ]
+          },
+          {
+            "id": "rsprox.com:0fbd6c2925f642fab47e62900ccd9fae",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 313",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t612-638, t691-699, t732-770, t815-847, t1004-1050, t1323-1334: the fisherman, the Grail Maiden, the Fisher King, King Arthur twice, Sir Percival."
+            ]
+          },
+          {
+            "id": "rsprox.com:2868d44e310244c49f1501c15a083ea2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 408",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5966-6030, t6074-6141, t6308-6359, t6436-6475, t7278-7310, t7370-7381, t7399-7490, t7556-7608, t7785-7844, t8251-8263: the same talks, and \"I seek the Holy Grail.\" and \"Ok, I will go searching.\""
+            ]
+          },
+          {
+            "id": "rsprox.com:c051e554137447bc9633ee0510425c1c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-15",
+            "worldActivity": "normal world 305",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1296-1321: Galahad before the quest: two options, the kettle's box, the lonely answer and the tea."
+            ]
+          },
+          {
+            "id": "rsprox.com:69e77f2e35164ea5bc05ee030bded49a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t12-18: the Titan's two lines in red; no death is played (that he heals is the Wiki's)."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "No public recording found of: the crone's other answers, Merlin's \"Where can I find Sir Galahad?\", Galahad's Grail menu, the knights, the fisherman's other answers, \"How did you know what I have been doing?\", Percival's other answers, the peasants, King Percival, and every talk once the quest is done. They keep the transcript's words and the default chat head."
+        ]
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:da9e4dcf8a2040388b5ddd5f90ba1af8",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t725-734: two whistles for their owner alone, 35 ticks, as the player steps into the room.",
+              "t452-468: the crone added at 2851,3342, then seven steps north."
+            ]
+          },
+          {
+            "id": "rsprox.com:0fbd6c2925f642fab47e62900ccd9fae",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 313",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t592-599: the Titan killed: message and move past him a tick after the hit, bones at 2 ticks, removed then and back 4 ticks later.",
+              "t637-699: the bell, 500 ticks from the fisherman's last Continue; rung with no Grail Maiden near, then answered.",
+              "t844: the feather with its box.",
+              "t1004-1008: Sir Percival out as the sack's box is continued; the player turns to his tile and he to the player.",
+              "t1213, t1280-1284: the whistle to the restored realm; the Grail taken."
+            ]
+          },
+          {
+            "id": "rsprox.com:2868d44e310244c49f1501c15a083ea2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 408",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t7140, t8084: the whistle to both realms.",
+              "t7163-7255: the Titan's fight with its sounds, a strike every 7 ticks, his death and return.",
+              "t7309-7377: the bell.",
+              "t6609-6620: the whistles.",
+              "t7785-7790: the sack, with the same two turns."
+            ]
+          },
+          {
+            "id": "rsprox.com:69e77f2e35164ea5bc05ee030bded49a",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 452",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t11-12: the Titan beaten without Excalibur: no death, the game message, and his line on the same tick."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "The bell brings nobody when no Grail Maiden is near (B t678-683); here it always does by the bricks. One case does not give the distance.",
+          "The crone's walk: seven steps to the player in A, one step and back in C (t6333-6334). Main's walk is kept.",
+          "The Titan leaves 2 ticks after his death starts; here it is about 3, from the shared NPC death timing.",
+          "No public recording found of: the Titan talked to, the feather blown, the Grail refused, the whistle or the bell used elsewhere, Galahad after the quest.",
+          "Opening the sacks after the quest: live says \"I have no reason to do that.\" (rsprox.net 3243, revision 233, t4359-4360); here the box of Prod comes, as on main.",
+          "Inferred: a talk broken off before its end gives no tea and no bell, and asking again gives it. The recordings show finished talks only (rsprox.com c051e554137447bc9633ee0510425c1c t1317-1321, 0fbd6c2925f642fab47e62900ccd9fae t612-637, 2868d44e310244c49f1501c15a083ea2 t7278-7309)."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:0fbd6c2925f642fab47e62900ccd9fae",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 313",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t1334: the Grail taken, stage 10 and the scroll."
+            ]
+          },
+          {
+            "id": "rsprox.com:2868d44e310244c49f1501c15a083ea2",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 408",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t8263: the Grail taken, stage 10, 2 quest points, the scroll's three reward lines, model 19 at zoom 400, cue 153 for 9,955 ms."
+            ]
+          }
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "The quest journal's text: no public recording found."
+        ]
+      }
+    ]
+  }
+}

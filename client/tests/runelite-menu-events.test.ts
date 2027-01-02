@@ -9,7 +9,6 @@ import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
 import { ClientState } from "../game/ClientState";
 import { ClickMode, InputManager } from "../game/InputManager";
-import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { processWidgetClickInput } from "../game/widgets/input/widgetClickInput";
 import { clickScene } from "./clickScene";
 import { getPacketWriter } from "../network/packet";
@@ -210,11 +209,11 @@ test("a click posts once, then runs the entry's callback, then the game's action
             if (consume) event.consume();
         },
     }, () => {
-        const listener = (action: MenuActionData) => { log.push(`old hook ${action.option}`); return false; };
+        const listener = (action: MenuActionData) => { log.push(`listener ${action.option}`); return false; };
         menuClickListeners.add(listener);
         ran.length = 0;
         click("Chat");
-        assert.deepEqual(log.splice(0), [`Chat ${MenuAction.NPC_FIRST_OPTION} 77`, "callback", "old hook Talk-to"], "the game keeps its own text");
+        assert.deepEqual(log.splice(0), [`Chat ${MenuAction.NPC_FIRST_OPTION} 77`, "callback", "listener Talk-to"], "the game keeps its own text");
         assert.deepEqual(ran, ["talk"]);
         consume = true;
         click("Chat");
@@ -797,26 +796,18 @@ test("the mouseover text names the left click, not a plugin's option under it", 
     hoverTarget = undefined;
 });
 
-test("a published plugin's onMenuOptionClicked keeps its arguments, once a click", () => {
-    const seen: unknown[] = [];
-    class OldPlugin extends Plugin {
-        onMenuOptionClicked(action: MenuActionData): boolean {
-            seen.push([action instanceof Object && "opcode" in action, action.option, action.identifier]);
-            return false;
-        }
+test("onMenuOptionClicked is called only for a plugin that lists it", () => {
+    const seen: string[] = [];
+    class UnlistedPlugin extends Plugin {
+        onMenuOptionClicked(): void { seen.push("unlisted"); }
     }
-    const plugins = new ClientPluginManager();
-    const plugin = new OldPlugin();
+    const plugin = new UnlistedPlugin();
     bus.register(plugin);
-    plugins.add(plugin);
-    const listener = (action: MenuActionData) => plugins.onMenuOptionClicked(action);
-    menuClickListeners.add(listener);
-    withPlugin({ onMenuOptionClicked: () => {} }, () => {
+    withPlugin({ onMenuOptionClicked: (event: MenuOptionClicked) => void seen.push(event.getMenuOption()) }, () => {
         const state = new MenuState();
         const rows = worldEntriesToSimple(world(), { menuState: state });
         state.invoke(rows[0].menuStateIndex!);
     });
-    menuClickListeners.delete(listener);
-    assert.deepEqual(seen, [[true, "Talk-to", 77]]);
+    assert.deepEqual(seen, ["Talk-to"]);
     bus.unregister(plugin);
 });

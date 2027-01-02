@@ -363,7 +363,7 @@ function updateOverlay(player, run) {
   sender.sendVarbit(KILL_COUNT_VARBIT, run.kills);
 }
 
-// Some trips (a boat's gangplank) leave their finished fade_overlay mounted for the rest of the session. The mount
+// Some trips (Nex's frozen door) leave their finished fade_overlay mounted for the rest of the session. The mount
 // does not say whether its fade is over, so its age does: a fade runs for at most a second or two, and a longer
 // transition mounts another one to fade back in.
 const FADE_OVERLAY = 174;

@@ -368,6 +368,8 @@
     "message": "<col=a53fff>The Nightmare summons some infectious spores!</col>",
     "infected": "<col=ff289d>The Nightmare's spores have infected you, making you feel drowsy!</col>",
     "reinfected": "<col=ff289d>The Nightmare's spores have reinfected you, making you feel drowsy!</col>",
+    "passedOn": "<col=ff289d>The Nightmare's infection has been passed on to you, making you feel drowsy!</col>",
+    "passed": "<col=ff289d>You have passed on the Nightmare's infection!</col>",
     "tooDrowsy": "You're too drowsy to run!",
     "worn": "<col=229628>The Nightmare's infection has worn off.</col>",
     "drowsyTicks": 25,

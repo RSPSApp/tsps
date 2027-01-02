@@ -41,7 +41,7 @@
  * Wiki: a larva walled in by rocks (no way to the Doom) despawns after about 20 seconds,
  *   like one left behind when the Doom burrows elsewhere.
  * Guesses: a giant larva one time in three at delve 8, adding one charge.
- * Captures 1164/1168 (Leagues VI) and 3285/3340/3342/3343 (Grid Master), counted from debris
+ * Captures 1164/1168 (Leagues VI) and 3285/3342/3343 (Grid Master), counted from debris
  *   projectiles 3388-3395 per split 3386/3387: delve 6 18-21 pieces, delve 7 20-24, delve 8
  *   first rock 22-26 with the second rock 15-20, delve 9+ first rock 21-24 (second still
  *   15-20). From delve 6 the count is uniform in the recorded range (distribution assumed).

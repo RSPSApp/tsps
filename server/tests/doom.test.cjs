@@ -1172,17 +1172,24 @@ test('rocks and orbs by delve (capture)', () => {
 
 test('a double throw: the second rock bursts into its recorded 15-20 pieces (captures 1168/3285/3342/3343)', () => {
   for (const level of [8, 9, 30]) {
-    const { run } = runAt(level);
-    run.attacks.active = true;
-    const bursts = [];
-    const burst = run.hazards.burstRock.bind(run.hazards);
-    run.hazards.burstRock = (...args) => { const tiles = burst(...args); bursts.push(tiles.length); return tiles; };
-    run.attacks.rockThrow();
-    ticks(11);
-    assert.equal(bursts.length, 2, `delve ${level}: two bursts`);
-    assert.ok(bursts[0] >= 21 && bursts[0] <= 26, `delve ${level}: first rock ${bursts[0]} pieces`);
-    assert.ok(bursts[1] >= 15 && bursts[1] <= 20, `delve ${level}: second rock ${bursts[1]} pieces`);
-    run.end('exit');
+    const { player, run } = runAt(level);
+    try {
+      // Mid-arena, where all 81 tiles around the player are free (at the edge arrival tile the
+      // second rock often cannot place 15 pieces in 120 tries).
+      const mid = run.tile({ x: 1311, y: 9569, z: 0 });
+      player.location = new Location(mid.x, mid.y, 0);
+      run.attacks.active = true;
+      const bursts = [];
+      const burst = run.hazards.burstRock.bind(run.hazards);
+      run.hazards.burstRock = (...args) => { const tiles = burst(...args); bursts.push(tiles.length); return tiles; };
+      run.attacks.rockThrow();
+      ticks(11);
+      assert.equal(bursts.length, 2, `delve ${level}: two bursts`);
+      assert.ok(bursts[0] >= 21 && bursts[0] <= 26, `delve ${level}: first rock ${bursts[0]} pieces`);
+      assert.ok(bursts[1] >= 15 && bursts[1] <= 20, `delve ${level}: second rock ${bursts[1]} pieces`);
+    } finally {
+      run.end('exit');
+    }
   }
 });
 

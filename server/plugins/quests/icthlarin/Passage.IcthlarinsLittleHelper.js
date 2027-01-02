@@ -2,6 +2,7 @@
 
 const { gone } = require("../../world/ScopedTalks");
 const { tileOf } = require("../../world/LastClick");
+const { onNextLine } = require("../../world/NextLine");
 const CHATBOX = (162 << 16) | 568;
 const DIALOGUE_GROUPS = new Set([231, 217, 229, 193]);
 const PRAYER_BOOK = 541;
@@ -124,8 +125,8 @@ function createPassage(api, common) {
     const group = packet.type === "dialogue_continue" ? packet.widgetId >>> 16
       : packet.type === "widget_action" ? packet.groupId : null;
     if (DIALOGUE_GROUPS.has(group) && event.clickedMount !== undefined) {
-      const current = out.getSubInterfaceAt(CHATBOX);
-      if (event.clickedMount !== current && (issued.has(event.clickedMount)
+      const current = out.getSubInterfaceAt(CHATBOX), next = onNextLine(event);
+      if (!next && event.clickedMount !== current && (issued.has(event.clickedMount)
         || (issued.has(current) && current.groupId === group))) {
         event.handled = true;
         return;

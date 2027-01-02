@@ -377,13 +377,13 @@ test("Event lamps: each claimed lamp pays once, the largest first", () => {
   claimTile(player, tileRewarding(/100k XP Lamp/));
   claimTile(player, tileRewarding(/25k XP Lamp/));
   assert.equal(Rewards.nextAmount(player), 100000);
-  const lamp = {};
+  const lamp = { getId: () => 31211 };
   let xp = 0;
   let held = lamp;
-  player.getInventory = () => ({ get: () => held, deleteAtSlot: () => { held = null; } });
+  player.getInventory = () => ({ get: () => held, getItems: () => [held], deleteAtSlot: () => { held = null; } });
   player.getSkillManager = () => ({ getExperience: () => xp, addExperience: (_skill, amount) => { xp += amount; } });
   hooks.emitted.length = 0;
-  assert.equal(Rewards.rub({ player, item: lamp, slot: 0 }), true);
+  assert.equal(Rewards.rub({ player, item: lamp, itemId: 31211, slot: 0 }), true);
   const { onConfirm } = hooks.emitted.find((entry) => entry.name === "xpreward:open").payload;
   assert.match(onConfirm({}, "Agility"), /100,000 Agility/);
   assert.equal(onConfirm({}, "Agility"), null, "a second confirm pays nothing");

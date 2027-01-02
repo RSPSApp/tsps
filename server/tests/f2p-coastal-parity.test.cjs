@@ -781,7 +781,7 @@ test('all registered quests leave Ned’s 15-coin purchase to Prince Ali and the
 test('X Marks lamp uses the shared native picker and grants 300 XP once while checking the selected inventory item', () => {
   const q=register('XMarksTheSpot','x_marks_the_spot'),p=player();q.quest.setStage(p,6);p.items.set(23072,1);
   const lamp={getId:()=>23072},inventory=p.getInventory();let selected=lamp,experience=0,request;
-  inventory.get=()=>selected;inventory.deleteAtSlot=()=>{inventory.deleteNumber(23072,1);selected=null;};
+  inventory.get=()=>selected;inventory.getItems=()=>[selected];inventory.deleteAtSlot=()=>{inventory.deleteNumber(23072,1);selected=null;};
   const skills={getExperience:()=>experience,addExperience:(_skill,amount)=>{experience+=amount;}};p.getSkillManager=()=>skills;
   q.custom.set('xpreward:open',[(event)=>{request=event;}]);
   q.call('onItemAction',{player:p,itemId:23072,item:lamp,slot:0,option:'Rub'});

@@ -76,6 +76,7 @@ const KUDOS_INFO_INTERFACE = 600; // cache gameval vm_kudos_info
 const KUDOS_HUD_INTERFACE = 532; // cache gameval vm_kudos
 const OVERLAY_HUD_UID = (161 << 16) | 8; // toplevel:overlay_hud
 const DISPLAYS = require("./data/museum-displays.json");
+const { rewardSlot } = require("../interface/RewardItem");
 const DIGSITE_INTERFACE = 528; // cache gameval vm_digsite
 const TIMELINE_INTERFACE = 534; // cache gameval vm_timeline
 const DISPLAY_NUMBER_COMPONENT = Object.freeze({ [DIGSITE_INTERFACE]: 16, [TIMELINE_INTERFACE]: 84 });
@@ -1044,7 +1045,7 @@ function rubLamp(event) {
   if (!lamp) return false;
   const { player, item, slot } = event;
   if (player.getInventory().get(slot) !== item) return true;
-  const request = { item, slot, lamp };
+  const request = { item, itemId: event.itemId, lamp };
   pendingLamp.set(player, request);
   api.emitCustomEvent("xpreward:open", {
     player,
@@ -1059,7 +1060,8 @@ function grantLampExperience(player, request, skill, name = skill.getName()) {
   if (pendingLamp.get(player) !== request) return null;
   pendingLamp.delete(player);
   const inventory = player.getInventory();
-  if (inventory.get(request.slot) !== request.item) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   if (manager.getMaxLevel(skill) < request.lamp.minLevel) {
     player.sendMessage(`You need at least level ${request.lamp.minLevel} in ${name} to use this lamp.`);
@@ -1072,7 +1074,7 @@ function grantLampExperience(player, request, skill, name = skill.getName()) {
     player.sendMessage("You cannot gain experience in that skill right now.");
     return null;
   }
-  inventory.deleteAtSlot(request.slot, 1);
+  inventory.deleteAtSlot(slot, 1);
   return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded ${request.lamp.xp.toLocaleString("en-GB")} ${name} experience!`;
 }
 

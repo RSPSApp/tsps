@@ -30,6 +30,7 @@
  */
 
 const { died } = require("../../world/Landing");
+const { rewardSlot } = require("../../interface/RewardItem");
 
 module.exports = function attachLab(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
@@ -741,15 +742,15 @@ module.exports = function attachLab(context) {
       player,
       minLevel: TOME_MIN_LEVEL,
       title: "Choose the stat you wish to be advanced!",
-      onConfirm: (skill, name) => readChapter(player, item, slot, skill, name),
+      onConfirm: (skill, name) => readChapter(player, item, itemId, skill, name),
     });
     return true;
   }
 
-  function readChapter(player, item, slot, skill, name) {
+  function readChapter(player, item, itemId, skill, name) {
     const inventory = player.getInventory();
-    // The tome the chapter was opened from, still in its slot.
-    if (inventory.get(slot) !== item) return null;
+    const slot = rewardSlot(player, item, itemId);
+    if (slot < 0) return null;
     const read = tomeChaptersRead(player);
     if (read >= TOMES.length) {
       crumble(player, slot);

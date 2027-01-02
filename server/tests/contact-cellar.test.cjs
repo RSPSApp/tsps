@@ -182,13 +182,13 @@ for (const flags of [0, 16]) test("Jex third line at stage 40 with flags " + fla
 });
 
 const playerReply = { ...again, widgetId: (217 << 16) | 5 };
-test("Jex keeps occupied Inventory usable and takes just one queued Continue", async t => {
+test("Jex keeps occupied Inventory usable and two Continues pass two lines, not the menu after them", async t => {
   const f = await jex(t);
   await h.dispatch(f, { type: "widget_action", groupId: 161, childId: 62, widgetId: (161 << 16) | 62, slot: 0, buttonNum: 1, opId: 1 });
   assert.match(h.shown(f)?.text, /^Not bad/);
   await send(f, { ...playerReply }, { ...playerReply });
   h.tick(f);
-  assert.match(h.shown(f)?.text, /^Well good luck/);
+  assert.equal(h.shown(f)?.text, "Could you tell me more about the lesser gods?|I'd better get going.");
 });
 
 for (const group of [217, 229]) test("Jex reply leaves replacement " + group + " usable", async t => {

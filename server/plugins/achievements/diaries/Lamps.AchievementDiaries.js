@@ -4,6 +4,7 @@
  * offers only skills at the lamp's level - and gain the lamp's experience.
  */
 const { LAMPS } = require("./Data.AchievementDiaries");
+const { rewardSlot } = require("../../interface/RewardItem");
 
 const pending = new WeakMap();
 let pluginApi;
@@ -12,7 +13,7 @@ function rub({ player, item, itemId, slot }) {
   const lamp = LAMPS.get(itemId);
   if (!lamp) return false;
   if (player.getInventory().get(slot) !== item) return true;
-  const request = { item, slot, lamp };
+  const request = { item, itemId, lamp };
   pending.set(player, request);
   pluginApi.emitCustomEvent("xpreward:open", {
     player, minLevel: lamp.minLevel, onConfirm: (skill, name) => grant(player, request, skill, name),
@@ -25,7 +26,8 @@ function grant(player, request, skill, name = skill.getName()) {
   if (pending.get(player) !== request) return null;
   pending.delete(player);
   const inventory = player.getInventory();
-  if (inventory.get(request.slot) !== request.item) return null;
+  const slot = rewardSlot(player, request.item, request.itemId);
+  if (slot < 0) return null;
   const manager = player.getSkillManager();
   if (manager.getMaxLevel(skill) < request.lamp.minLevel) return null;
   const before = manager.getExperience(skill);
@@ -34,7 +36,7 @@ function grant(player, request, skill, name = skill.getName()) {
     player.sendMessage("You cannot gain experience in that skill right now.");
     return null;
   }
-  inventory.deleteAtSlot(request.slot, 1);
+  inventory.deleteAtSlot(slot, 1);
   return `<col=0000ff>Your wish has been granted!</col><br>You have been awarded ${request.lamp.xp.toLocaleString("en-GB")} ${name} experience!`;
 }
 

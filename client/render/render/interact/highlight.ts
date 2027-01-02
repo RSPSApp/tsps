@@ -200,7 +200,7 @@ import {
 } from "./highlightItem";
 
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
-import { highlightOutlineWidth, locHighlightKey, type ModelHighlightStyle } from "../../../game/highlights/ModelHighlightManager";
+import { HIGHLIGHT_FLAG_TAPPED, highlightOutlineWidth, locHighlightKey, type ModelHighlightStyle } from "../../../game/highlights/ModelHighlightManager";
 import { locMap } from "./highlight2";
 import { cutoutsOf } from "./modelCutouts";
 import { buildCosmeticNpcModelHighlightTriangles, isCosmeticNpcHighlightTargetStillPresent } from "./highlightCosmeticNpc";
@@ -214,6 +214,7 @@ const nativeLocOutlines = new WeakMap<Int32Array, {
 
 /** A cache script's highlight with the width it is drawn at on this canvas. */
 function drawnStyle(host: WebGLOsrsRendererHost, style: ModelHighlightStyle): ModelHighlightStyle {
+    if (!(style.flags & HIGHLIGHT_FLAG_TAPPED)) return style;
     const { width } = getCanvasCssSize(host.canvas);
     return { ...style, width: highlightOutlineWidth(style, width > 0 ? host.app.width / width : 1) };
 }

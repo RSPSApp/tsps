@@ -42,6 +42,7 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "t400-2751: the same heads, start to mad skavid.",
+              "t3336-3594: the same heads for the enclave guard, the recipe and the potion.",
               "t1494-1504: the wizard on the way into Gu'Tanoth."
             ]
           },

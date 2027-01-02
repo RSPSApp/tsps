@@ -194,7 +194,7 @@ the skavid words and the paid gate are server-side, as live keeps them (no varbi
 
 ## Chat heads
 
-Every line the public recordings show has its recorded head, by speaker and words
+Every line the public recordings show has its recorded head, by speaker and words, in every talk of the quest that has it
 (`server/plugins/quests/data/watchtower-chatheads.json`, looked up in `ChatHeads.Watchtower.js`). Six normal-world
 recordings on rsprox.com, all revision 243, show talks of this quest and agree on every line they share: the whole quest in
 c526cb2390354bd5854b3d1e4a3718ce (t5115-8625) and 950ecc9a156649e2a304a68641c635e9 (t15980-18956), parts of it in

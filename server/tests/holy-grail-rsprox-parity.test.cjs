@@ -2,7 +2,7 @@
 //
 // Holy Grail against its public normal-world recordings of revision 243 on rsprox.com:
 //   A da9e4dcf8a2040388b5ddd5f90ba1af8 (world 452), B 0fbd6c2925f642fab47e62900ccd9fae (world 313),
-//   C 2868d44e310244c49f1501c15a083ea2 (world 408), D c051e554137447bc9633ee0510425c1c (world 305, Galahad outside the quest),
+//   C 2868d44e310244c49f1501c15a083ea2 (world 408), D c051e554137447bc9633ee0510425c1c (world 305, Galahad before the quest),
 //   E 69e77f2e35164ea5bc05ee030bded49a (world 452, the Titan beaten without Excalibur).
 // Real Player, PlayerSession and ClientConnection, plugins, cache and map: clicks are packets.
 require("./helpers/clean-hook-log.cjs");
@@ -72,7 +72,7 @@ const TALKS = {
     [555, "player", "I don't suppose I could borrow that? It could come in useful on my quest."],
     ["box", "Galahad reluctantly passes you a small cloth."],
   ]],
-  "Galahad outside the quest (D t1296-1317)": ["GALAHAD", [2612, 3474, 0], 0, [], ["Do you get lonely here on your own?"], [
+  "Galahad before the quest (D t1296-1317)": ["GALAHAD", [2612, 3474, 0], 0, [], ["Do you get lonely here on your own?"], [
     [589, "Galahad", "Welcome to my home. It's rare for me to have guests! Would you like a cup of tea? I'll just put the kettle on."],
     ["box", "Brother Galahad hangs a kettle over the fire."],
     ["menu", "Are you any relation to Sir Galahad?|Do you get lonely here on your own?"],
@@ -218,7 +218,7 @@ test("the table of heads holds every recorded line, by its speaker, and no other
   const { heads, outsideTheQuest } = require("../plugins/quests/data/holy-grail-chatheads.json");
   const recorded = { quest: {}, outside: {} };
   const note = (rows, to) => { for (const [head, who, words] of rows) if (words !== undefined) (to[who] ??= {})[words] = head; };
-  for (const [name, [, , , , , rows]] of Object.entries(TALKS)) note(rows, name.startsWith("Galahad outside") ? recorded.outside : recorded.quest);
+  for (const [name, [, , , , , rows]] of Object.entries(TALKS)) note(rows, name.startsWith("Galahad before") ? recorded.outside : recorded.quest);
   note(BELL, recorded.quest);
   note(SACK, recorded.quest);
   note(INVINCIBLE, recorded.quest);
@@ -258,7 +258,7 @@ test("no feather with a full pack: Arthur asks for room", async (t) => {
 });
 
 test("the tea and its diary task come as the box is continued (D t1317-1321)", async (t) => {
-  const [npc, at, , , picks] = TALKS["Galahad outside the quest (D t1296-1317)"];
+  const [npc, at, , , picks] = TALKS["Galahad before the quest (D t1296-1317)"];
   const f = actor(t, { at: beside(at), stage: 0 }), galahad = talker(f, [npc, at]), tasks = [];
   const emit = h.PM.emitCustomEvent;
   h.PM.emitCustomEvent = function (name, payload, ...rest) {
@@ -274,7 +274,7 @@ test("the tea and its diary task come as the box is continued (D t1317-1321)", a
 });
 
 test("the tea is not poured for who leaves before its box is continued, nor into a full pack", async (t) => {
-  const [npc, at, , , picks] = TALKS["Galahad outside the quest (D t1296-1317)"];
+  const [npc, at, , , picks] = TALKS["Galahad before the quest (D t1296-1317)"];
   const f = actor(t, { at: beside(at), stage: 0 }), galahad = talker(f, [npc, at]);
   await h.talk(f, galahad);
   await until(f, "gives you a cup of tea", picks);
@@ -383,14 +383,14 @@ for (const [stage, then] of [[4, 7], [7, 7], [8, 8]]) {
   });
 }
 
-test("the Titan killed with Excalibur leaves stage 4 (C t7248-7249, B t592-593)", (t) => {
-  const f = actor(t, { at: [2792, 4722, 0], stage: 4 }), titan = h.spawn(f, N.BLACK_KNIGHT_TITAN, [2791, 4722, 0]);
+for (const [stage, ticks] of [[4, "C t7248-7249"], [7, "B t592-593"]]) test(`the Titan killed with Excalibur leaves stage ${stage} as it was (${ticks})`, (t) => {
+  const f = actor(t, { at: [2792, 4722, 0], stage }), titan = h.spawn(f, N.BLACK_KNIGHT_TITAN, [2791, 4722, 0]);
   titan.setHitpoints(1);
   f.messages.length = 0;
   const done = () => f.messages.some(({ text }) => text === "Well done! You have defeated the Black Knight Titan!");
   for (let i = 0; i < 12 && !done(); i++) h.swing(f, titan, I.EXCALIBUR, 5);
   assert.ok(done());
-  assert.deepEqual([h.stage(f), tileOf(f.player.getLocation())], [4, [2790, 4722, 0]]);
+  assert.deepEqual([h.stage(f), tileOf(f.player.getLocation())], [stage, [2790, 4722, 0]]);
 });
 
 test("the Black Knight Titan is heard as it is hit, strikes and dies (C t7163, t7166, t7249; B t9, t593)", (t) => {

@@ -160,7 +160,7 @@ function harness() {
     spawnNpc(definition) {
       const steps = [];
       const npc = {
-        definition, steps, getId: () => definition.id, isRegistered: () => true,
+        definition, steps, getId: () => definition.id, isRegistered: () => true, setMobileInteraction: noop,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         getMovementQueue: () => ({
           reset() { steps.length = 0; return this; },

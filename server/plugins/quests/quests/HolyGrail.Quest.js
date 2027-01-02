@@ -49,7 +49,7 @@
  *
  * Later details follow public normal-world recordings of revision 243 on rsprox.com, cited as:
  *   A da9e4dcf8a2040388b5ddd5f90ba1af8 (start to the whistles), B 0fbd6c2925f642fab47e62900ccd9fae (the Titan to the end),
- *   C 2868d44e310244c49f1501c15a083ea2 (the whole quest), D c051e554137447bc9633ee0510425c1c (Galahad outside the quest),
+ *   C 2868d44e310244c49f1501c15a083ea2 (the whole quest), D c051e554137447bc9633ee0510425c1c (Galahad before the quest),
  *   E 69e77f2e35164ea5bc05ee030bded49a (the Titan beaten without Excalibur).
  *
  * The transcript misses a few things the capture shows, which this plugin adds:
@@ -222,7 +222,7 @@ module.exports = function registerHolyGrailQuest(api) {
   /** The transcript's boxed lines ({{tbox}}); its other messages are chat ({{mes}}). */
   const STATEMENT_MESSAGE_IDS = new Set([
     "Nf9LIy", // Arthur: the combat level warning
-    "J6t5U2", "-FDStc", // Galahad hangs a kettle over the fire (outside the quest too, D t1300)
+    "J6t5U2", "-FDStc", // Galahad hangs a kettle over the fire (before the quest too, D t1300)
     ...TEA_MESSAGE_IDS,
     "TCOaoy", // Galahad passes you a small cloth
     "rp1SrY", // I am the Black Knight Titan!
@@ -912,7 +912,7 @@ module.exports = function registerHolyGrailQuest(api) {
   }
 
   const TITAN_VARIANT = "encountering-the-black-knight-titan";
-  /** His two lines once he has come back to life (E t12-18), as live colours them; the transcript has the first as a message. */
+  /** His two lines in place of his death (E t12-18), as live colours them; the transcript has the first as a message. */
   const TITAN_INVINCIBLE_LINES = ["<col=ff0000>Puny mortal... <col=ff0000>You cannot defeat me...", "<col=ff0000>I... <col=ff0000>Am... <col=ff0000>INVINCIBLE!!!"]
     .map((text) => ({ type: "line", speaker: "Black Knight Titan", text }));
 
@@ -982,6 +982,14 @@ module.exports = function registerHolyGrailQuest(api) {
     const npc = percivalByPlayer.get(player);
     if (npc) api.removeNpc(npc);
     percivalByPlayer.delete(player);
+  }
+
+  /** He is out, and he and the player turn to each other: the player to his tile, he to the player (B t1008, C t7790). */
+  function stepOut(player) {
+    const percival = revealPercival(player);
+    if (!percival) return;
+    player.setPositionToFace(toLocation(PERCIVAL_TILE));
+    percival.setMobileInteraction(player);
   }
 
   /** Each player's own crone on Entrana, while she is about. */
@@ -1122,7 +1130,7 @@ module.exports = function registerHolyGrailQuest(api) {
     if (stepId === SACK_OPENED_MESSAGE_ID) {
       openingSack.delete(player);
       // B t1004-1008, C t7785-7790: he is out as the box is continued, with his first line.
-      event.after = () => revealPercival(player);
+      event.after = () => stepOut(player);
     }
     if (BELL_RUNG_MESSAGE_IDS.includes(stepId)) player.getPacketSender().sendSoundEffect(BELL_SOUND, 1, 0);
     // Tick 2574: inside as the box shows, not once it is continued.

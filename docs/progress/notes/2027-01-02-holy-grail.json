@@ -1,9 +1,10 @@
 {
   "item": "Quests/Holy Grail",
-  "note": "2027-01-02, branch fix/holy-grail-rsprox-parity: compared step by step with five public normal-world recordings of revision 243. The 73 recorded lines of the quest's page, and Galahad's three outside the quest, have live's chat heads. King Arthur's feather is in the pack as its box shows; Galahad's tea and its diary task come as the box is continued, and his kettle has its box outside the quest too. The fisherman's bell comes as his last line is continued; ringing it is heard and turns the player to the nearest Grail Maiden. The two whistles in Draynor Manor lie for 35 ticks. Sir Percival comes out as the sack's box is continued. The Black Knight Titan is heard as it is hit, strikes and dies; beaten without Excalibur he says two lines in red and the stage becomes 7. Verified by server/tests/holy-grail-rsprox-parity.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/holy-grail-rsprox-parity: compared step by step with five public normal-world recordings of revision 243. The 73 recorded lines of the quest's page, and the three of Galahad's talk before the quest, have live's chat heads. King Arthur's feather is in the pack as its box shows; Galahad's tea and its diary task come as the box is continued, and his kettle has its box before the quest too. The fisherman's bell comes as his last line is continued; ringing it is heard and turns the player to the nearest Grail Maiden. The two whistles in Draynor Manor lie for 35 ticks. Sir Percival comes out as the sack's box is continued, and he and the player turn to each other. The Black Knight Titan is heard as it is hit, strikes and dies; beaten without Excalibur he says two lines in red and the stage becomes 7. Verified by server/tests/holy-grail-rsprox-parity.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/quests/ChatHeads.HolyGrail.js",
-    "server/tests/holy-grail-rsprox-parity.test.cjs"
+    "server/tests/holy-grail-rsprox-parity.test.cjs",
+    "server/tests/holy-grail-percival-facing.test.cjs"
   ],
   "parity": {
     "aspects": [
@@ -98,7 +99,7 @@
             "worldActivity": "normal world 305",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t1296-1321: Galahad outside the quest: two options, the kettle's box, the lonely answer and the tea."
+              "t1296-1321: Galahad before the quest: two options, the kettle's box, the lonely answer and the tea."
             ]
           },
           {
@@ -109,7 +110,7 @@
             "worldActivity": "normal world 452",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t12-18: the Titan's two lines in red once he has come back to life."
+              "t12-18: the Titan's two lines in red; no death is played (that he heals is the Wiki's)."
             ]
           }
         ],
@@ -147,7 +148,7 @@
               "t592-599: the Titan killed: message and move past him a tick after the hit, bones at 2 ticks, removed then and back 4 ticks later.",
               "t637-699: the bell, 500 ticks from the fisherman's last Continue; rung with no Grail Maiden near, then answered.",
               "t844: the feather with its box.",
-              "t1004-1008: Sir Percival out as the sack's box is continued.",
+              "t1004-1008: Sir Percival out as the sack's box is continued; the player turns to his tile and he to the player.",
               "t1213, t1280-1284: the whistle to the restored realm; the Grail taken."
             ]
           },
@@ -163,7 +164,7 @@
               "t7163-7255: the Titan's fight with its sounds, a strike every 7 ticks, his death and return.",
               "t7309-7377: the bell.",
               "t6609-6620: the whistles.",
-              "t7785-7790: the sack."
+              "t7785-7790: the sack, with the same two turns."
             ]
           },
           {
@@ -185,7 +186,8 @@
           "The bell brings nobody when no Grail Maiden is near (B t678-683); here it always does by the bricks. One case does not give the distance.",
           "The crone's walk: seven steps to the player in A, one step and back in C (t6333-6334). Main's walk is kept.",
           "The Titan leaves 2 ticks after his death starts; here it is about 3, from the shared NPC death timing.",
-          "No public recording found of: the Titan talked to, the feather blown, the Grail refused, the whistle or the bell used elsewhere, the sacks prodded."
+          "No public recording found of: the Titan talked to, the feather blown, the Grail refused, the whistle or the bell used elsewhere, Galahad after the quest.",
+          "Opening the sacks after the quest: live says \"I have no reason to do that.\" (rsprox.net 3243, revision 233, t4359-4360); here the box of Prod comes, as on main."
         ]
       },
       {

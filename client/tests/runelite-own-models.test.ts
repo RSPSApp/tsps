@@ -14,7 +14,7 @@ import { MapManager } from "../game/MapManager";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { GfxCache } from "../render/gfx/GfxCache";
 import { GfxManager } from "../render/gfx/GfxManager";
-import { isClientSpotAnim, withClientSpotAnims } from "../render/gfx/clientGraphics";
+import { isClientSpotAnim, registerClientSpotAnim, withClientSpotAnims } from "../render/gfx/clientGraphics";
 import { WebGLMapSquare } from "../render/WebGLMapSquare";
 import { CacheSystem } from "../rs/cache/CacheSystem";
 import { getCacheLoaderFactory } from "../rs/cache/loader/CacheLoaderFactory";
@@ -80,6 +80,9 @@ test("a model is changed and lit without touching the game's own", () => {
     assert.deepEqual([model.getVerticesX(), model.getVerticesY(), model.getVerticesZ()], [lit.verticesX, lit.verticesY, lit.verticesZ]);
     assert.deepEqual([model.getFaceColors1(), model.getFaceColors2(), model.getFaceColors3()], [lit.faceColors1, lit.faceColors2, lit.faceColors3]);
     assert.equal(model.getVerticesY()[0], Math.trunc((before[1][0] - 100) * 200 / 128));
+    const first = [...model.getVerticesY()];
+    changed.cloneVertices().translate(0, -50, 0).light();
+    assert.deepEqual([...model.getVerticesY()], first, "a model that is lit already stays");
     assert.notDeepEqual(beam().light(0, 768).getFaceColors1(), beam().light().getFaceColors1());
 
     assert.deepEqual([own.verticesX, own.verticesY, own.verticesZ, own.faceColors].map((array) => [...array]), before);
@@ -120,7 +123,11 @@ test("an object of a plugin stands where it was put until it is taken away", () 
     object.setLocation(new LocalPoint(64, 64, 7), 0);
     object.setActive(true);
     assert.equal(object.isActive(), false, "on a boat that isn't there");
+    // One of the client's own, which it registers only once.
+    const own = registerClientSpotAnim({ modelId: BEAM, sequenceId: -1 });
+    gfx.spawnAtTile(own, { x: 3211, y: 3212, level: 0 });
     gfx.clear();
+    assert.equal(isClientSpotAnim(own), true);
     assert.equal(other.isActive(), false, "the client cleared it at logout");
     other.setActive(true);
     assert.equal(other.isActive(), true);
@@ -138,8 +145,12 @@ test("the renderer draws its model as it is, also off the middle of a tile", () 
         const { spotId } = [...gfx.activeInstances()].at(-1)!, geometry = cache.ensureFrameGeometry(spotId, 0, false) ?? assert.fail();
         const transparent = cache.ensureFrameGeometry(spotId, 0, true) ?? assert.fail();
         const view = [geometry, transparent].find(({ indices }) => indices.length > 0) ?? assert.fail("faces");
-        object.setActive(false);
+        client.renderer.gfxRenderer = { getCache: () => cache };
+        if (x & 1) gfx.clear();
+        else object.setActive(false);
+        client.renderer.gfxRenderer = undefined;
         assert.equal(isClientSpotAnim(spotId), false, "forgotten with it");
+        assert.equal(cache.ensureFrameGeometry(spotId, 0, true)?.indices.length ?? 0, 0, "its geometry too");
         const bytes = new DataView(view.vertices.buffer, view.vertices.byteOffset), stride = view.vertices.byteLength / (Math.max(...view.indices) + 1);
         return [...view.indices].map((i) => [(bytes.getUint32(i * stride, true) >>> 17) - 16384, (bytes.getUint32(i * stride + 8, true) >>> 17) - 16384]);
     };
@@ -170,14 +181,16 @@ test("what a plugin writes in an object's face colours gets drawn, until the obj
     const own = (...colors: number[][]) => Object.assign(new EngineModel(), {
         faceCount: colors[0].length, faceColors1: Int32Array.from(colors[0]), faceColors2: Int32Array.from(colors[1]), faceColors3: Int32Array.from(colors[2]),
     });
-    let model = own([1, 2], [3, 4], [5, -2]);
+    let model = own([1, 2], [3, 4], [5, -2]), form = DOOR;
+    client.locTypeLoader = { load: () => ({ id: DOOR, sizeX: 1, sizeY: 1, isInteractive: 1, transforms: [DOOR, DOOR + 1], transform: () => ({ id: form }) }) };
     client.sceneGeometry = { locModels: () => [model] };
     const door = (): GameObject => api.getScene().getTiles()[0][10][12].getGameObjects()[0]!;
     const colors = () => {
         const shown = door().getRenderable().getModel()!;
         return [shown.getFaceColors1(), shown.getFaceColors2(), shown.getFaceColors3()];
     };
-    const painted = () => [...source.hides.paintedLocs!()!].map(([key, corners]) => [key, corners.map((corner) => [...corner])]);
+    const painted = () => [...source.hides.paintedLocs!()!].map(([key, { colors: corners }]) => [key, corners.map((corner) => [...corner])]);
+    const AGAIN = [`${DOOR} 3210,3212`];
     const next = () => {
         source.tick();
         return [built.splice(0), painted()];
@@ -196,7 +209,7 @@ test("what a plugin writes in an object's face colours gets drawn, until the obj
     assert.deepEqual(next()[0], [], "built once");
     assert.ok(source.hides.paintedLocs!() === map);
     colors()[1][0] = 8;
-    assert.deepEqual([...map!.values()][0][1][0], 9, "what the renderer has is replaced, not edited");
+    assert.deepEqual([...map!.values()][0].colors[1][0], 9, "what the renderer has is replaced, not edited");
     assert.deepEqual(next(), [[`${DOOR} 3210,3212`], [[KEY, [[9, 9], [8, 9], [9, 9]]]]]);
 
     colors().forEach((corner, i) => corner.set(before[i]));
@@ -206,16 +219,28 @@ test("what a plugin writes in an object's face colours gets drawn, until the obj
     next();
     model = own([1], [3], [5]);
     assert.deepEqual(colors().map((corner) => [...corner]), [[1], [3], [5]], "it shows another model now");
-    assert.deepEqual(next()[1], []);
+    assert.deepEqual(next(), [AGAIN, []], "so the old one's paint goes");
     colors()[0].fill(7);
     assert.equal((next()[1] as unknown[]).length, 1);
+
+    form = DOOR + 1;
+    model = own([11], [13], [15]);
+    assert.deepEqual(colors().map((corner) => [...corner]), [[11], [13], [15]], "and another form, with as many faces");
+    assert.deepEqual(next(), [AGAIN, []]);
+    colors()[0].fill(7);
+    next();
+    assert.deepEqual([...source.hides.paintedLocs!()!.values()].map((paint) => [paint.form, [...paint.own[0]]]), [[DOOR + 1, [11]]]);
+    form = DOOR;
+    model = own([1], [3], [5]);
+    colors()[0].fill(7);
+    next();
     change(undefined);
-    assert.deepEqual(next()[1], []);
+    assert.deepEqual(next(), [AGAIN, []]);
     change(DOOR);
     assert.deepEqual([...colors()[0]], [1], "one that comes there later is another");
     colors()[0].fill(7);
     next();
     source.leave();
-    source.tick();
-    assert.deepEqual([...colors()[0]], [1], "so is one in a scene that was loaded again");
+    assert.deepEqual(next(), [AGAIN, []], "a scene that is loaded again has its own colours back");
+    assert.deepEqual([...colors()[0]], [1]);
 });

@@ -1,9 +1,10 @@
 import { LocModelType } from "../../config/loctype/LocModelType";
+import type { LocPaint } from "../../../render/loc/paintedLocs";
 import { Entity } from "./Entity";
 
 export class LocEntity extends Entity {
     /** Colours a plugin gave this one's faces (`paintLocs`). */
-    paint?: readonly [Int32Array, Int32Array, Int32Array];
+    paint?: LocPaint;
 
     constructor(
         readonly id: number,

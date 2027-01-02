@@ -66,6 +66,11 @@ export class GfxCache {
         this.pickPoints.clear();
     }
 
+    forget(spotId: number): void {
+        this.baseBySpot.delete(spotId);
+        for (const key of [...this.frameGeom.keys()]) if (key.split("|")[1] === `${spotId}`) this.frameGeom.delete(key);
+    }
+
     private getSpotType(spotId: number): any | undefined {
         try {
             return this.renderer.osrsClient.spotAnimTypeLoader?.load?.(spotId | 0);

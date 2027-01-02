@@ -12,7 +12,7 @@ import type { DrawCall, Program } from "picogl";
 import type { ProgramSource } from "../../render/shaders/ShaderUtil";
 import type { WebGLOsrsRenderer } from "../../render/WebGLOsrsRenderer";
 import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
-import type { FaceColors } from "../../render/loc/paintedLocs";
+import type { LocPaint } from "../../render/loc/paintedLocs";
 import type { GLRenderer } from "../../widgets/gl/renderer";
 import type { ClickRegistry } from "../../widgets/gl/click-registry";
 import type { SimpleMenuEntry } from "../../ui/menu/MenuEngine";
@@ -332,7 +332,7 @@ export interface ClientPlugin {
     /** Objects that aren't drawn and can't be clicked (`hiddenLocKey`). Return the same set until it changes. */
     hiddenLocs?(): ReadonlySet<string> | undefined;
     /** Objects with other colours on their faces (`hiddenLocKey`). Return the same map until it changes. */
-    paintedLocs?(): ReadonlyMap<string, FaceColors> | undefined;
+    paintedLocs?(): ReadonlyMap<string, LocPaint> | undefined;
     /** Cache and renderer initialization completed successfully. */
     clientReady?(signal: AbortSignal): void;
     scenerySettings?(): ScenerySettings | undefined;
@@ -617,7 +617,7 @@ export class ClientPluginManager {
     }
 
     /** As `hiddenLocs`. */
-    paintedLocs(): ReadonlyMap<string, FaceColors> | undefined {
+    paintedLocs(): ReadonlyMap<string, LocPaint> | undefined {
         for (const plugin of this.implementing("paintedLocs")) {
             const painted = plugin.paintedLocs!();
             if (painted?.size) return painted;

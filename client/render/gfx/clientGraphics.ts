@@ -45,7 +45,7 @@ export function registerClientSpotAnim(def: ClientSpotAnim): number {
     return id;
 }
 
-/** A graphic that stands still and is lit already, `offsetX` east and `offsetZ` north of the middle of its tile. Forget it once it isn't shown. */
+/** A graphic that stands still and is lit already, `offsetX` east and `offsetZ` north of the middle of its tile. It is for one showing. */
 export type ClientModelSpot = { id: number; model: Model; sequenceId: -1; offsetX: number; offsetZ: number };
 
 export function registerClientModel(model: Model, offsetX = 0, offsetZ = 0): number {
@@ -54,8 +54,9 @@ export function registerClientModel(model: Model, offsetX = 0, offsetZ = 0): num
     return id;
 }
 
-export function forgetClientModel(id: number): void {
-    registry.delete(id);
+/** Whether it was one. */
+export function forgetClientModel(id: number): boolean {
+    return "model" in (registry.get(id) ?? {}) && registry.delete(id);
 }
 
 export function isClientSpotAnim(id: number): boolean {

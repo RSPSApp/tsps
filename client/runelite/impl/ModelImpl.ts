@@ -8,6 +8,12 @@ const MIN_EXTREME = 32;
 /** What the game makes the box of something it only tests by its box wider by. */
 const BOX_MARGIN = 8;
 
+/** An actor's colours, for its model: others share the client's, so what a plugin writes mustn't get there. */
+export function copiedColors({ faceColors1, faceColors2, faceColors3 }: EngineModel): () => FaceColors {
+    let colors: FaceColors | undefined;
+    return () => colors ??= [faceColors1.slice(), faceColors2.slice(), faceColors3.slice()];
+}
+
 /** One of the engine's models as plugins see it. */
 export class ModelImpl implements Model {
     private heights?: ArrayLike<number>;
@@ -17,7 +23,7 @@ export class ModelImpl implements Model {
         private readonly boxed = false,
         /** Drawn flat, under a boat. */
         private readonly flat = false,
-        /** An object's: what plugins write there gets drawn. */
+        /** The face colours to give plugins, when those aren't the model's own. */
         private readonly paint?: () => FaceColors,
     ) {}
 

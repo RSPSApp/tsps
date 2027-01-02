@@ -39,6 +39,8 @@ export class ModelDataImpl implements ModelData {
     }
 
     light(ambient = 64, contrast = 768, x = -50, y = -10, z = -50): Model {
-        return new ModelImpl(this.data.light(this.textures, ambient, contrast, x, y, z));
+        // The model keeps the arrays it is made of.
+        const data = EngineModelData.copyFrom(this.data, true, false, false, true);
+        return new ModelImpl(data.light(this.textures, ambient, contrast, x, y, z));
     }
 }

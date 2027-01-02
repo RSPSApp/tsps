@@ -73,7 +73,7 @@ import { LocAnimatedGroup } from "../loc/LocAnimatedGroup";
 import { SceneLocEntity } from "../loc/SceneLocEntity";
 import { defaultLocSequence } from "../loc/animatedLocs";
 import { hideLocs } from "../loc/hiddenLocs";
-import { type FaceColors, paintLocs, paintModel } from "../loc/paintedLocs";
+import { type LocPaint, paintLocs, paintModel } from "../loc/paintedLocs";
 import { getSceneLocs, isDoorLoc, isDoorLocType, isLowDetail, isRoofLocModelType } from "../loc/SceneLocs";
 import { createNpcDatas } from "../npc/NpcData";
 import {
@@ -1218,7 +1218,7 @@ function addLocAnimationFrames(
     maxSteps: number,
     hdGroundColor?: HdGroundObjectColor,
     hdFaceProfile?: number,
-    paint?: FaceColors,
+    paint?: LocPaint,
 ): AnimationFrames | undefined {
     const seqType = locModelLoader.seqTypeLoader.load(entity.seqId);
     // [keyframe, cycles into it] per baked frame; skeletal seqs already bake every cycle.
@@ -1259,7 +1259,7 @@ function addLocAnimationFrames(
             bakes[i].cycle,
             frameStarts !== undefined,
         );
-        const model = own && paintModel(own, paint);
+        const model = own && paintModel(own, paint, locType.id);
         if (model) {
             frames[i] = sceneBuf.addModelAnimFrame(model, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
             framesAlpha[i] = sceneBuf.addModelAnimFrame(model, true, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile);
@@ -1272,7 +1272,7 @@ function addLocAnimationFrames(
     let baseFrame: number | undefined;
     if (seqType.frameStep <= 0) {
         const own = locModelLoader.getModelAnimated(locType, entity.type, entity.rotation, -1, 0);
-        const model = own && paintModel(own, paint);
+        const model = own && paintModel(own, paint, locType.id);
         if (model) {
             baseFrame = frames.length;
             frames.push(sceneBuf.addModelAnimFrame(model, false, undefined, doubleSided, locType.id, "loc", hdGroundColor, hdFaceProfile));
@@ -1420,7 +1420,7 @@ export function addLocEntities(
                     ...sceneLocEntity,
                     hdGroundColor: ground,
                     hdFaceProfile: faceProfile,
-                    model: paintModel(model, entity.paint),
+                    model: paintModel(model, entity.paint, locType.id),
                     groundConforming: locType.contourGroundType > 0,
                     sceneHeight: centerHeight,
                     lowDetail,
@@ -1503,7 +1503,7 @@ export function addLocEntities(
             if (!own) {
                 continue;
             }
-            const model = paintModel(own, entity.paint);
+            const model = paintModel(own, entity.paint, locType.id);
             const { sceneLoc, decoratedFloor } = sceneLocEntity;
             const target = isDoor ? doorSceneModels : sceneModels;
             target.push({

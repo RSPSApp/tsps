@@ -2,7 +2,7 @@ import type { Model } from "./Model";
 
 /**
  * One of the game's models before it is lit (RuneLite's `net.runelite.api.ModelData`), to change and then `light()`.
- * It is a copy of its own, so `cloneVertices()` and `cloneColors()` have nothing left to do; ports can keep calling them.
+ * It is a copy of its own, and so is what `light()` gives, so `cloneVertices()` and `cloneColors()` have nothing left to do; ports can keep calling them.
  */
 export interface ModelData {
     cloneVertices(): ModelData;

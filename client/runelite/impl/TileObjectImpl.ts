@@ -145,7 +145,8 @@ export class TileObjectImpl implements TileObject, GameObject, WallObject, Decor
         };
         const model = (): ModelImpl | null => {
             const first = this.client.sceneGeometry?.locModels?.(this.loc)?.[0];
-            return first ? new ModelImpl(first, false, false, () => scenesOf(this.client).painted.colorsOf(this.loc, first)) : null;
+            const form = type.transforms ? type.transform(varManager, loader)?.id ?? type.id : type.id;
+            return first ? new ModelImpl(first, false, false, () => scenesOf(this.client).painted.colorsOf(this.loc, form, first)) : null;
         };
         return type.transforms || defaultLocSequence(type) >= 0 || playing() >= 0 ? new DynamicObject(playing, model) : new ObjectRenderable(model);
     }

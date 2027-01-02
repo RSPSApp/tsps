@@ -287,6 +287,19 @@ test("Escape and leaving the world end it", () => {
     assert.equal(api.getCameraMode(), 0);
 });
 
+test("leaving the world clears the graphics of either renderer", () => {
+    const cleared: string[] = [], manager = (name: string) => ({ clear: () => cleared.push(name) });
+    for (const renderer of [{ gfxManager: manager("WebGL") }, { getActorGfxManager: () => manager("WebGPU") }]) {
+        const leaving: any = Object.assign(Object.create(client), {
+            renderer, npcInstances: { clearLocal() {} }, serverSubInterfaces: new Map(), burningLogMeshes: new Map(),
+            replacedWorldEntities: new Map(), forgetSentInventories() {}, forgetChatboxQuestion() {},
+        });
+        // What comes after the graphics may need more than this client has.
+        try { leaving.resetWorld(); } catch {}
+    }
+    assert.deepEqual(cleared, ["WebGL", "WebGPU"]);
+});
+
 test("the player hears from where they stand", () => {
     const heard: number[][] = [];
     client.soundEffectSystem = { updateListenerPosition: (...at: number[]) => heard.push(at) };

@@ -1,4 +1,4 @@
-import type { FaceColors } from "../loc/paintedLocs";
+import type { LocPaint } from "../loc/paintedLocs";
 export type SdMapLoaderInput = {
     /** Whole overworld square with compact far geometry; ignored for partial/instance/minimap builds. */
     farOnly?: boolean;
@@ -62,7 +62,7 @@ export type SdMapLoaderInput = {
     /** Objects to leave out of the picture (`hiddenLocKey`). Replaced, never edited. */
     hiddenLocs?: ReadonlySet<string>;
     /** Objects in other colours, by the same key. Replaced, never edited. */
-    paintedLocs?: ReadonlyMap<string, FaceColors>;
+    paintedLocs?: ReadonlyMap<string, LocPaint>;
     terrainOverrides?: Map<
         string,
         {

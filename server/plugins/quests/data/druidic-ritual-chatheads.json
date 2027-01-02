@@ -1,0 +1,39 @@
+{
+  "$comment": "The recorded chat heads by speaker and exact transcript text, from the recordings docs/quests/druidic-ritual/README.md lists. A line that is not on the recorded route is not here and keeps the default head.",
+  "Kaqemeex": {
+    "What brings you to our holy monument?": 554,
+    "Hmm. I think I may have a worthwhile quest for you actually. I don't know if you are familiar with the stone circle south of Varrock or not, but...": 590,
+    "That used to be OUR stone circle. Unfortunately, many many years ago, dark wizards cast a wicked spell upon it so that they could corrupt its power for their own evil ends.": 591,
+    "When they cursed the rocks for their rituals they made them useless to us and our magics. We require a brave adventurer to go on a quest for us to help purify the circle of Varrock.": 591,
+    "Excellent. Go to the village south of this place and speak to my fellow druid, Sanfew, who is working on the purification ritual. He knows what is required to complete it.": 591,
+    "I have word from Sanfew that you have been very helpful in assisting him with his preparations for the purification ritual. As promised I will now teach you the ancient arts of Herblore.": 591,
+    "Herblore is the skill of working with herbs and other ingredients, to make useful potions and poison.": 589,
+    "First you will need a vial, which can be found or made with the crafting skill.": 589,
+    "Then you must gather the herbs needed to make the potion you want.": 589,
+    "You must fill your vial with water and add the ingredients you need. There are normally 2 ingredients to each type of potion.": 590,
+    "Bear in mind, you must first clean each herb before you can use it.": 589,
+    "You may also have to grind some ingredients before you can use them. You will need a pestle and mortar in order to do this.": 590,
+    "Herbs can be found on the ground, and are also dropped by some monsters when you kill them.": 589,
+    "Let's try an example Attack potion: The first ingredient is Guam leaf; the next is Eye of Newt.": 589,
+    "Mix these in your water-filled vial, and you will produce an Attack potion. Drink this potion to increase your Attack level.": 590,
+    "Different potions also require different Herblore levels before you can make them.": 589
+  },
+  "Sanfew": {
+    "What can I do for you young 'un?": 554,
+    "Well, what I'm struggling with right now is the meats needed for the potion to honour Guthix. I need the raw meat of four different animals for it, but not just any old meats will do.": 591,
+    "Each meat has to be dipped individually into the Cauldron of Thunder for it to work correctly.": 589,
+    "Well thank you very much!": 567,
+    "Did you bring me the required ingredients for the potion?": 555,
+    "Thank you so much adventurer! These meats will allow our potion to honour Guthix to be completed, and bring one step closer to reclaiming our stone circle!": 569,
+    "Now go and talk to Kaqemeex and he will introduce you to the wonderful world of herblore and potion making!": 590
+  },
+  "player": {
+    "Hello there.": 588,
+    "I'm in search of a quest.": 588,
+    "Okay, I will try and help.": 588,
+    "Will do.": 588,
+    "I've been sent to assist you with the ritual to purify the Varrockian stone circle.": 589,
+    "Ok, I'll do that then.": 588,
+    "Yes, I have all four now!": 567
+  }
+}

@@ -472,8 +472,7 @@ test("Kree'arra's wind knockback rolls 2 in 5 on the attack tick, north/south fi
     // tick, with spotanim 80, area sound 2727 and the stunned animation in the slide.
     let r = rig(0);
     assert.equal(runs.length, 1);
-    assert.deepEqual(runs[0][0].move, [2840, 5296]);
-    assert.equal(runs[0][0].anim, 848);
+    assert.deepEqual(runs[0], [{ anim: 848 }, { walk: [[2840, 5296]], arrive: true }]);
     assert.deepEqual(r.graphics.map((g) => g.id), [80]);
     assert.deepEqual(areaSounds.map((s) => [s.soundId, s.x, s.y, s.radius]), [[2727, 2839, 5296, 10]]);
     // North/south is tried before east/west even when the player is further west than north
@@ -481,7 +480,7 @@ test("Kree'arra's wind knockback rolls 2 in 5 on the attack tick, north/south fi
     blockedDirs = new Set();
     r = rig(1, { tile: [2830, 5306] });
     assert.equal(runs.length, 1);
-    assert.deepEqual(runs[0][0].move, [2830, 5307]);
+    assert.deepEqual(runs[0], [{ anim: 848 }, { walk: [[2830, 5307]], arrive: true }]);
     // Rolls 2-4 do not knock, whatever damage the attack goes on to deal.
     r = rig(4);
     assert.equal(runs.length, 0);

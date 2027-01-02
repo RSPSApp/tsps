@@ -16,6 +16,7 @@ const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/Npc
 const { NpcSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcSpawnDefinitionLoader");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
@@ -122,7 +123,42 @@ function adventurer(t, key) {
   AreaManager.process(player);
   player.setNeedsPlacement(false);
   const tasks = () => messages.map((text) => COMPLETED.exec(text)?.[1]).filter(Boolean);
-  return { player, faction, messages, tasks };
+  const connection = new ClientConnection(channel);
+  connection.player = player;
+  return { player, faction, messages, tasks, connection };
+}
+
+/** A click through the real packet route: queued packets are taken at once, as a turn would. */
+async function sendClick(f, packet) {
+  await f.connection.dispatch([packet]);
+  f.connection.processTurnPackets();
+}
+
+/**
+ * Steps the world one tick at a time until a knock moves the player, returning the
+ * 1-based tick it moved on, the tick of the general's attack that tick and the
+ * general's attack ticks from then until `after` more of them land.
+ */
+function knockWatch(f, after = 0) {
+  const { player, general } = f;
+  let prev = player.getLocation();
+  const generalAttacks = [];
+  let knockTick = null;
+  for (let tick = 1; tick <= 400; tick++) {
+    const from = attacks.length;
+    core.World.process();
+    if (attacks.slice(from).some(([attacker]) => attacker === general)) generalAttacks.push(tick);
+    const at = player.getLocation();
+    if (knockTick === null && (at.getX() !== prev.getX() || at.getY() !== prev.getY())) {
+      knockTick = tick;
+      var fromTile = [prev.getX(), prev.getY()];
+    }
+    prev = at;
+    if (knockTick !== null && generalAttacks.filter((t) => t >= knockTick).length > after) {
+      return { knockTick, generalAttacks, fromTile };
+    }
+  }
+  assert.fail("no knockback moved the player");
 }
 
 /** In a private chamber, rented at the door, with its general and three bodyguards. */
@@ -467,9 +503,9 @@ test("a wind knockback slides the player and keeps their attack on Kree'arra (th
   const { player, general } = f;
   player.getCombat().attack(general);
   const start = player.getLocation();
-  // The real ObstacleRunner slide runs through World.process: the player leaves their
-  // tile, the landing's placement cancels their combat for a tick, and the knockback
-  // then puts Kree'arra back as their target without any click from them.
+  // The real ObstacleRunner slide runs through World.process: the player is walked
+  // a tile on the attack tick with no placement, so their combat is never cancelled
+  // and no restore is needed to keep Kree'arra as their target.
   until("the knockback slides the player", () => {
     const at = player.getLocation();
     return at.getX() !== start.getX() || at.getY() !== start.getY();
@@ -478,6 +514,55 @@ test("a wind knockback slides the player and keeps their attack on Kree'arra (th
   const attacksFrom = attacks.length;
   until("the player shoots at him again", () =>
     attacks.slice(attacksFrom).some(([attacker, target]) => attacker === player && target === general), 40);
+});
+
+test("a knock that moves the player keeps Kree'arra on his 3-tick interval (bodyguards dead)", (t) => {
+  const f = rent(t, "armadyl");
+  wear(f.player, ...BOW());
+  f.player.setAutoRetaliate(false);
+  for (const guard of [...f.guards]) kill(f, guard);
+  f.player.setHitpoints(99);
+  dice.attack[4] = 0; // every wind attack knocks
+  attacks.length = 0;
+  f.player.getCombat().attack(f.general);
+  const { knockTick, generalAttacks } = knockWatch(f, 2);
+  const after = generalAttacks.filter((tick) => tick >= knockTick);
+  assert.ok(after.length >= 3, `expected the knock attack plus two more, got ${after}`);
+  assert.deepEqual(after.slice(1).map((tick, i) => tick - after[i]), [3, 3],
+    "his interval after a knock that moved the player stays 3 ticks, as recorded");
+});
+
+test("a click sent on the tick after a knock takes effect instead of being overridden back onto Kree'arra", async (t) => {
+  for (const kind of ["move", "npc"]) {
+    const f = rent(t, "armadyl");
+    wear(f.player, ...BOW());
+    f.player.setAutoRetaliate(false);
+    dice.attack[4] = 0; // every wind attack knocks
+    f.player.getCombat().attack(f.general);
+    const { knockTick, fromTile } = knockWatch(f);
+    assert.ok(knockTick >= 1);
+    if (kind === "move") {
+      const dest = fromTile; // the tile the knock just moved them off: known walkable, one tile back
+      await sendClick(f, { type: "move", worldX: dest[0], worldY: dest[1], modifierFlags: 0, run: false });
+      until("the clicked move is carried out", () => {
+        const now = f.player.getLocation();
+        return now.getX() === dest[0] && now.getY() === dest[1];
+      }, 12);
+    } else {
+      const here = f.player.getLocation();
+      const guard = f.guards.reduce((best, g) => {
+        const d = (g.getLocation().getX() - here.getX()) ** 2 + (g.getLocation().getY() - here.getY()) ** 2;
+        return best === null || d < best.d ? { g, d } : best;
+      }, null).g;
+      const clickType = guard.getDefinition().getActions().findIndex((option) => option === "Attack") + 1;
+      assert.ok(clickType > 0, "the bodyguard has an Attack option");
+      await sendClick(f, { type: "npc_option", index: guard.getIndex(), clickType });
+      for (let tick = 0; tick < 3; tick++) core.World.process();
+      // assert.ok, never assert.equal, on game objects: a failed equal makes Node diff the
+      // whole object graph, which takes many gigabytes.
+      assert.ok(f.player.getCombat().getTarget() === guard, "the npc_option click retargets the player and stays");
+    }
+  }
 });
 
 test("Collateral Damage: Kree'arra dies of a barrage aimed at his bodyguard, recoil and Vengeance helping", (t) => {

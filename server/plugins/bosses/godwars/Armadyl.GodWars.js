@@ -52,12 +52,13 @@ function clawStillValid(attack, npc, target) {
  * `RegionManager.canMoveIsBlocked` answers TRUE when the step can be taken (despite its
  * name; Reachable.Bosses and Obor use it that way), so a free step is the negated answer.
  *
- * The slide's landing `moveTo`s the player, which leaves them needing placement for a
- * tick, and combat then lets go of their target. Live keeps the player's attack going
- * through a knock, so the run remembers who they were attacking and, on the tick after
- * the landing, attacks them again — unless they have since attacked something else (a
- * live target), moved off the landing tile, died or the target is gone. A cornered
- * player is not placed, so their attack is untouched and needs no restoring.
+ * The player is moved on the attack tick as a walk step arriving on the destination
+ * tile, with no placement: live's knock is a teleport, and a placement would leave
+ * the player needing placement for a tick, cancelling both sides' combat (his own
+ * next attack would come late, and clicks made on the knock tick or the next would
+ * be lost). Moving without a placement keeps both attacks going and lets clicks
+ * through, as live does (local 1000337 t5516 knock, walk click t5517 runs that tick).
+ * A cornered player is not moved, so nothing changes for them either.
  */
 function knockback(npc, player) {
   if (!player?.isPlayer?.()) return;
@@ -75,7 +76,6 @@ function knockback(npc, player) {
     dest = [to.getX() + dx, to.getY() + dy];
     break;
   }
-  const wasAttacking = player.getCombat?.()?.getTarget?.() ?? null;
   player.performGraphic(Common.graphic(KNOCKBACK_GFX, { height: 124 }));
   Common.core.Sounds?.playAreaSound?.({
     soundId: KNOCKBACK_SOUND, x: to.getX(), y: to.getY(), level: to.getZ(), radius: 10, source: player,
@@ -84,21 +84,7 @@ function knockback(npc, player) {
     player.performAnimation(new Common.core.Animation(KNOCKBACK_ANIM));
     return;
   }
-  ObstacleRunner.run({ player }, [
-    { move: dest, anim: KNOCKBACK_ANIM, speed: [0, 20], ticks: 1 },
-  ], {
-    onFinish: (completed) => {
-      if (!completed || !wasAttacking) return;
-      Common.later(1, () => {
-        if (!player.isRegistered?.() || player.getHitpoints?.() <= 0) return;
-        if (!wasAttacking.isRegistered?.() || wasAttacking.getHitpoints?.() <= 0) return;
-        const landed = player.getLocation();
-        if (landed.getX() !== dest[0] || landed.getY() !== dest[1]) return;
-        if (player.getCombat?.()?.getTarget?.()) return;
-        player.getCombat().attack(wasAttacking);
-      });
-    },
-  });
+  ObstacleRunner.run({ player }, [{ anim: KNOCKBACK_ANIM }, { walk: [dest], arrive: true }]);
 }
 
 const SKREE = {

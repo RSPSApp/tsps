@@ -332,8 +332,8 @@ async function entrance(t, text) {
   await readTo(f, text, ["Yes"]);
   return f;
 }
-const free = (f) => { const sender = f.player.getPacketSender();
-  assert.deepEqual(view(f), OUT);
+const free = (f, label) => { const sender = f.player.getPacketSender();
+  assert.deepEqual(view(f), OUT, label);
   assert.equal(held(f), false);
   assert.equal(f.player.isUntargetable(), false);
   assert.equal(sender.getSubInterfaceAt(FADE_UID), undefined, "no black left over the screen");
@@ -404,5 +404,212 @@ test("a teleport out of the ending, resumed after a login, lands without its bla
     assert.deepEqual(at(f), LUMBRIDGE);
     free(f);
     assert.equal(h.stage(f), STAGE_GUARDIAN_DEAD, "the ending is there to do again");
+  }
+});
+
+// The ways into the scenes: the fade out where the player stands, the room under the black, the fade in, the first line.
+const START = { workout: { spot: [3075, 3438, 0], state: { [RECRUIT + "checkal"]: 10 }, stage: 1,
+  open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, ATLAS, "Below Ice Mountain", "checkal-the-strongman-talking-to-atlas",
+    (steps) => steps.at(-1).options[0].steps) },
+rps: { spot: [2956, 3368, 0], state: { [RECRUIT + "burntof"]: 15 }, stage: 1,
+  open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10659, "Below Ice Mountain", "burntof-master-of-explosives-rock-paper-scissors") },
+entrance: { spot: [2995, 3495, 0], state: Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40])), stage: 2,
+  open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow") } };
+/** A player at the tick one of them begins: the last Continue or answer before the fade out. */
+async function begin(t, name) {
+  const { spot, state, stage, open } = START[name];
+  const f = h.actor(t, { stage, at: spot, attributes: state, done: [] });
+  h.ticks(f, 2);
+  open(f);
+  for (let i = 0; i < 40 && !fades(f).length; i++) {
+    const shown = h.shown(f);
+    if (shown?.who === "menu") { const { options } = h.MultiChatboxPrompt.getPending(f.player); await h.choose(f, options.find((o) => o.startsWith("Yes")) ?? options[0]); }
+    else if (shown && shown.text !== "") await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.deepEqual(fades(f).map(([, way]) => way), ["out"]);
+  f.from = fades(f)[0][0];
+  f.spot = spot.slice(0, 2);
+  assert.equal(f.tick, f.from);
+  f.shots = cameraMoves(f);
+  return f;
+}
+/** Ticks since the fade out at which the camera is put somewhere. */
+function cameraMoves(f) {
+  const sender = f.player.getPacketSender(), send = sender.sendCameraMoveTo.bind(sender), moves = [];
+  sender.sendCameraMoveTo = (...args) => { moves.push(f.tick - f.from); return send(...args); };
+  return moves;
+}
+
+// Ticks from the fade out (47c392ab; 6e92e721): workout 670, 673, -, 678; 649, 652, 654, 656. Rock-paper-scissors 1571, 1574, 1576, 1577;
+// 1424, 1427, 1429, 1430. Entrance 1829, 1832, 1834, 1836; 1653, 1656, 1658, 1660. In 47c392ab the workout's map was a tick longer in loading.
+for (const [name, line, text] of [["workout", 7, "If you want to become a strongman"], ["rps", 6, "The rulesh are ash followsh"], ["entrance", 7, "Right, that's everyone gathered"]]) {
+  test(`${name}: the room opens 3 ticks after the fade out, and shows at 5`, async (t) => {
+    const f = await begin(t, name);
+    assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229, "an empty box");
+    for (let tick = 0; tick < 3; tick++) {
+      assert.equal(f.player.getPrivateArea(), null, `still outside at ${tick}`);
+      assert.deepEqual(at(f), f.spot);
+      assert.deepEqual(view(f), OUT);
+      assert.equal(held(f), true);
+      h.tick(f);
+    }
+    assert.ok(f.player.getPrivateArea());
+    assert.deepEqual(view(f), IN_SCENE);
+    assert.equal(fades(f).length, 1, "under the black");
+    h.ticks(f, 2);
+    assert.deepEqual(fades(f).slice(1), [[f.from + 5, "in"]]);
+    assert.deepEqual(f.shots, [5]);
+    const before = f.said.length;
+    h.ticks(f, line - 6);
+    assert.equal(f.said.length, before);
+    h.tick(f);
+    assert.equal(f.tick, f.from + line);
+    assert.ok(h.shown(f).text.startsWith(text), h.shown(f).text);
+  });
+
+  test(`${name}: a player taken away before the room opens is let go, and can start again`, async (t) => {
+    const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler"), { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+    const home = new h.core.Location(...LUMBRIDGE, 0);
+    for (const wait of [0, 1, 2]) for (const out of ["death", "move", "teleport", "push"]) {
+      const f = await begin(t, name), label = `${out} at ${wait}`;
+      h.ticks(f, wait);
+      assert.equal(TeleportHandler.checkReqs(f.player, home, 20), false, "held, a player casts nothing");
+      if (out === "death") { f.player.setHitpoints(0); f.player.appendDeath(); }
+      else if (out === "move") f.player.moveTo(home);
+      else if (out === "teleport") TeleportHandler.teleport(f.player, home, TeleportType.NORMAL, false); // one that asks nobody
+      else f.player.setForceMovement(new h.core.ForceMovement(f.player.getLocation().clone(), new h.core.Location(1, 0, 0), 0, 30, 1, 0));
+      if (out === "push") { h.tick(f); f.player.setForceMovement(null); }
+      h.ticks(f, 14);
+      free(f, label);
+      assert.equal(f.player.getPrivateArea(), null, label);
+      if (out !== "push") assert.deepEqual(at(f), LUMBRIDGE, label);
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, label);
+      assert.equal(f.player.getAttribute("below-ice-mountain:scene") || f.player.getAttribute("below-ice-mountain:training") || 0, 0, label);
+      assert.deepEqual(fades(f).map(([, way]) => way), ["out"], label);
+      if (wait !== 1) continue;
+      f.player.moveTo(new h.core.Location(...f.spot, 0));
+      h.ticks(f, 2);
+      START[name].open(f);
+      for (let i = 0; i < 40 && !f.player.getPrivateArea(); i++) {
+        const shown = h.shown(f);
+        if (shown?.who === "menu") await h.choose(f, h.MultiChatboxPrompt.getPending(f.player).options.find((o) => o.startsWith("Yes")));
+        else if (shown && shown.text !== "") await h.continueLine(f);
+        else h.tick(f);
+      }
+      assert.ok(f.player.getPrivateArea(), `${label}: it starts again`);
+    }
+  });
+}
+
+test("a click on the NPC goes unanswered in the black before the room", async (t) => {
+  const f = await begin(t, "workout"), atlas = h.spawn(f, ATLAS, [3076, 3438, 0]); // 47c392ab 671 and 673
+  const before = f.said.length, click = async () => { await f.connection.dispatch([{ type: "npc_option", index: atlas.getIndex(), clickType: 1 }]); h.tick(f); };
+  await click();
+  await click();
+  assert.equal(f.player.getPacketSender().getChatboxGroupId(), 229);
+  assert.equal(f.said.length, before);
+  h.tick(f);
+  assert.ok(f.player.getPrivateArea());
+});
+
+test("a paid session costs 25,000 coins once its room opens, and nothing when it does not", async (t) => {
+  const replay = async (coins) => {
+    const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 20, [RECRUIT + "atlas-sessions"]: 1 }, done: [] });
+    f.player.getInventory().adds(995, coins);
+    const event = { player: f.player, npcId: ATLAS, stepId: "zwa0Ry" };
+    h.PM.emitCustomEvent("npc-dialogue:action", event);
+    return f;
+  };
+  const coins = (f) => f.player.getInventory().getAmount(995);
+  const played = await replay(60000);
+  h.ticks(played, 2);
+  assert.equal(coins(played), 60000);
+  h.tick(played);
+  assert.ok(played.player.getPrivateArea());
+  h.ticks(played, 3);
+  assert.equal(coins(played), 35000);
+  const moved = await replay(60000);
+  h.tick(moved);
+  moved.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+  h.ticks(moved, 8);
+  assert.equal(coins(moved), 60000);
+  free(moved);
+  const spent = await replay(25000);
+  h.tick(spent);
+  spent.player.getInventory().deleteNumber(995, 1);
+  h.ticks(spent, 8);
+  assert.equal(coins(spent), 24999);
+  assert.equal(spent.player.getPrivateArea(), null);
+  free(spent);
+});
+
+/** Reads the entrance up to `text`, continues it, and gives the tick of that fade out. */
+async function passOn(t, text) {
+  const f = await entrance(t, text);
+  const count = fades(f).length;
+  for (let i = 0; i < 6 && fades(f).length === count; i++) await h.continueLine(f);
+  f.from = fades(f).at(-1)[0];
+  assert.equal(f.tick, f.from);
+  f.shots = cameraMoves(f);
+  return f;
+}
+
+test("inside the entrance the passage opens at 2, shows at 4, and Marley speaks at 6", async (t) => {
+  const f = await passOn(t, "Try not to die"); // 47c392ab 1973 to 1979, 6e92e721 1789 to 1795
+  const scene = f.player.getPrivateArea(), before = f.player.getLocation().clone(), template = scene.template.tick;
+  h.tick(f);
+  assert.ok(f.player.getLocation().equals(before));
+  assert.equal(scene.template.tick, template);
+  h.tick(f);
+  assert.notEqual(scene.template.tick, template);
+  assert.ok(f.player.getLocation().equals(scene.sourceTile(2952, 5763)));
+  assert.equal(f.player.getNpcTransformationId(), 10662);
+  assert.equal(fades(f).at(-1)[1], "out");
+  h.ticks(f, 2);
+  assert.deepEqual(fades(f).at(-1), [f.from + 4, "in"]);
+  assert.deepEqual(f.shots, [4]);
+  h.tick(f);
+  assert.equal(h.shown(f)?.text || "", "");
+  h.tick(f);
+  assert.match(h.shown(f).text, /^Right, let's see what hidden surprises/);
+});
+
+test("the hall opens at 2, its crew and song come at 3, it shows at 5, and the player speaks at 7", async (t) => {
+  const f = await passOn(t, "Alright guys"); // 6e92e721 1829 to 1836
+  const heard = songs(f), old = f.player.getPrivateArea();
+  assert.equal(h.stage(f), 3);
+  h.tick(f);
+  assert.ok(f.player.getPrivateArea() === old);
+  h.tick(f);
+  const arena = f.player.getPrivateArea();
+  assert.ok(arena && arena !== old);
+  assert.equal(old.isDestroyed(), true);
+  assert.ok(f.player.getLocation().equals(arena.sourceTile(2953, 5769)));
+  assert.ok(f.player.getPacketSender().getSubInterfaceAt(FADE_UID), "still black");
+  assert.deepEqual([held(f), view(f)], [true, IN_SCENE]);
+  assert.deepEqual(heard, []);
+  h.tick(f);
+  assert.deepEqual(heard, [691]);
+  assert.equal(arena.crew.length, 4);
+  h.ticks(f, 2);
+  assert.deepEqual(fades(f).at(-1), [f.from + 5, "in"]);
+  assert.deepEqual(f.shots, [3, 5]);
+  h.ticks(f, 2);
+  assert.equal(f.tick, f.from + 7);
+  assert.match(h.shown(f).text, /^Wow, this place is amazing/);
+});
+
+test("a player taken away between two rooms of the entrance is let go", async (t) => {
+  for (const text of ["Try not to die", "Alright guys"]) for (const wait of [0, 1, 2, 3]) for (const out of ["death", "move"]) {
+    const f = await passOn(t, text), label = `${text}, ${out} at ${wait}`;
+    h.ticks(f, wait);
+    if (out === "death") { f.player.setHitpoints(0); f.player.appendDeath(); }
+    else f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+    h.ticks(f, 14);
+    free(f, label);
+    assert.deepEqual(at(f), LUMBRIDGE, label);
+    assert.equal(f.player.getPrivateArea(), null, label);
+    assert.equal(f.player.getNpcTransformationId(), -1, label);
   }
 });

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { type ScriptCallbackEvent, type ScriptPostFired, type ScriptPreFired } from "@runelite/api/events";
+import { GrandExchangeSearched, type ScriptCallbackEvent, type ScriptPostFired, type ScriptPreFired } from "@runelite/api/events";
 import { EventBus } from "@runelite/client/eventbus/EventBus";
 import { Plugin } from "@runelite/client/plugins/Plugin";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { createScriptEvent, Cs2Vm } from "../rs/cs2/Cs2Vm";
 import { Opcodes } from "../rs/cs2/Opcodes";
 import { Script } from "../rs/cs2/Script";
+import { ClientImpl } from "../runelite/impl/ClientImpl";
 import { bindScriptEvents } from "../runelite/impl/ScriptEventSource";
 
 /** A script from [opcode, int operand, string operand] rows. */
@@ -32,12 +33,15 @@ const scripts = new Map([
     script(400, [[CALL, 401], [Opcodes.SCONST, 0, "after"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.RETURN]]),
     script(401, [[Opcodes.SCONST, 0, "nest"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.SCONST, 0, "back"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.RETURN]]),
     script(300, [[Opcodes.SCONST, 0, "message"], [Opcodes.SCONST, 0, "debug"], [Opcodes.RUNELITE_CALLBACK], [Opcodes.RETURN]]),
+    // 500 searches the items for "rune" and takes two results.
+    script(500, [[Opcodes.SCONST, 0, "rune"], [Opcodes.ICONST, 0], [Opcodes.OC_FIND], [Opcodes.OC_FINDNEXT], [Opcodes.OC_FINDNEXT], [Opcodes.RETURN]]),
 ].map((made) => [made.id, made]));
 
 const plugins = new ClientPluginManager();
 const vm = new Cs2Vm({
     widgetManager: { beginBatch() {}, endBatch() {} },
     loadScript: (id: number) => scripts.get(id),
+    objTypeLoader: { getCount: () => 3, load: (id: number) => ({ id, name: ["Bread", "Air rune", "Runestone"][id], placeholderTemplate: -1, noteTemplate: -1 }) },
     onScriptPre: (id: number, on?: Cs2Vm, ints?: number[], objects?: any[]) => plugins.onScriptPreFired(id, on, ints, objects),
 } as any);
 const bus = new EventBus();
@@ -134,7 +138,41 @@ Object.assign(console, { error, debug });
 assert.deepEqual(took().filter((line) => !line.startsWith("old")), ["pre 200", "pre 201", "pre 300", "post 300"],
     "a failed script and its caller get no post event, and debug is the client's own");
 
+// The item search: the count, then the first two results.
+const client = new ClientImpl({ cs2Vm: vm } as any);
+const search = (): number[] => {
+    vm.run(scripts.get(500)!);
+    took();
+    return [...vm.intStack.slice(0, 3)];
+};
+assert.deepEqual(search(), [2, 1, 2], "the game's own search");
+let answer: number[] | undefined;
+let searches = 0;
+const unsubscribe = bus.subscribe(GrandExchangeSearched, (event) => {
+    searches++;
+    if (!answer) return;
+    client.setGeSearchResultIndex(0);
+    client.setGeSearchResultCount(answer.length);
+    client.setGeSearchResultIds(Int16Array.from(answer));
+    event.consume();
+    assert.equal(event.isConsumed(), true);
+});
+assert.deepEqual(search(), [2, 1, 2], "a plugin that only listens leaves the search alone");
+answer = [4151, 40000];
+assert.deepEqual(search(), [2, 4151, 40000], "a plugin's results, ids above 32767 included");
+answer = Array.from({ length: 251 }, (_, id) => id);
+assert.deepEqual(search(), [-1, -1, -1], "too many results ask for a longer search, as the game's own do");
+unsubscribe();
+assert.deepEqual(search(), [2, 1, 2]);
+assert.equal(searches, 3);
+client.setGeSearchResultIds(null);
+assert.deepEqual(vm.itemSearchResults, [], "null is no results");
+
+answer = [4151];
+bus.subscribe(GrandExchangeSearched, () => searches++);
 unbind();
+assert.deepEqual(search(), [2, 1, 2]);
+assert.equal(searches, 3, "unbound");
 bus.unregister(fresh);
 vm.run(scripts.get(100)!);
 assert.deepEqual(took(), ["old 100 []", "old 101"].map((line) => line.replace(" []", "")), "unbound");

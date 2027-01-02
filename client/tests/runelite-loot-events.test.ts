@@ -316,7 +316,7 @@ test("another player's loot", () => {
 
 test("loot the server tells the game's loot tracker of, one event per kill", () => {
     const seen: unknown[] = [];
-    const vm: any = { scriptPreListeners: new Set(), scriptPostListeners: new Set(), scriptCallbackListeners: new Set() };
+    const vm: any = { scriptPreListeners: new Set(), scriptPostListeners: new Set(), scriptCallbackListeners: new Set(), itemSearchListeners: new Set() };
     bindScriptEvents(vm as Cs2Vm, () => ({}) as any, bus);
     const run = (id: number, ...args: unknown[]) => vm.scriptPreListeners.forEach((listener: any) => listener(id, null, () => [id, ...args]));
     bus.subscribe(ServerNpcLoot, (event) => seen.push([event.getComposition().getId(), ...list(event)]));

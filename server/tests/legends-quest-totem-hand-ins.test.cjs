@@ -250,6 +250,23 @@ test("from every tile at the pole he finds a way to the player and speaks", asyn
   assert.ok(stood >= 4, `${stood} tiles`);
 });
 
+test("used from 2, 3 and 5 tiles away: the box comes up on the walk's last step and stays, and the scene goes on", async (t) => {
+  for (const [stage, next] of [[STAGE.TOTEM, STAGE.DEMON_TOTEM], [STAGE.DEMON_FINAL, STAGE.REPLACED]]) for (const far of [2, 3, 5]) {
+    const at = [[-far, 0], [0, -far], [far + 1, 0], [0, far + 1], [-far, far], [-far, -far]].map(([dx, dy]) => [POLE[0] + dx, POLE[1] + dy, 0])
+      .find((tile) => !core.RegionManager.blocked(new core.Location(...tile), null));
+    assert.ok(at, `a free tile ${far} away`);
+    const f = actor(t, { stage, at }), what = `stage ${stage}, from ${far}`;
+    await use(f, ITEM.YOMMI_TOTEM, 5, LOC.TOTEM_POLE, POLE);
+    until(f, () => box(f).includes("totem pole"), `${what}: the box`, 20);
+    assert.notDeepEqual(xy(f.player), at.slice(0, 2), `${what}: walked`);
+    go(f, 5);
+    assert.ok(box(f).includes("totem pole"), `${what}: still up`);
+    await goOn(f);
+    go(f);
+    assert.equal(h.stage(f), next, what);
+  }
+});
+
 test("he waits for a player who walks, and answers their Talk-to instead (e3c9 t2764-2766)", async (t) => {
   const f = actor(t);
   await replace(f);

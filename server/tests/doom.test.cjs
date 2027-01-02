@@ -25,6 +25,7 @@ const Rewards = require('../plugins/bosses/doom/Rewards.DoomOfMokhaiotl');
 const Scoreboard = require('../plugins/bosses/doom/Scoreboard.DoomOfMokhaiotl');
 const Loot = require('../plugins/bosses/doom/Loot.DoomOfMokhaiotl');
 const Records = require('../plugins/bosses/doom/Records.DoomOfMokhaiotl');
+Records.resetWorld();
 const Burrow = require('../plugins/bosses/doom/Burrow.DoomOfMokhaiotl');
 const { chargeTicks } = require('../plugins/bosses/doom/Shield.DoomOfMokhaiotl');
 

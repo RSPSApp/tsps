@@ -106,7 +106,11 @@ async function read(t, page, variant, npcId, lines) {
 const OFF_PAGE = ["player|I think I have enough fragments for now.", "player|I don't think I need any more of these right now."];
 const pageLines = (variant) => spoken(variants[variant]).filter((step) => step.presentation !== "overhead");
 
-test("every line of the page has its recorded head, every other line the shared lookup's, and each recorded line is there", async (t) => {
+/**
+ * A recorded line also stands in talks no recording shows (docs/quests/temple-of-the-eye/chat-heads.md lists the places). There this test pins
+ * our inference, not a recording: the same speaker says the same words with the same head. A capture with another head changes that talk alone.
+ */
+test("every line of the page has the head recorded for its words (inferred in the talks no recording shows), every other line the shared lookup's, and each recorded line is there", async (t) => {
   const wrong = [], left = new Set(recorded.keys());
   let count = 0;
   for (const variant of Object.keys(variants)) {

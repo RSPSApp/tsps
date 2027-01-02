@@ -13,12 +13,13 @@
  * - the lobby overlay (333) shows the rank ("Novice (500)"), the coffer and each mode's queue
  *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks, inside the
  *   lobby's building only, on its three floors (data `lobby.overlay`), and not before Lisa's
- *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47); each mode's
- *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
- *   participants!"; for the last one "Come on, we need another competitive participant!");
+ *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47);
+ * - Lisa calls for players overhead: "Come on, we need 5 more competitive participants!" ("... High Stakes
+ *   participants!"; for the last one "Come on, we need another competitive participant!"), about every 15 ticks, the
+ *   modes in turn, and nothing of it during a countdown;
  * - a Competitive or High Stakes game starts as the last player it needs arrives. Casual (Wiki) waits 60 seconds from
- *   its fourth player for others to join, and starts at once with 24; its wizard calls the last 30 overhead (data
- *   `countdown` of the mode);
+ *   its fourth player for others to join, and starts at once with 24; Lisa calls the last 30 overhead (data
+ *   `countdown` of the mode). A wait that has begun runs out, also with fewer left;
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest
  * points, or 1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three
@@ -55,8 +56,10 @@ const nearby = new Set();
 const dying = new WeakSet();
 /** Waiting High Stakes players told that their coffer no longer holds the fee. */
 const toldShort = new WeakSet();
-/** The ticks each mode with a countdown has had enough players. */
+/** How far each mode's countdown is, in ticks, while it runs. */
 const countdowns = new Map();
+/** The lobby's tick of each mode's last call for players. */
+const called = new Map();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
@@ -320,22 +323,31 @@ function refreshOverlay(player, counts = null) {
   }
 }
 
-/** A line over the head of a mode's wizard. */
-function wizardSays(mode, line) {
-  const id = Common.npcId(mode.wizard);
-  const wizard = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
-  wizard?.forceChat(line);
-}
-
-/** A mode's wizard calls for players (captured line), when someone waits for more. */
-function shout(mode, count, min) {
-  const n = min - count;
-  wizardSays(mode, Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
+/** A line over Lisa's head: every call in the lobby is hers (20261026T161730). */
+function lisaSays(line) {
+  const id = Common.npcId("br_host");
+  const lisa = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
+  lisa?.forceChat(line);
 }
 
 /**
- * Whether a mode with enough players starts now: at once without a countdown or with all the players it takes, else when
- * the countdown has run. Counts one tick of it otherwise, with the wizard's line for that tick.
+ * Lisa calls for players (captured lines) for one of the modes where someone waits for more, [mode, how many more] each.
+ * She has one line at a time, so they take turns: the one she called for longest ago, if that was long enough ago.
+ */
+function callForPlayers(short) {
+  const { callEvery, shoutEvery } = Common.data.lobby;
+  if (countdowns.size > 0 || clock % callEvery !== 0) return;
+  const last = ([mode]) => called.get(mode) ?? -shoutEvery;
+  const [next] = short.filter((entry) => clock - last(entry) >= shoutEvery).sort((a, b) => last(a) - last(b));
+  if (!next) return;
+  const [mode, n] = next;
+  called.set(mode, clock);
+  lisaSays(Common.message(n === 1 ? "needOne" : "needMore", { n, mode: mode.shout }));
+}
+
+/**
+ * Whether a mode's wait is over: at once without a countdown or with all the players it takes, else when the countdown has
+ * run. Counts one tick of it otherwise, with Lisa's line for that tick.
  */
 function countedDown(mode, count) {
   const { countdown } = mode;
@@ -344,8 +356,8 @@ function countedDown(mode, count) {
   if (ticks >= countdown.start) return true;
   countdowns.set(mode, ticks + 1);
   const seconds = countdown.calls[ticks];
-  if (seconds) wizardSays(mode, Common.message("countdown", { seconds, mode: mode.shout }));
-  else if (ticks === countdown.starting) wizardSays(mode, Common.message("starting", { mode: mode.shout }));
+  if (seconds) lisaSays(Common.message("countdown", { seconds, mode: mode.shout }));
+  else if (ticks === countdown.starting) lisaSays(Common.message("starting", { mode: mode.shout }));
   return false;
 }
 
@@ -395,12 +407,14 @@ function startGame(mode, players) {
 function tick() {
   clock++;
   const counts = new Map();
+  const short = [];
   for (const mode of modes()) {
     const min = minPlayers(mode);
     const queue = queued(mode);
     const ready = readyToPlay(mode, queue);
     const enough = ready.length >= min;
-    if (enough && !countedDown(mode, ready.length)) {
+    // A countdown that has begun runs out, also with fewer left (20261026T161730 t593-643); who is there counts at its end.
+    if ((enough || countdowns.has(mode)) && !countedDown(mode, ready.length)) {
       counts.set(mode, queue.length);
       continue;
     }
@@ -411,8 +425,9 @@ function tick() {
       continue;
     }
     counts.set(mode, queue.length);
-    if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, ready.length, min);
+    if (queue.length > 0) short.push([mode, min - ready.length]);
   }
+  callForPlayers(short);
   const refresh = clock % Common.data.lobby.overlayEvery === 0;
   for (const player of source.players()) {
     if (!player?.isRegistered?.()) continue;

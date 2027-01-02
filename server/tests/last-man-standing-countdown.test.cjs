@@ -1,11 +1,12 @@
 // Run after `yarn build`: node --test tests/last-man-standing-countdown.test.cjs
 //
-// Casual's wait and countdown, played with client clicks in a headless world (helpers/scenario.cjs). Wiki (news of 6 and 13 June 2019;
-// Transcript:Wizard (Last Man Standing)): 60 seconds from the fourth player, at once with 24, lines over the wizard's head. The calls, from
-// 30 seconds on, and their ticks are those of the maintainer's own recording 20261026T161730 (596, 605, 613, 621, 629, 637, 645).
+// Casual's wait and countdown, and Lisa's other calls, played with client clicks in a headless world (helpers/scenario.cjs). Wiki (news of
+// 6 and 13 June 2019): 60 seconds from the fourth player, at once with 24. The maintainer's own recording 20261026T161730 has the calls from
+// 30 seconds on and their ticks (596, 605, 613, 621, 629, 637, 645), over Lisa's head, with 0/4 or 1/4 waiting, and no other call of hers meanwhile.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
 const Lms = require("../plugins/minigames/lms/Common.LastManStanding");
 const Lobby = require("../plugins/minigames/lms/Lobby.LastManStanding");
 const Match = require("../plugins/minigames/lms/Match.LastManStanding");
@@ -26,19 +27,21 @@ const SEEN = 1;
 /** The world's tick: its clock goes by the ticks stepped (helpers/scenario.cjs). */
 const now = () => Math.round(Date.now() / 600);
 
-/** The casual wizard, and what it says with the tick it says it on. */
+/** Lisa, and what she says with the tick she says it on. The modes' wizards stand by and say nothing. */
 async function floor(t) {
   const core = await boot();
   for (const dx of [-64, 0]) core.RegionManager.loadMapFiles(3141 + dx, 3636);
-  const wizard = core.NPC.create(Lms.npcId("br_wizard_casual"), new core.Location(3142, 3641, 1));
-  core.World.getNpcs().add(wizard);
-  t.after(() => core.World.getNpcs().remove(wizard));
   const f = { core, said: [], people: [] };
-  t.mock.method(wizard, "forceChat", (text) => { f.said.push([now(), text]); });
+  for (const [name, ...at] of [["br_host", 3141, 3636, 0], ["br_wizard_competitive", 3143, 3637, 0], ["br_wizard_casual", 3142, 3641, 1], ["br_wizard_highstakes", 3143, 3638, 2]]) {
+    const npc = core.NPC.create(Lms.npcId(name), new core.Location(...at));
+    core.World.getNpcs().add(npc);
+    t.after(() => core.World.getNpcs().remove(npc));
+    t.mock.method(npc, "forceChat", (text) => { f.said.push([now(), name === "br_host" ? text : `${name}: ${text}`]); });
+  }
   f.ticks = async (count) => { await f.people[0].ticks(count); };
   f.until = async (done, what, limit = 150) => {
     for (let n = 0; n < limit; n++) { await f.ticks(1); if (done()) return; }
-    return assert.fail(`${what}; the wizard said ${JSON.stringify(f.said)}`);
+    return assert.fail(`${what}; said: ${JSON.stringify(f.said)}`);
   };
   /** A player on the first floor, outside the barrier. */
   f.visitor = async () => {
@@ -81,7 +84,7 @@ async function floor(t) {
 const coinsFor = (f, s, amount) => s.player.getInventory().add(new f.core.Item(f.core.ItemIdentifiers.COINS, amount));
 const coins = (f, s) => s.player.getInventory().getAmount(f.core.ItemIdentifiers.COINS);
 
-test("the fourth player starts 60 seconds: the last 30 are called, each line on its tick, over the wizard's head only, then the game", async (t) => {
+test("the fourth player starts 60 seconds: the last 30 are called, each line on its tick, over Lisa's head only, then the game", async (t) => {
   const f = await floor(t);
   const three = await f.queue(3);
   assert.deepEqual(f.counts(), [], "three are too few");
@@ -91,6 +94,7 @@ test("the fourth player starts 60 seconds: the last 30 are called, each line on 
   await f.until(() => f.plays(fourth), "the game");
   assert.deepEqual(f.lines(), LINES);
   assert.equal(f.counts()[0][0] - began, SEEN + CALLED, "nothing is called in the first 30 seconds");
+  assert.deepEqual(f.said.filter(([tick, text]) => tick > began && !text.startsWith("A casual game")), [], "she calls nothing else, and nobody else calls");
   assert.equal(now() - began, SEEN + START);
   assert.deepEqual([...three, fourth].map(f.plays), [true, true, true, true]);
   for (const s of f.people) assert.equal(s.sdk.client.read.getChat().some((entry) => /casual game/.test(entry.text ?? entry.message)), false, "not in the chat box");
@@ -110,15 +114,16 @@ test("who joins during the countdown plays too, and does not start it again", as
   assert.ok(f.people.every(f.plays));
 });
 
-test("one of four walks out: the countdown stops, the wizard calls for another, and the next fourth gets the whole 60 seconds", async (t) => {
+test("one of four walks out: the countdown runs out (20261026T161730 t593-645), no game starts, and the next fourth gets a whole wait", async (t) => {
   const f = await floor(t);
   const four = await f.queue(4);
+  const began = now();
   await f.until(() => f.lines().length === 4, "15 seconds");
   coinsFor(f, four[3], 5);
   await f.leave(four[3]);
-  const before = f.counts().length;
-  await f.ticks(START + 20);
-  assert.equal(f.counts().length, before, "no more of it");
+  await f.ticks(began + SEEN + START + 35 - now());
+  assert.deepEqual(f.lines().slice(0, LINES.length), LINES, "to its last line, with three there");
+  assert.equal(f.counts().length, LINES.length, "once");
   assert.ok(f.people.every((s) => !f.plays(s)));
   assert.equal(f.said.at(-1)[1], "Come on, we need another casual participant!");
   assert.equal(coins(f, four[3]), 5);
@@ -126,6 +131,31 @@ test("one of four walks out: the countdown stops, the wizard calls for another, 
   const again = now();
   await f.until(() => f.plays(four[3]), "the game");
   assert.deepEqual([f.lines(), now() - again], [LINES, SEEN + START]);
+});
+
+test("two leave at tick 60 and come back before the end: the game starts at the end of the same wait", async (t) => {
+  const f = await floor(t);
+  const four = await f.queue(4);
+  const began = now();
+  await f.ticks(60);
+  await f.leave(four[0]);
+  await f.leave(four[1]);
+  await f.enter(four[0]);
+  await f.enter(four[1]);
+  assert.ok(now() - began < START, "back in time");
+  await f.until(() => f.plays(four[0]), "the game");
+  assert.deepEqual([f.lines(), f.counts().length, now() - began], [LINES, LINES.length, SEEN + START]);
+  assert.ok(four.every(f.plays));
+});
+
+test("everybody leaves: Lisa counts to the end for nobody, and nothing starts", async (t) => {
+  const f = await floor(t);
+  const four = await f.queue(4);
+  await f.ticks(10);
+  for (const s of four) await f.leave(s);
+  await f.ticks(START + 20);
+  assert.deepEqual([f.lines(), f.counts().length], [LINES, LINES.length]);
+  assert.equal(four.some(f.plays), false);
 });
 
 test("one of five walks out: four are enough, and the countdown goes on", async (t) => {
@@ -142,7 +172,7 @@ test("one of five walks out: four are enough, and the countdown goes on", async 
 const kill = (s) => { s.player.setHitpoints(0); s.player.appendDeath(); };
 
 for (const at of [20, 88, 94, 97, START]) {
-  test(`a death ${at} ticks into the countdown stops it: back in Lumbridge with their own things, and no game for three`, async (t) => {
+  test(`a death ${at} ticks into the wait: back in Lumbridge with their own things, the countdown runs out, and no game for three`, async (t) => {
     const f = await floor(t);
     const three = await f.queue(3);
     const fourth = await f.visitor();
@@ -155,6 +185,7 @@ for (const at of [20, 88, 94, 97, START]) {
     assert.equal(fourth.player.getLocation().toString(), new f.core.Location(...RESPAWN).toString());
     assert.equal(coins(f, fourth), 5);
     assert.ok(three.every((s) => f.waits(s) && !f.plays(s)));
+    assert.deepEqual([f.lines().slice(0, LINES.length), f.counts().length], [LINES, LINES.length]);
   });
 }
 
@@ -182,15 +213,14 @@ test("the same in a mode without a countdown: who is dying as the last player co
   assert.equal(three[0].player.getLocation().toString(), new f.core.Location(...RESPAWN).toString());
 });
 
-test("a player who leaves the world stops the countdown", async (t) => {
+test("a player who leaves the world: the countdown runs out, and no game for three", async (t) => {
   const f = await floor(t);
   const four = await f.queue(4);
   await f.ticks(70);
   four[3].player.requestLogout();
   await f.until(() => !four[3].player.isRegistered(), "logged out", 30);
-  const before = f.counts().length;
   await f.ticks(START + 5);
-  assert.equal(f.counts().length, before);
+  assert.equal(f.counts().length, LINES.length);
   assert.ok(four.slice(0, 3).every((s) => f.waits(s) && !f.plays(s)));
 });
 
@@ -236,4 +266,62 @@ test("twenty-four with one of them dying are not full: the wait goes on", async 
   assert.equal(people.filter(f.plays).length, 0);
   await f.until(() => f.plays(people[23]), "the game at the end of the wait");
   assert.deepEqual([people.filter(f.plays).length, f.lines()], [23, LINES]);
+});
+
+/** High Stakes runs, and the players stand in these modes' waiting areas. */
+async function waitIn(t, f, ...keys) {
+  const read = PluginManager.getPluginConfig.bind(PluginManager);
+  t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key === "LastManStanding:highStakes" ? true : read(key, fallback)));
+  const people = [];
+  for (const key of keys) {
+    const s = await f.visitor(), { waiting, plane } = Lms.data.modes.find((mode) => mode.key === key);
+    s.player.setAttribute(Lms.ATTRIBUTES.coffer, 1000000);
+    s.player.moveTo(new f.core.Location(waiting[0] + 1, waiting[1] + 2, plane));
+    people.push(s);
+  }
+  return people;
+}
+const NEED = { casual: "Come on, we need 3 more casual participants!", competitive: "Come on, we need 23 more competitive participants!", highstakes: "Come on, we need 23 more High Stakes participants!" };
+const gaps = (said) => said.slice(1).map(([tick], n) => tick - said[n][0]);
+
+test("Competitive and High Stakes both short: Lisa calls for them in turn, every 15 ticks (20261026T161730)", async (t) => {
+  const f = await floor(t);
+  await waitIn(t, f, "competitive", "highstakes");
+  f.said.length = 0;
+  await f.ticks(95);
+  assert.deepEqual(new Set(gaps(f.said)), new Set([15]));
+  const turns = f.said.map(([, text]) => text);
+  assert.deepEqual(new Set(turns.slice(0, 2)), new Set([NEED.competitive, NEED.highstakes]));
+  assert.ok(turns.every((text, n) => n < 2 || text === turns[n - 2]), "in turn");
+});
+
+test("one mode short is called for every 30 ticks, three modes one after the other", async (t) => {
+  const f = await floor(t);
+  await waitIn(t, f, "competitive");
+  f.said.length = 0;
+  await f.ticks(95);
+  assert.deepEqual(new Set(f.said.map(([, text]) => text)), new Set([NEED.competitive]));
+  assert.deepEqual(new Set(gaps(f.said)), new Set([30]));
+  await waitIn(t, f, "highstakes", "casual");
+  await f.ticks(30);
+  f.said.length = 0;
+  await f.ticks(95);
+  assert.deepEqual(new Set(gaps(f.said)), new Set([15]));
+  for (let n = 0; n + 3 <= f.said.length; n++) assert.equal(new Set(f.said.slice(n, n + 3).map(([, text]) => text)).size, 3);
+});
+
+test("while Casual counts down Lisa calls for no other mode, and then she does again (20261026T161730 t596-648)", async (t) => {
+  const f = await floor(t);
+  await waitIn(t, f, "competitive");
+  await f.ticks(35);
+  const four = await f.queue(4);
+  const began = now();
+  await f.until(() => f.plays(four[0]), "the game");
+  const ended = now();
+  await f.ticks(35);
+  const others = f.said.filter(([, text]) => text === NEED.competitive).map(([tick]) => tick);
+  assert.ok(others.some((tick) => tick <= began), "before");
+  assert.deepEqual(others.filter((tick) => tick > began && tick < ended), []);
+  assert.ok(others.some((tick) => tick >= ended), "after");
+  assert.deepEqual(f.lines().slice(0, LINES.length), LINES);
 });

@@ -136,3 +136,13 @@ test("his prayer against Zanik is heard as area sound 2677 from his tile (A 7752
   const now = heard.filter(([tick]) => tick === prayed).map(([, name, id]) => `${name} ${id}`);
   assert.ok(now.includes("sendAreaSound 2677"), now.join(", "));
 });
+
+// A question for the director as much as a fault: no recording shows this return. Main (326e97d45c) passes, 0f2d5dc043 fails.
+test("after a logout with two guards dead the fight opens as on main: Sigmund confronts the player again", async (t) => {
+  const f = await back(t, { mask: 0b011 });
+  assert.equal(guards(f).length, 1);
+  await walk(f, 2003, 5087);
+  let said = "";
+  for (let i = 0; i < 20 && !said; i++) { go(f); said = text(f); }
+  assert.ok(said, "Sigmund says nothing, and the fight is on from the start");
+});

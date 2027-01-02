@@ -31,9 +31,11 @@ const npcHooks = new Map();
 const events = [];
 const customHooks = new Map();
 const prompts = [];
+let deathAnimationHandler = null;
 const api = new Proxy({
   core,
   onObjectInteraction: (name, actions) => objectHooks.set(name, { ...(objectHooks.get(name) ?? {}), ...actions }),
+  onNpcDeathAnimation: (handler) => { deathAnimationHandler = handler; },
   onNpcInteraction: (name, actions) => npcHooks.set(name, { ...(npcHooks.get(name) ?? {}), ...actions }),
   onCustomEvent(name, handler) {
     customHooks.set(name, [...(customHooks.get(name) ?? []), handler]);
@@ -1082,8 +1084,9 @@ test("his menu options hide (mask 0) on his death-animation tick, and only his",
   const masks = new Map();
   const boss = { getId: () => Common.SOLO_ID, setEnabledOps(mask) { masks.set("boss", mask); } };
   const other = { getId: () => Common.RAT_ID, setEnabledOps(mask) { masks.set("other", mask); } };
-  Lair._test.onDeathAnimation({ npc: boss });
-  Lair._test.onDeathAnimation({ npc: other });
+  assert.equal(typeof deathAnimationHandler, "function", "the death-animation hook is registered");
+  deathAnimationHandler({ npc: boss });
+  deathAnimationHandler({ npc: other });
   assert.equal(masks.get("boss"), 0, "enabled_ops 0 on the death animation tick (docs/scurrius.md)");
   assert.equal(masks.has("other"), false);
 });

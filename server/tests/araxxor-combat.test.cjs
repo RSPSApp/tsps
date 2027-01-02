@@ -1195,8 +1195,8 @@ test("a primed Ruptura and a clicked corpse hide menu options (enabled_ops 0)", 
   const Minions2 = require("../plugins/bosses/araxxor/Minions.Araxxor");
   Minions2.attach({
     core: {
-      Task: class { constructor() {} stop() {} },
-      TaskManager: { submit() {} },
+      Task: class { constructor(ticks) { this.ticks = ticks; } stop() {} },
+      TaskManager: { submit(task) { rupturaTasks.push(task); } },
       NpcIdentifiers: { EGG_10: 1, EGG_11: 2, EGG_12: 3, MIRRORBACK_ARAXYTE: 4, RUPTURA_ARAXYTE: 5, ACIDIC_ARAXYTE: 6 },
       CombatMethod: class {},
     },
@@ -1204,6 +1204,7 @@ test("a primed Ruptura and a clicked corpse hide menu options (enabled_ops 0)", 
     registerNpcCombatMethodProvider() {}, getBonusManager: () => null,
   });
   const attrs = new Map();
+  const rupturaTasks = [];
   let rupturaMask;
   const ruptura = {
     getAttribute: (k) => attrs.get(k),
@@ -1216,7 +1217,10 @@ test("a primed Ruptura and a clicked corpse hide menu options (enabled_ops 0)", 
     getHitpoints: () => 58,
   };
   Minions2.primeRuptura(ruptura);
-  assert.equal(rupturaMask, 0, "primed Ruptura: enabled_ops 0 when it stops by its target");
+  assert.equal(rupturaMask, undefined, "options still on at the prime tick");
+  rupturaTasks.find((task) => task.ticks === 1).execute();
+  assert.equal(rupturaMask, 0, "options 0 one tick after priming, one tick before the burst");
+  assert.ok(rupturaTasks.some((task) => task.ticks === 2), "the burst is still scheduled a tick later");
 
   const Corpse2 = require("../plugins/bosses/araxxor/Corpse.Araxxor");
   Corpse2.attach({

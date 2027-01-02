@@ -339,8 +339,8 @@ test('entlings: five with requests on their own timers; the right cut prunes for
   assert.equal(heard(7533).length, 5, 'a sound at each as it appears');
   const said = new Map();
   for (const e of event.entlings) e.npc.forceChat = (text) => said.set(e, [...(said.get(e) ?? []), text]);
-  ticks(7);
-  assert.equal(said.size, 5, 'each calls within 4-7 ticks');
+  ticks(5);
+  assert.equal(said.size, 5, 'each calls within 2-5 ticks');
   const entling = event.entlings[0];
   entling.say = 'Short on top!';
   entling.needs = { top: 2 };
@@ -376,6 +376,36 @@ test('entlings: five with requests on their own timers; the right cut prunes for
   ticks(1);
   assert.deepEqual(lines(p.chats.at(-1)), ['Hey, my cut is perfect, leave it alone!']);
   assert.equal(said.get(entling).at(-1), 'My cut is perfect, leave it alone!');
+});
+
+test('entlings: the first call 2-5 ticks after they appear, then every 4-7, and one due on the despawn tick is still made', () => {
+  // rsprox.com 22ca1fc5b92f44f1bb2ba42a6dd6a7cd: here from t3463, first calls t3465-3468; gone with calls at t3662.
+  const real = Math.random;
+  for (const [roll, first, gap] of [[0, 2, 4], [0.999, 5, 7]]) {
+    Math.random = () => roll;
+    try {
+      const event = startEvent('entlings', [fakePlayer()]);
+      const calls = [];
+      event.entlings[0].npc.forceChat = (text) => calls.push([event.elapsed, text]);
+      const { say } = event.entlings[0];
+      ticks(first + gap);
+      assert.deepEqual(calls, [[first, say], [first + gap, say]]);
+      ticks(198 - event.elapsed);
+      calls.length = 0;
+      event.entlings[0].nextSay = 199;
+      event.entlings[1].nextSay = 200;
+      event.entlings[1].npc.forceChat = (text) => calls.push(['not due', text]);
+      ticks(1);
+      assert.deepEqual(calls, [[199, say]]);
+      assert.equal(Entlings.events.has(event), false);
+      ticks(20);
+      assert.equal(calls.length, 1, 'silent once gone');
+      for (const other of [...Spawns.active]) Spawns.active.delete(other);
+      Spawns.quiet.length = 0;
+    } finally {
+      Math.random = real;
+    }
+  }
 });
 
 test("Prune's menu, then the end at 199: haircuts three ticks on, the gift the tick after", () => {

@@ -696,7 +696,10 @@ function customShopHarness(t, steelStock = 50) {
   const fs = require("node:fs");
   const readFileSync = fs.readFileSync;
   t.mock.method(fs, "readFileSync", (file, ...args) => String(file).endsWith("custom-shops.json")
-    ? JSON.stringify([{ id: AXE_SHOP, icon: STEEL_AXE }, { id: GENERAL_STORE, icon: BRONZE_AXE }])
+    ? JSON.stringify([
+      { id: GENERAL_STORE, icon: BRONZE_AXE, showInShopsMenu: false },
+      { id: AXE_SHOP, icon: STEEL_AXE },
+    ])
     : readFileSync(file, ...args));
   const { Wilderness } = require("../dist/game/content/wilderness/Wilderness");
   t.mock.method(Wilderness, "isIn", () => false);
@@ -737,6 +740,11 @@ function customShopHarness(t, steelStock = 50) {
   open();
   return { player, toggle, open, texts, persisted, definition, delivery, buttons };
 }
+
+test("an NPC-only shop is skipped when opening ::shops", t => {
+  const { player } = customShopHarness(t);
+  assert.equal(ShopManager.getOpenShop(player).name, "Bob's Brilliant Axes");
+});
 
 test("custom shops offer a saved noted toggle with unnoted purchases by default", t => {
   const h = customShopHarness(t);

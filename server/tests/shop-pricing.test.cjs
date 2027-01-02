@@ -206,3 +206,18 @@ test("a per-item price stays the price, and the price hooks still have the last 
   sell(p, I.STEEL_AXE);
   assert.equal(coins(p), 1);
 });
+
+test("Lumbridge sells rope and replenishes one after 100 ticks", () => {
+  const p = shopper(LUMBRIDGE, [[I.COINS, 100]]);
+  const stock = () => ShopManager.getOpenShop(p).stock[displaySlot(p, I.ROPE)].amount;
+  assert.equal(stock(), 5);
+  const price = cost(p, I.ROPE);
+  assert.ok(price > 0);
+  buy(p, I.ROPE);
+  assert.equal(coins(p), 100 - price);
+  assert.equal(p.getInventory().getAmount(I.ROPE), 1);
+  for (let tick = 0; tick < 99; tick++) ShopManager.restockAll();
+  assert.equal(stock(), 4);
+  ShopManager.restockAll();
+  assert.equal(stock(), 5);
+});

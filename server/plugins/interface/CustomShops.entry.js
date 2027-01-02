@@ -34,6 +34,7 @@ function customShops() {
   const raw = JSON.parse(fs.readFileSync(file, "utf8"));
   if (!Array.isArray(raw)) return [];
   return raw
+    .filter((entry) => entry?.showInShopsMenu !== false)
     .map((entry) => {
       const definition = ShopDefinition.forId(Number(entry?.id));
       return definition ? { definition, iconItemId: Number.isInteger(entry?.icon) ? entry.icon : -1 } : null;

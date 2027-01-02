@@ -11,7 +11,7 @@
  * - pruning it again ("Hey, my cut is perfect, leave it alone!") or the wrong cut ("Woah, that's
  *   not the cut I asked for!") stuns the tick after the click: seq 848, spotanim 254 at height 124,
  *   synths 2565, 2727 and 7547, the entling's chathead scared (chatscared1);
- * - "Almost time to go!" at 155 ticks; at 199 a last call from any that is due one, the despawn seq, map_anim 2369 and sound 7540 at each,
+ * - "Almost time to go!" at 155 ticks, and the next call 3-6 ticks after it, whenever the last one was; at 199 a last call from any that is due one, the despawn seq, map_anim 2369 and sound 7540 at each,
  *   gone the tick after; three ticks after the despawn "Well done, you've given N entlings
  *   haircuts! The entlings have left you a gift..." with synth 7531, and the bark and leaves the
  *   tick after that.
@@ -53,10 +53,12 @@ function start(site) {
 function tick(event) {
   if (event.over) return false;
   event.elapsed++;
-  const { lifeTicks, warnAt, sayTicks } = E();
+  const { lifeTicks, warnAt, sayTicks, sayAfterWarnTicks } = E();
   for (const entling of event.entlings) {
-    if (event.elapsed === warnAt) entling.npc.forceChat?.(Common.message("almostGo"));
-    else if (!entling.pruned && event.elapsed >= entling.nextSay) {
+    if (event.elapsed === warnAt) {
+      entling.npc.forceChat?.(Common.message("almostGo"));
+      entling.nextSay = event.elapsed + Common.randomInt(...sayAfterWarnTicks);
+    } else if (!entling.pruned && event.elapsed >= entling.nextSay) {
       entling.npc.forceChat?.(entling.say);
       entling.nextSay = event.elapsed + Common.randomInt(...sayTicks);
     }

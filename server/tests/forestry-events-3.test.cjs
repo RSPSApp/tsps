@@ -408,6 +408,31 @@ test('entlings: the first call 2-5 ticks after they appear, then every 4-7, and 
   }
 });
 
+test('entlings: "Almost time to go!" starts the wait for the next call anew, 3-6 ticks', () => {
+  // rsprox.com 22ca1fc5b92f44f1bb2ba42a6dd6a7cd t3618 (155 ticks in): one called at t3615 and next at t3624, one at t3613 and t3622.
+  const real = Math.random;
+  for (const [roll, wait] of [[0, 3], [0.999, 6]]) {
+    for (const due of [155, 156, 159]) {
+      Math.random = () => roll;
+      try {
+        const event = startEvent('entlings', [fakePlayer()]);
+        const [entling] = event.entlings;
+        const calls = [];
+        ticks(154);
+        entling.nextSay = due;
+        entling.npc.forceChat = (text) => calls.push([event.elapsed, text]);
+        ticks(1 + wait);
+        assert.deepEqual(calls, [[155, 'Almost time to go!'], [155 + wait, entling.say]], `a call due at ${due}`);
+        ticks(199 - event.elapsed + 20);
+        for (const other of [...Spawns.active]) Spawns.active.delete(other);
+        Spawns.quiet.length = 0;
+      } finally {
+        Math.random = real;
+      }
+    }
+  }
+});
+
 test("Prune's menu, then the end at 199: haircuts three ticks on, the gift the tick after", () => {
   const p = fakePlayer({ level: 50 });
   const event = startEvent('entlings', [p]);

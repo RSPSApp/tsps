@@ -1,0 +1,14 @@
+{
+  "item": "Minigames/Inferno",
+  "note": "2027-01-02, branch fix/gaps21-inferno: a player moved out of the Inferno arena mid-run by something other than the ways out (a command teleport, another plugin's move) kept the run in progress at the destination, with player_in_inferno still 1 and a TzKal-Zuk task they had left still counting. processRun now ends such a run through the same leave path as the escape crystal and the cave exit (a win if TzKal-Zuk is already down), clearing the run, the varbit and the task; a paused-for-logout run is not ended this way, and legit exits are unchanged, their sessions already gone before the player is put out. No recording moves a player out of the Inferno this way, so this is ours, mirroring the Fight Caves' postLeave ending. Verified by server/tests/inferno.test.cjs (new moved-out case) and the existing inferno-leaving suite.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-scoring-and-rewards",
+        "uncovered": [
+          "A player moved out of the Inferno by a command teleport or another plugin's move: no public recording found. The run and any TzKal-Zuk task end, as they do for a legit leave; this is ours, mirroring the Fight Caves."
+        ]
+      }
+    ]
+  }
+}

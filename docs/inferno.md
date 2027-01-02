@@ -193,7 +193,9 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **Zuk gives 101,890 Slayer XP**, not his 1,200 hitpoints, with "You are granted an extra reward of 100k Slayer XP
   for slaying TzKal-Zuk." (rsprox 199: one drop of 101,890 x16, on the tick of his kill count line, after it). The
   credit comes with the kill count line through `slayer:credit-kill`, and his death event gives no second one.
-- **A lost run ends it** - a death, the leave prompt or the escape crystal - without using points: "You no longer
+- **A lost run ends it** - a death, the leave prompt, the escape crystal, or being moved out of the arena by
+  something else (a command teleport, another plugin's move: the run is over, `player_in_inferno` 0 and the
+  task gone, as in the Fight Caves' area hook) - without using points: "You no longer
   have a slayer task as you left the Inferno." (ours, the Fight Cave's line; no recording loses a task). A win takes
   one kill off a task of 2 or 3.
 

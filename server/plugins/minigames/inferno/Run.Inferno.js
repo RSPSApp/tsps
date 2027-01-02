@@ -1003,6 +1003,13 @@ function processRun({ player }) {
     player.getPacketSender().sendVarbit(IN_INFERNO_VARBIT, 0);
     return;
   }
+  // Out of the arena without a legit way out (a command teleport, another plugin's move): the run
+  // ends as a leave does - task cleared, player_in_inferno 0 - instead of staying in progress
+  // wherever they landed. A paused (logout-saved) run is not ended by being outside.
+  if (!session.paused && !inArena(player)) {
+    leave(player);
+    return;
+  }
   const now = cycle();
   if (session.exitAt !== -1) {
     if (now >= session.exitAt) finishRun(player, FINAL_WAVE, true);

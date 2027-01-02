@@ -1,0 +1,55 @@
+{
+  "item": "Quests/Cold War",
+  "note": "2027-01-02, branch fix/cold-war-stuck-stages: two talks of Cold War that were broken off after they had set a stage could not be had again, and the quest stopped: the zoo penguin's at 40 and the debriefing at 95. Both now go on from there (ours: no public recording breaks one off). A zoo mission report that is not carried can be asked for again from 45 to 90, with live's option and its answer for one in the bank, and the debriefing names the missing report (rsprox.com 07d147fd384b410589451d29498965ee t1151, t1846, t2128-2133). The answer to a report lost for good is from the RuneScape Wiki's transcript of the same quest. Verified by server/tests/cold-war-stuck-talks.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "rsprox": [
+          {
+            "id": "rsprox.com:07d147fd384b410589451d29498965ee",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 327",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Without the zoo mission report in the pack the zoo penguin's menu begins with \"I lost your mission report. Can I have another?\" at stage 50 (t1151), and is that and \"Never mind.\" at 90 (t2129, t2144). With the report in the bank: \"You have the report in your bank. How did you get a bank account comrade?\" (t2132, t2147), heads 5665 and 5662.",
+              "The debriefing without the zoo report ends with \"You do not have the Zoo mission report.\", head 5665, and stays at stage 90 (t1846, t1855, t1881)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/07d147fd384b410589451d29498965ee/?from=2125&to=2150"
+          },
+          {
+            "id": "rsprox.com:300c2e36841f43ea9c1ae44288bc0a0e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 334",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "With the report carried, the zoo penguin's menu at stage 50 has no option for another (t2224).",
+              "The debriefing sets stage 95 with \"Hmm, these reports are...intriguing.\" (t3186) and 100 after its last line (t3232)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/300c2e36841f43ea9c1ae44288bc0a0e/?from=3160&to=3235"
+          },
+          {
+            "id": "rsprox.com:6ea42b7da4a64bd783eba09f208e19a3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 343",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The third right move sets stage 40 with \"Welcome comrade. Now we may speak properly.\" (t4948); stage 45 and the report come after the talk's last line (t5014)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/6ea42b7da4a64bd783eba09f208e19a3/?from=4940&to=5020"
+          }
+        ],
+        "uncovered": [
+          "A talk broken off at stage 40 or 95 and had again: no public recording found. Ours goes on from the first line after the stage.",
+          "The zoo penguin's answer to a report lost for good, and the option's place in the menu at stages 45 and 55 to 85: no public recording found. The words are the RuneScape Wiki's."
+        ]
+      }
+    ]
+  }
+}

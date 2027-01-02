@@ -1,0 +1,86 @@
+{
+  "item": "Quests/Temple of the Eye",
+  "note": "2027-01-01: Each recorded line of the quest's talks has the chat head live sends with it: 524 of the page's 715 lines, from four recordings on normal worlds (revisions 226, 242 and 243). Before, 500 of the 539 recorded speaker-and-listener pairs had another one. The Mage of Zamorak's Abyss talk has them on his own page too. Sedridor's permission line, whose head follows the number of lines the player's name wraps it to, and 190 lines that no recording shows keep the shared lookup's head. Still different from the recordings: the Runecraft XP given during the quest (3,880 in revisions 242 and 243, 4,210 here, as in revision 226 and on the Wiki), and Sedridor's last words to a player who already owns an essence pouch. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ChatHeads.TempleOfTheEye.js",
+    "server/plugins/quests/data/temple-of-the-eye-chatheads.json",
+    "server/tests/temple-of-the-eye-chat-heads.test.cjs",
+    "server/tests/temple-of-the-eye-recorded-talks.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "1693",
+            "visibility": "public",
+            "revision": 226,
+            "captureDate": "2024-10-31",
+            "worldActivity": "-",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3701-8887: the heads of 508 lines, over the whole quest."
+            ]
+          },
+          {
+            "id": "rsprox.com:bf3f07c44f3d4c619a55ff8593ae3984",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 601",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t4025-7523: the heads of 510 lines, over the whole quest."
+            ]
+          },
+          {
+            "id": "rsprox.com:11abcd97b9aa4af7a5b56587e1d78942",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-27",
+            "worldActivity": "normal world 534",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3386-7579: the heads of 503 lines, over the whole quest."
+            ]
+          },
+          {
+            "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 359",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t24250-24330: the Mage of Zamorak about the Abyss, 15 lines.",
+              "t25760, t26861: both \"...\" have 13967."
+            ]
+          },
+          {
+            "id": "rsprox.com:758e69e1ec8d4d71b6af618844abf74a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-05",
+            "worldActivity": "normal world 477",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t2311, t3877: both \"...\" have 13967.",
+              "t4927: a second weak cell refused, 588."
+            ]
+          }
+        ],
+        "notes": "The heads are compared by speaker, listener and words. A line with the player's name can have the next head of its group when a longer name adds a line to the box.",
+        "uncovered": [
+          "190 lines no recording read shows: refusals, lost items, most repeat talks, and the talks after the quest.",
+          "Sedridor's permission line keeps 589: its head follows the number of lines in the box (589 on two, 590 on three), which the player's name changes.",
+          "Words recorded only in another talk or on another page keep the shared lookup's head: the player's \"Alright.\" and, after the quest, \"Right...\" to the Mage of Zamorak, \"Could you help me with that amulet now?\" to the Dark Mage, and the greetings of the Dark Mage, the Tea Seller and the Mage on their own pages."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

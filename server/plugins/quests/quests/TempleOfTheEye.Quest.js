@@ -135,6 +135,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 
   const PAGE = "Temple of the Eye";
+  const MAGE_PAGE = "Mage of Zamorak";
+  const recordedHead = require("./ChatHeads.TempleOfTheEye");
 
   // "tote" varbit (varp 3405 bits 0-8); the varp is shared with the other tote_*
   // bits, so the stage must be written as a varbit.
@@ -2142,6 +2144,11 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     }
   }
 
+  /** Live's chat head for the line, over the shared lookup's: on this quest's page, and on the Mage's own, which has his Abyss talk. */
+  function handleChatHead(event) {
+    if (event.playing?.page === PAGE || event.playing?.page === MAGE_PAGE) event.expression = recordedHead(event) ?? event.expression;
+  }
+
   function handleTalismanTaken(player) {
     takeAll(player, PORTAL_TALISMAN_WATER_ITEM_ID);
   }
@@ -3592,9 +3599,9 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return true;
   }
 
-  function playerSays(player, text) {
+  function playerSays(player, text, head) {
     const { DialogueChainBuilder, PlayerDialogue } = api.core;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, text)));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, text, head)));
   }
 
   function spam(player, text) {
@@ -3612,13 +3619,15 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     tutorialHint(player);
   }
 
+  const NO_MORE_CELLS_HEAD = 588; // rsprox.com 758e69e1 t4927
+
   /** Felix: "Just make sure you don't take more than one!" */
   function takeWeakCell(event) {
     const { player } = event;
     if (!inTutorial(player) || tutorialProgress(player) < TUTORIAL_FELIX) return false;
     event.handled = true;
     if (!has(player, WEAK_CELL_ITEM_ID)) takeFromTable(player, WEAK_CELL_ITEM_ID);
-    else playerSays(player, "I don't think I need any more of these right now.");
+    else playerSays(player, "I don't think I need any more of these right now.", NO_MORE_CELLS_HEAD);
     return true;
   }
 
@@ -3857,6 +3866,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     return true;
   }
 
+  const ENOUGH_FRAGMENTS_HEAD = 588; // 1693 t8523, t8674; rsprox.com bf3f07c4 t7001, t7222
+
   function enoughFragments(player, progress) {
     tutorialHint(player);
     if (progress === TUTORIAL_PILES) {
@@ -3864,7 +3875,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       return;
     }
     const { DialogueChainBuilder, PlayerDialogue } = api.core;
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "I think I have enough fragments for now.")));
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "I think I have enough fragments for now.", ENOUGH_FRAGMENTS_HEAD)));
   }
 
   /** Through a rift or portal, with the captured colour fade; the move comes two ticks later. */
@@ -4683,6 +4694,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", handleChatHead);
   api.onItemAction("Eye amulet", { Inspect: inspectEyeAmulet });
   api.onItemAction("Abyssal incantation", { Read: readAbyssalIncantation });
   api.onItemAction(handleQuestItemAction);

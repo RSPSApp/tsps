@@ -22,6 +22,8 @@ looks were checked against the recordings, not against a live client side by sid
 
 Newest first.
 
+- **fixed** 500 of the 539 recorded lines of the quest's talks had another chat head than live, most of them the plain 589. They now have the
+  recorded one: [chat heads](chat-heads.md) has the recordings, what still differs and what is not recorded.
 - **fixed** With a full inventory the Rift tutorial lost items ([#10361](https://github.com/RSPSApp/tsps/issues/10361)).
   The workbench used up a fragment without room for its essence; it now stops with the minigame bench's box, "Your
   inventory is too full to hold any more essence.", and sound 2277 (rsprox.net 566, t761 and t1006, and 1840, t455 and
@@ -60,7 +62,10 @@ Fixed from the rev 242 recordings (30 November 2026):
 Open:
 
 - **open** Quest-time Runecraft XP stays at the Wiki's 4,210. The four rev 242 recordings give only
-  3,880 (nothing for placing or assembling cells); 1693 (rev 226) gave the full 4,210.
+  3,880 (nothing for placing or assembling cells); 1693 (rev 226) gave the full 4,210. rsprox.com bf3f07c4 (rev 242,
+  t6874-7341) and 11abcd97 (rev 243, t6778-7329) give 3,880 too.
+- **open** Sedridor's last words to a player who already owns an essence pouch (1693, t8883) are not in the transcript, and the Dark
+  Mage's menu had no "I need your help with something." in bf3f07c4 (t4668) where 1693 (t4009) had it; why is unknown.
 - **open** The tutorial fight's damage rolls use the ranges seen, not a known formula; the altars
   keep their own music; two locs live adds (the arrival's southern portal, one along y=5680
   while exploring) are not placed.

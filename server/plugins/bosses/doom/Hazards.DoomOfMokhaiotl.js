@@ -40,8 +40,12 @@
  *   larva reaching the Doom hurts the player at most 12 (20 from delve 8, 30 for a giant).
  * Wiki: a larva walled in by rocks (no way to the Doom) despawns after about 20 seconds,
  *   like one left behind when the Doom burrows elsewhere.
- * Guesses: a giant larva one time in three at delve 8, adding one charge; one more piece of rock
- *   a delve after delve 5.
+ * Guesses: a giant larva one time in three at delve 8, adding one charge.
+ * Captures 1164/1168 (counted debris projectiles 3388-3395 per split 3386/3387): delve 6
+ *   18-21 pieces, delve 7 20-24, delve 8 first rock 22-26 (its double throws alternate
+ *   22-26 / 16-19). From delve 6 the count is uniform in the recorded range, floored at the
+ *   former climb values (19/20/21) so it never drops below them; delve 9+ reuses delve 8
+ *   (placeholder, unrecorded).
  */
 
 const Shared = require("./Shared.DoomOfMokhaiotl");
@@ -65,8 +69,10 @@ const ROCK = {
   debris: [3388, 3389, 3390, 3391, 3392, 3393, 3394, 3395],
   impactGfx: 3404, shadowGfx: 2380, spread: 4, damage: 21, pushAnim: 1114,
   landTicks: 2, rockTicks: 3,
-  /** Capture: pieces of rock, the player's tile included, by delve (guess: one more a delve after 5). */
+  /** Capture: pieces of rock, the player's tile included, by delve 1-5. */
   pieces: [8, 12, 15, 17, 18],
+  /** Captures 1164/1168 from delve 6 (see header); delve 9+ placeholder reuses delve 8. */
+  pieceRanges: { 6: [19, 21], 7: [20, 24], 8: [22, 26] },
   /**
    * Capture: the orbs leave together, landing a tick apart from cycle 90 (150 at delve 2, 30
    * from delve 7, which is the Wiki's "2 ticks after the debris": 15 of 15 rocks).
@@ -78,7 +84,9 @@ const ROCK = {
 
 function rockPieces(level) {
   const table = ROCK.pieces;
-  return level <= table.length ? table[level - 1] : table[table.length - 1] + (level - table.length);
+  if (level <= table.length) return table[level - 1];
+  const [min, max] = ROCK.pieceRanges[Math.min(level, 8)];
+  return Shared.random(min, max);
 }
 
 function rockOrbFlight(level, index) {

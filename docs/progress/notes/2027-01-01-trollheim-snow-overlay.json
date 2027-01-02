@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Desert Treasure I",
+  "note": "2027-01-01: the snow north of Trollheim (server/plugins/areas/Chill.plugin.js) closes only itself as a player leaves it, not the fade or the overlay of the place they arrive in. No recording leaves with another overlay up. Checked by server/tests/area-overlay-leaving.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/areas/Chill.plugin.js", "server/tests/area-overlay-leaving.test.cjs"]
+}

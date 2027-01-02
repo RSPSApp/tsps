@@ -74,6 +74,7 @@ function areaClass() {
       super.postLeave(mobile, logout);
       if (!mobile.isPlayer()) return;
       this.instance?.removePlayer(mobile.getAsPlayer(), logout);
+      if (!logout) require("../godwars/Dungeon.GodWars").closeOverlayOutside(mobile.getAsPlayer());
     }
 
     destroy() {

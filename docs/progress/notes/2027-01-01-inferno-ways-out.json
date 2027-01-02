@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Inferno",
-  "note": "2027-01-01, ways out of the Inferno: leaving between TzKal-Zuk's fall and the pay-out (escape crystal, Quick-exit, the exit's question) keeps the win and the infernal cape. An escape crystal in his introduction gives the camera, the minimap and the chatbox back. A reward with no room is announced; that of a player who is dying comes at the respawn, that of one whose connection is gone at the next login. A server stop in the middle of the jump has the player on the walkway at the next login. From four rsprox.net recordings of revision 236, normal worlds (3958, 3959, 3960, 3961): TzHaar-Ket-Keh's line with the TokKul, the line break in the logout request, the varbit player_in_inferno and which support is the north one. Covered by server/tests/inferno-leaving.test.cjs. All four task statuses remain done.",
+  "note": "2027-01-01, ways out of the Inferno: leaving between TzKal-Zuk's fall and the pay-out (escape crystal, Quick-exit, the exit's question) keeps the win and the infernal cape. An escape crystal in his introduction gives the camera, the minimap and the chatbox back. A reward with no room is announced; that of a player who is dying comes at the respawn, that of one whose connection is gone at the next login. A server stop in the middle of the jump has the player on the walkway at the next login. From four rsprox.net recordings of revision 236, normal worlds (3958, 3959, 3960, 3961): TzHaar-Ket-Keh's line with the TokKul, the line break in the logout request, the varbit player_in_inferno and which support is the north one. player_in_inferno also goes back to 0 for a player moved out of the arena by something else (a staff teleport, another plugin's move): no recording shows that, it follows the recorded exit. docs/inferno.md names the north and south supports as recorded. Covered by server/tests/inferno-leaving.test.cjs. All four task statuses remain done.",
   "parity": {
     "aspects": [
       {
@@ -57,7 +57,8 @@
         ],
         "notes": "The varbit and the logout request are as recorded.",
         "uncovered": [
-          "TzKal-Zuk in a normal world: no public recording found."
+          "TzKal-Zuk in a normal world: no public recording found.",
+          "player_in_inferno for a player moved out past the ways out, or whose arena is taken down around them: no recording; ours sets it to 0."
         ]
       },
       {

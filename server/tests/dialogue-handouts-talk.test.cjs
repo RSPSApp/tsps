@@ -53,18 +53,17 @@ async function choose(f, text) {
   await resume(f, index + 1);
 }
 
-/** Continues until the next menu or the end, returning the lines shown. */
+/** Continues until the next menu (of options or of amounts) or the end, returning the lines shown. */
 async function readLines(f) {
   const lines = [];
-  for (let i = 0; i < 15 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
+  for (let i = 0; i < 15 && f.player.getDialogueManager().getCurrent() && !options(f).length && !f.player.getCreationMenu(); i++) {
     const shown = f.player.getDialogueManager().getCurrent();
     const box = shown.getItemIds?.() ?? shown.getItemId?.();
     if (box != null) (f.boxes ??= []).push([box].flat());
-    const line = f.player.getDialogueManager().getCurrent();
-    lines.push(line.getText?.());
+    lines.push(shown.getText?.());
     // An overhead line moves on by itself, with the ticks.
-    if (line.isSelfAdvancing?.()) {
-      for (let tick = 0; tick < 10 && f.player.getDialogueManager().getCurrent() === line; tick++) core.TaskManager.process();
+    if (shown.isSelfAdvancing?.()) {
+      for (let tick = 0; tick < 10 && f.player.getDialogueManager().getCurrent() === shown; tick++) core.TaskManager.process();
       continue;
     }
     await resume(f);
@@ -390,28 +389,78 @@ async function trade(t, npcId, picks, { coins = 0, full = false, done = false } 
   return { f, inventory, lines };
 }
 
-test("Daga, Roy, Rupert, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
+test("Daga, Roy, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
   const I = core.ItemIdentifiers;
   for (const [name, npcId, price, item, picks] of [
     ["Daga", 5250, 100000, I.DRAGON_SCIMITAR, [/Dragon Scimitars/, /^Yes/]],
     ["Roy", 9768, 99, I.BLOODY_BRACER, [/Bloody Bracer/, /^Here you go/]],
-    ["Rupert the Beard", 5120, 60000, I.DWARVEN_HELMET, [/another helmet/, /^Okay, that sounds fair/]],
     ["Rewards Guardian", 5984, 200, I.ARENA_BOOK, [/anything else/, /^That sounds useful/]],
     ["High Priest", 4206, 10000, I.CIRCLET_OF_WATER_UNCHARGED_, [/another circlet/, /^Here you go/]],
   ]) {
     const sale = await trade(t, npcId, picks, { coins: price + 1, done: true });
     assert.equal(sale.inventory.getAmount(item), 1, `${name}: ${JSON.stringify(sale.lines)}`);
     assert.equal(sale.inventory.getAmount(I.COINS), 1, `${name} charges ${price}, once`);
+    // The Arena book's transcript has no box.
+    assert.deepEqual(sale.f.boxes, name === "Rewards Guardian" ? undefined : [[item]], `${name}'s item box`);
 
     const full = await trade(t, npcId, picks, { coins: price + 1, full: true, done: true });
     assert.equal(full.inventory.getAmount(item), 0, `${name}, no room`);
     assert.equal(full.inventory.getAmount(I.COINS), price + 1, `${name} takes nothing without room`);
 
-    // Roy and Rupert refuse before asking for the money.
-    const poor = await trade(t, npcId, name.startsWith("R") && name !== "Rewards Guardian" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
+    // Roy refuses before asking for the money.
+    const poor = await trade(t, npcId, name === "Roy" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
     assert.equal(poor.inventory.getAmount(item), 0, `${name}, too few coins`);
     assert.equal(poor.inventory.getAmount(I.COINS), price - 1);
   }
+});
+
+test("Rupert asks how many helmets, sells that many and says his closing lines (rsprox 3243)", async (t) => {
+  const I = core.ItemIdentifiers, PRICE = 60000, picks = [/another helmet/, /^Okay, that sounds fair/];
+  const pick = async ({ f }, amount) => {
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (270 << 16) | 15, childIndex: amount }]);
+    f.connection.processTurnPackets();
+  };
+  const held = ({ inventory }) => [inventory.getAmount(I.DWARVEN_HELMET), inventory.getAmount(I.COINS)];
+
+  const sale = await trade(t, 5120, picks, { coins: PRICE * 3 + 1, done: true });
+  assert.equal(sale.lines.at(-1), "Okay, that sounds fair.");
+  const menu = sale.f.player.getCreationMenu();
+  assert.equal(menu?.getTitle(), "Dwarven helmet: 60,000 coins each");
+  assert.deepEqual(menu.getOptions(), { mode: 20, maxAmount: 3, lastAmount: 1 });
+  assert.deepEqual(held(sale), [0, PRICE * 3 + 1], "nothing before the answer");
+  await pick(sale, 2);
+  assert.deepEqual(held(sale), [2, PRICE + 1]);
+  assert.deepEqual(await readLines(sale.f), ["There you are! I hope my helmets serve you well enough, old cabbage.", "Thanks, Rupert!"]);
+  await pick(sale, 1);
+  assert.deepEqual(held(sale), [2, PRICE + 1], "a late second answer buys nothing");
+
+  // The free slots cap it, as recorded; the slot paying with every coin frees counts.
+  const packed = await trade(t, 5120, picks.slice(0, 1), { coins: PRICE * 15, done: true });
+  for (let slot = 1; slot < 19; slot++) packed.inventory.setItem(slot, new core.Item(I.LOGS, 1));
+  await converse(packed.f, picks.slice(1));
+  assert.equal(packed.f.player.getCreationMenu().getOptions().maxAmount, 9);
+  const exact = await trade(t, 5120, picks, { coins: PRICE, full: true, done: true });
+  await pick(exact, 1);
+  assert.deepEqual(held(exact), [1, 0]);
+
+  const full = await trade(t, 5120, picks, { coins: PRICE + 1, full: true, done: true });
+  assert.ok(!full.f.player.getCreationMenu());
+  assert.deepEqual(held(full), [0, PRICE + 1]);
+
+  // Coins gone, or the menu walked away from, before the answer.
+  const spent = await trade(t, 5120, picks, { coins: PRICE, done: true });
+  spent.inventory.deleteNumber(I.COINS, 1);
+  await pick(spent, 1);
+  assert.deepEqual(held(spent), [0, PRICE - 1]);
+  assert.ok(!spent.f.player.getDialogueManager().isActive());
+  const left = await trade(t, 5120, picks, { coins: PRICE, done: true });
+  left.f.player.closeInterruptibleInterfaces();
+  await pick(left, 1);
+  assert.deepEqual(held(left), [0, PRICE]);
+  assert.ok(!left.f.player.getDialogueManager().isActive());
+
+  const poor = await trade(t, 5120, picks.slice(0, 1), { coins: PRICE - 1, done: true });
+  assert.match(poor.lines.join(" "), /I don't think I can afford that/);
 });
 
 test("Daga is only asked for a dragon scimitar after Monkey Madness I", async (t) => {
@@ -446,7 +495,9 @@ test("a shipyard worker gives tea only to someone in the right boots or hat", (t
   assert.deepEqual(["EDNaWZ", "rc4KdU", "9lHYJ-", "FN2l-O"].map(ask), [false, true, true, false]);
   player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(I.HARD_HAT, 1));
   assert.deepEqual(["9lHYJ-", "FN2l-O"].map(ask), [false, true]);
-  onAction({ player, playing, kind: "message", step: { type: "message", id: "v-518e" } });
+  const event = { player, playing, kind: "message", step: { type: "message", id: "v-518e" } };
+  onAction(event);
+  assert.deepEqual(event.box, { items: [I.CUP_OF_TEA_2] });
   assert.equal(player.getInventory().getAmount(I.CUP_OF_TEA_2), 1);
 });
 

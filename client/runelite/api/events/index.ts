@@ -29,6 +29,7 @@ import { WidgetClosed } from "./WidgetClosed";
 import { WidgetDrag } from "./WidgetDrag";
 import { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
 import { FakeXpDrop } from "./FakeXpDrop";
+import { GrandExchangeSearched } from "./GrandExchangeSearched";
 import { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
 import { AccountHashChanged, RuneScapeProfileChanged, UsernameChanged, WorldChanged } from "./AccountEvents";
 import { ProfileChanged } from "./ProfileChanged";
@@ -70,6 +71,7 @@ export { WidgetClosed } from "./WidgetClosed";
 export { WidgetDrag } from "./WidgetDrag";
 export { AreaSoundEffectPlayed, SoundEffectPlayed } from "./SoundEvents";
 export { FakeXpDrop } from "./FakeXpDrop";
+export { GrandExchangeSearched } from "./GrandExchangeSearched";
 export { CanvasSizeChanged, ResizeableChanged } from "./SizeEvents";
 export { AccountHashChanged, RuneScapeProfileChanged, UsernameChanged, WorldChanged } from "./AccountEvents";
 export { ProfileChanged } from "./ProfileChanged";
@@ -136,6 +138,7 @@ const OPT_IN_EVENT_CLASSES: Record<string, EventClass> = {
     SoundEffectPlayed,
     AreaSoundEffectPlayed,
     FakeXpDrop,
+    GrandExchangeSearched,
     ResizeableChanged,
     CanvasSizeChanged,
     ProfileChanged,

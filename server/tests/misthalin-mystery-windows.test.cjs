@@ -18,6 +18,7 @@ const { World } = require("../dist/game/World");
 const { GameEngine } = require("../dist/game/GameEngine");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { NpcDefinitionLoader } = require("../dist/game/definition/loader/impl/NpcDefinitionLoader");
+const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
 const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
@@ -30,6 +31,7 @@ before(async () => {
   new NpcDefinitionLoader().load();
   core = PM.getCoreApi();
   new ShopDefinitionLoader().load();
+  new InterfaceLayoutDefinitionLoader().load();
   core.ShopManager.initialize();
   core.ObjectDefinition.init();
   core.RegionManager.init();
@@ -102,7 +104,7 @@ async function actor(stage = 75, name = "mmtest" + next++) {
     object(core.ObjectIdentifiers.FIREPLACE_24);
     assert.equal(mount(CHAT)?.groupId, MESSAGE);
   }
-  return { name, player, connection, sender, mount, click, piano, fireplace };
+  return { name, player, connection, sender, mount, click, object, piano, fireplace };
 }
 
 const button = (groupId, childId) => ({ type: "widget_action", groupId, childId, widgetId: (groupId << 16) | childId, buttonNum: 1 });
@@ -250,17 +252,21 @@ for (const [use, [stage, next, without, play]] of Object.entries(USES)) for (con
   });
 }
 
-test("a bot nobody watches reads a note, plays the piano and flips the switches", async () => {
+/** A bot in the world, with the input queue the player SDK gives it. `watched`: its session has a frame tap. */
+async function botActor(watched) {
   const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
   const { Player } = require("../dist/game/entity/impl/player/Player");
   const bot = new Player(new BotPlayerSession(), new core.Location(3222, 3218, 0));
-  bot.setUsername("mmbot");
+  bot.setUsername("mmbot" + next++);
   bot.setPlayerBot(true);
   bot.setAttribute("bot-skip-persistence", true);
   assert.equal(World.getPlayers().add(bot), true);
   for (let i = 0; i < 4 && bot.isNeedsPlacement(); i++) await engine.run();
   bot.needsPlacement = false;
   bot.setRegistered(true);
+  if (watched) bot.getSession().addFrameTap(() => {});
+  assert.equal(bot.isUnwatchedBot(), !watched);
+  assert.equal(core.attachBotInput(bot), true);
   const click = async (...packets) => {
     assert.equal(core.dispatchClientMessages(bot, packets), true);
     await new Promise(resolve => setImmediate(resolve));
@@ -271,9 +277,13 @@ test("a bot nobody watches reads a note, plays the piano and flips the switches"
     PM.emitObjectInteraction({ player: bot, object: at, objectId, definition: core.ObjectDefinition.forPlayer(objectId, bot),
       location: at.getLocation(), clickType: 1, handled: false });
   };
+  const remove = () => { TaskManager.cancelTasks(bot); World.getPlayers().remove(bot); };
+  return { player: bot, click, object, remove };
+}
+
+test("a bot nobody watches reads a note, plays the piano and flips the switches", async () => {
+  const { player: bot, click, object, remove } = await botActor(false);
   try {
-    assert.equal(bot.isUnwatchedBot(), true);
-    assert.equal(core.attachBotInput(bot), true);
     const itemId = core.ItemIdentifiers.NOTES_6;
     quest.setStage(bot, 70);
     bot.getInventory().adds(itemId, 1);
@@ -297,8 +307,75 @@ test("a bot nobody watches reads a note, plays the piano and flips the switches"
     for (const child of [19, 3, 11, 23, 7, 15]) await click(button(PANEL, child));
     assert.deepEqual([quest.getStage(bot), bot.getInterfaceId()], [105, -1]);
   } finally {
-    TaskManager.cancelTasks(bot);
-    World.getPlayers().remove(bot);
+    remove();
+  }
+});
+
+/** Every turn of one visit to the puzzles, pressed with the client's own bytes: what each leaves of the stage and the window. */
+async function puzzleVisit({ player, click, object }) {
+  const seen = [], itemId = core.ItemIdentifiers.NOTES_6;
+  const turn = async (label, ...packets) => {
+    await click(...packets);
+    seen.push([label, quest.getStage(player), player.getInterfaceId()]);
+  };
+  const keys = (...children) => children.flatMap(child => BUTTON_FRAMES.IF_BUTTON1(PIANO, child));
+  const gems = (...children) => children.flatMap(child => BUTTON_FRAMES.IF_BUTTON1(PANEL, child));
+  const open = objectId => { player.getPacketSender().sendInterfaceRemoval(); object(objectId); };
+  const { PIANO_9, FIREPLACE_24 } = core.ObjectIdentifiers;
+  const walk = () => {
+    const hex = value => value.toString(16).padStart(2, "0"), at = player.getLocation(), x = at.getX() + 1, y = at.getY();
+    return decode("10" + hex(y >> 8) + hex((y + 128) & 255) + "00" + hex(x >> 8) + hex((x + 128) & 255) + "8000");
+  };
+  quest.setStage(player, 70);
+  player.getInventory().resetItems();
+  player.getInventory().adds(itemId, 1);
+  await turn("note read", ...decode("5b" + component(149, 0) + "0000" + itemId.toString(16).padStart(4, "0") + "02"));
+  await turn("note closed twice", ...BUTTON_FRAMES.IF_BUTTON1(NOTES, 104), ...BUTTON_FRAMES.IF_BUTTON1(NOTES, 104));
+  open(PIANO_9);
+  await turn("wrong tune", ...keys(20, 22, 25, 21));
+  open(PIANO_9);
+  await turn("three keys", ...keys(21, 22, 25));
+  await turn("Escape", ...decode("37"));
+  await turn("the last key after Escape", ...keys(21));
+  open(PIANO_9);
+  await turn("three keys again", ...keys(21, 22, 25));
+  const from = player.getLocation().clone();
+  await turn("walk", ...walk());
+  assert.equal(player.getLocation().equals(from), false, "the walk click moves the player");
+  await turn("the last key after the walk", ...keys(21));
+  open(PIANO_9);
+  await turn("the tune with its last key twice", ...keys(21, 22, 25, 21, 21));
+  quest.setStage(player, 100);
+  open(FIREPLACE_24);
+  await turn("Continue twice", ...decode("3eff7f00e50004"), ...decode("3eff7f00e50004"));
+  await turn("wrong switches", ...gems(3, 19, 11, 23, 7, 15));
+  open(FIREPLACE_24);
+  await turn("Continue", ...decode("3eff7f00e50004"));
+  await turn("the switches, the last one twice", ...gems(19, 3, 11, 23, 7, 15, 15));
+  return seen;
+}
+const VISIT = [
+  ["note read", 75, NOTES], ["note closed twice", 75, -1],
+  ["wrong tune", 75, -1], ["three keys", 75, PIANO], ["Escape", 75, -1], ["the last key after Escape", 75, -1],
+  ["three keys again", 75, PIANO], ["walk", 75, -1], ["the last key after the walk", 75, -1],
+  ["the tune with its last key twice", 80, -1],
+  ["Continue twice", 100, PANEL], ["wrong switches", 100, -1], ["Continue", 100, PANEL],
+  ["the switches, the last one twice", 105, -1],
+];
+for (const [label, make] of [
+  ["a player", async () => {
+    const f = await actor(70);
+    const click = async (...packets) => { await f.connection.dispatch(packets); await engine.run(); };
+    return { player: f.player, click, object: f.object, remove() {} };
+  }],
+  ["a watched bot", () => botActor(true)],
+  ["a bot nobody watches", () => botActor(false)],
+]) test(`the puzzles play the same for ${label}`, async () => {
+  const visitor = await make();
+  try {
+    assert.deepEqual(await puzzleVisit(visitor), VISIT);
+  } finally {
+    visitor.remove();
   }
 });
 

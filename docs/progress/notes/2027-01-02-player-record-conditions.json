@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-02, branch fix/player-record-conditions: 13 NPCs speak to what the player has done or wears (The Nightmare and Hueycoatl beaten, lizardmen killed, rumours finished, Varlamore visited, vyre, H.A.M. and Black Knight clothing, quests), six greet only a stranger as one, and seven offer the ending that fits what was asked. Dorgesh-Kaan's five food sellers and Seravel take the coins and hand over the food or ship ticket; before, they thanked the player for nothing. Lizardmen are counted from now on. Verified by server/tests/player-record-conditions.test.cjs, server/tests/talk-memory.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/PlayerRecordConditions.plugin.js",
+    "server/plugins/npcs/TalkMemory.plugin.js",
+    "server/plugins/npcs/DialogueHandouts.plugin.js"
+  ]
+}

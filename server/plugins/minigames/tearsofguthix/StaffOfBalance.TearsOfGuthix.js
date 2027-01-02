@@ -24,6 +24,8 @@ const USED = {
 };
 const ONE_MESSAGES = new Set(["XInw5V", "aM72oH"]);
 const MANY_MESSAGES = new Set(["fk092Y", "hGGu8j"]);
+/** "Juna examines your Guthixian icon.", with the icon in its box (Transcript:Juna). */
+const EXAMINES = new Set(["IGBeWC", "3o1XqI", "o6ozV9", "SPDiUl"]);
 /** The Wiki's notes about the amount prompt, no words of hers: a message, then the prompt. */
 const PROMPT_NOTES = new Set(["toQoNi", "doOOQI"]);
 const PROMPTS = new Set(["8i5UKd", "SFShll"]);
@@ -89,7 +91,8 @@ function combine(player, count) {
   player.getEquipment().refreshItems();
   api.core.BonusManager.update(player);
   player.getUpdateFlag().flag(api.core.Flag.APPEARANCE);
-  api.core.WeaponInterfaceManager.assign(player);
+  // As equipping it would: an Arceuus autocast the new staff can't have goes too.
+  api.core.EquipPacketListener.resetWeapon(player, false);
 }
 
 function askAmount(event) {
@@ -113,6 +116,7 @@ function onAction(event) {
   if (!player || playing?.page !== PAGE || !step || event.handled) return;
   if (PROMPT_NOTES.has(step.id)) { event.handled = true; return; }
   if (PROMPTS.has(step.id)) { askAmount(event); return; }
+  if (EXAMINES.has(step.id)) { event.box = { items: [ids().GUTHIXIAN_ICON] }; return; }
   const isMany = MANY_MESSAGES.has(step.id);
   // Message steps are emitted twice (as an action, then as kind "message"); act once.
   if (event.kind !== "message" || !(isMany || ONE_MESSAGES.has(step.id))) return;

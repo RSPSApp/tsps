@@ -5,5 +5,32 @@
     "server/plugins/minigames/tearsofguthix/StaffOfBalance.TearsOfGuthix.js",
     "server/plugins/npcs/MurkyMattRings.plugin.js",
     "server/plugins/quests/quests/TearsOfGuthix.Quest.js"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3238",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-09-06",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Two ruby rings and 500 coins for two rings of forging t1374-1375: the message, Matt's enchanting animation and graphic, the sound and the items on the tick of his line."
+            ],
+            "excerptRef": "https://rsprox.net/download/3238"
+          }
+        ],
+        "notes": "Murky Matt's exchange follows the recording. Juna's staff of balance follows the Wiki: her page, its item boxes, and no Arceuus autocast on the new staff.",
+        "uncovered": [
+          "The message for a single ring of forging is not recorded; its wording is ours.",
+          "No recording shows Juna combining the icon and the staff."
+        ]
+      }
+    ]
+  }
 }

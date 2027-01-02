@@ -43,6 +43,8 @@ function actor(t, { stage = 2 } = {}) {
         amount.execute(picks.shift());
         continue;
       }
+      const item = manager.getCurrent()?.getItemId?.();
+      if (item != null) f.boxes = [...(f.boxes ?? []), item];
       const text = manager.getCurrent()?.getText?.()?.replace(/<br>/g, " ");
       if (text && said.at(-1) !== text) said.push(text);
       const group = sender.getChatboxGroupId(), box = group === 193;
@@ -50,9 +52,13 @@ function actor(t, { stage = 2 } = {}) {
     }
     return said.join(" ");
   }
+  const sounds = [], matt = [], sendSound = sender.sendSound.bind(sender);
+  sender.sendSound = (id, ...rest) => { sounds.push(id); return sendSound(id, ...rest); };
   const reset = () => { manager.reset(); sender.sendInterfaceRemoval(); };
   return {
     player, inv,
+    /** Item boxes shown, chat messages and sounds sent, and what Matt did. */
+    boxes: () => f.boxes ?? [], messages: () => f.messages.map((entry) => entry.text), sounds: () => sounds, matt,
     wear: (id) => player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1)),
     askJuna: async (...picks) => { reset(); await h.clickObject(f, JUNA.objectId, [JUNA.x, JUNA.y]); return play(picks); },
     useOnJuna: async (itemId, ...picks) => {
@@ -63,6 +69,8 @@ function actor(t, { stage = 2 } = {}) {
     },
     askMatt: async (...picks) => {
       const npc = core.NPC.create(MATT, new core.Location(...BESIDE_JUNA));
+      npc.performAnimation = (animation) => matt.push(["animation", animation.getId()]);
+      npc.performGraphic = (graphic) => matt.push(["graphic", graphic.getId(), graphic.getHeight()]);
       const clickType = core.CacheDefinitions.getNpc(MATT).actions.findIndex((action) => /^talk-to$/i.test(action ?? "")) + 1;
       require("../dist/plugins/PluginManager").PluginManager.emitNpcInteraction({ player, npc, npcId: MATT, clickType, handled: false });
       return play(picks);
@@ -83,7 +91,9 @@ function junaActor(t, items) {
 test("Juna combines one icon and one staff, asked or with the item used on her", async (t) => {
   for (const play of [(f) => f.askJuna(...ICON_TALK), (f) => f.useOnJuna(Items.GUTHIXIAN_ICON, ICON_TALK[2]), (f) => f.useOnJuna(Items.STAFF_OF_THE_DEAD, ICON_TALK[2])]) {
     const f = junaActor(t, [[Items.GUTHIXIAN_ICON, 1], [Items.STAFF_OF_THE_DEAD, 1]]);
-    assert.match(await play(f), /Juna combines your icon and staff to make a staff of balance/);
+    const said = await play(f);
+    assert.match(said, /Juna combines your icon and staff to make a staff of balance/);
+    assert.deepEqual(f.boxes(), [...(/Juna examines your Guthixian icon/.test(said) ? [Items.GUTHIXIAN_ICON] : []), Items.STAFF_OF_BALANCE]);
     assert.deepEqual(f.held(), [0, 0, 1]);
   }
   const refused = junaActor(t, [[Items.GUTHIXIAN_ICON, 1], [Items.STAFF_OF_THE_DEAD, 1]]);
@@ -111,6 +121,20 @@ test("a worn Staff of the Dead becomes the new staff where it is worn", async (t
   assert.equal(f.player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), Items.STAFF_OF_BALANCE);
 });
 
+test("the new staff drops a worn staff's Arceuus autocast, and keeps one it can have", async (t) => {
+  const { CombatSpells, MagicSpellbook, Autocasting } = core;
+  for (const [book, spell, kept] of [[MagicSpellbook.ARCEUUS, CombatSpells.GHOSTLY_GRASP, false], [MagicSpellbook.NORMAL, CombatSpells.FIRE_BOLT, true]]) {
+    const f = junaActor(t, [[Items.GUTHIXIAN_ICON, 1]]);
+    f.wear(Items.STAFF_OF_THE_DEAD);
+    f.player.setSpellbook(book);
+    Autocasting.setAutocast(f.player, spell.getSpell?.() ?? spell);
+    assert.ok(f.player.getCombat().getAutocastSpell(), "autocasting before");
+    await f.askJuna(...ICON_TALK);
+    assert.equal(f.player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), Items.STAFF_OF_BALANCE);
+    assert.equal(f.player.getCombat().getAutocastSpell() != null, kept);
+  }
+});
+
 test("Juna turns down other bladed staffs, and says what is missing", async (t) => {
   for (const [items, worn, pattern] of [
     [[[Items.GUTHIXIAN_ICON, 1]], null, /A Staff of the Dead, you say\? Okay, thanks/],
@@ -122,6 +146,8 @@ test("Juna turns down other bladed staffs, and says what is missing", async (t) 
     if (worn) f.wear(worn);
     for (const said of [await f.askJuna(ICON_TALK[0]), await f.useOnJuna(Items.GUTHIXIAN_ICON)]) assert.match(said, pattern);
     assert.deepEqual(f.held(), before);
+    // The icon's own box, asked and used on her (Wiki transcript).
+    assert.deepEqual(f.boxes(), [Items.GUTHIXIAN_ICON, Items.GUTHIXIAN_ICON], pattern);
   }
 });
 
@@ -138,12 +164,17 @@ test("Murky Matt enchants ruby rings for 250 coins each, as far as the coins go"
     [3, 1000, 2, [1, 2, 500], /pleasure doin' business/], [3, 600, 3, [1, 2, 100], /pleasure doin' business/],
     [3, 1000, 0, [3, 0, 1000], /be seeing ya/], [1, 249, null, [1, 0, 249], /250gp per ring/], [0, 1000, null, [0, 0, 1000], /bring me yer ruby rings/],
   ]) {
-    const { inv, askMatt } = actor(t);
+    const { inv, askMatt, messages, sounds, matt } = actor(t);
     inv.resetItems();
     inv.adds(Items.COINS, coins);
     for (let i = 0; i < rubies; i++) inv.adds(Items.RUBY_RING, 1);
     const said = await askMatt(ASK, ...(asked == null ? [] : [asked]));
     assert.match(said, words);
     assert.deepEqual([Items.RUBY_RING, Items.RING_OF_FORGING, Items.COINS].map((id) => inv.getAmount(id)), left, said);
+    // rsprox 232/03238 tick 1375.
+    const made = left[1] === 2;
+    assert.equal(messages().includes("You exchange 2 ruby rings and 500 coins for 2 rings of forging."), made, JSON.stringify(messages()));
+    assert.deepEqual(matt, made ? [["animation", 931], ["graphic", 238, 92]] : []);
+    assert.equal(sounds().includes(146), made);
   }
 });

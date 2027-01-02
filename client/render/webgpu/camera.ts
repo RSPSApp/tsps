@@ -10,6 +10,7 @@ import { easeFollowFocal } from "../FollowFocal";
 import { RS_TO_RADIANS } from "../../rs/MathConstants";
 import { DEFAULT_NEAR_CLIP, NATIVE_NEAR_CLIP, ProjectionType } from "../../game/Camera";
 import { sampleActorHeightForWorldTile, sampleActorStandingHeightForWorldTile, sampleBridgeHeightForWorldTile } from "../../game/scene/BridgeHeightSampler";
+import { placeWithoutFreeCamera } from "../../game/camera/FreeCamera";
 import { playerFootprint } from "../../game/scene/ActorFootprint";
 import { BridgePlaneStrategy } from "../../game/scene/PlaneResolver";
 import { LoadingRequirement } from "../../game/state/LoadingTracker";
@@ -181,33 +182,35 @@ function followPlayer(
     const targetX = renderer.followCamFocalXSub / 128;
     const targetZ = renderer.followCamFocalZSub / 128;
     const camera = osrsClient.camera;
-    // A plugin camera (the backquote third-person view) places the camera itself.
+    // A plugin camera (the backquote third-person view) places the camera itself. It goes first, and the free one ends.
+    const player = (free && placeWithoutFreeCamera(osrsClient, renderer.mapManager, playerEcsIndex)) || { x: playerX, z: playerZ, plane: basePlane, ground: playerHeightSample };
     if (
-        !free && osrsClient.clientPlugins.handleCameraFollow({
+        osrsClient.clientPlugins.handleCameraFollow({
             camera,
-            playerX,
-            playerY: playerHeightSample.valid ? playerHeightSample.height : undefined,
-            playerZ,
-            plane: basePlane,
+            playerX: player.x,
+            playerY: player.ground.valid ? player.ground.height : undefined,
+            playerZ: player.z,
+            plane: player.plane,
             groundHeightAt: (x, z) => {
-                const sample = sampleBridgeHeightForWorldTile(renderer.mapManager, x, z, basePlane,
+                const sample = sampleBridgeHeightForWorldTile(renderer.mapManager, x, z, player.plane,
                     BridgePlaneStrategy.RENDER);
                 return sample.valid ? sample.height : undefined;
             },
             collisionFlagAt: (plane, tileX, tileY) => renderer.getCollisionFlagAt(plane, tileX, tileY),
         })
     ) {
+        if (free) osrsClient.freeCamera.setActive(false);
         // Leaving the plugin view must not swoop the HD camera from stale smoothed angles.
         renderer.followCamCameraFeelInitialized = false;
         // Depth of field compares this with view depth: measure to the player's focus height in
         // 3D, not along the ground, or a raised camera focuses short of the player.
-        const focusY = playerHeightSample.valid
-            ? playerHeightSample.height - (osrsClient.camFollowHeight | 0) / 128
+        const focusY = player.ground.valid
+            ? player.ground.height - (osrsClient.camFollowHeight | 0) / 128
             : camera.getPosY();
         renderer.followCamDistance = Math.hypot(
-            camera.getPosX() - playerX,
+            camera.getPosX() - player.x,
             camera.getPosY() - focusY,
-            camera.getPosZ() - playerZ,
+            camera.getPosZ() - player.z,
         );
         return;
     }

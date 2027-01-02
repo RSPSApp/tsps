@@ -298,16 +298,31 @@ test("the player hears from where they stand", () => {
     assert.equal(client.getCameraTargetPosition().x, BASE * 128, "while roofs are those of where the camera looks");
 });
 
-test("a camera of a plugin waits, and the keys of a loose camera move no free one", () => {
-    let asked = 0;
-    client.clientPlugins.handleCameraFollow = () => { asked++; return true; };
-    frames(1);
-    assert.equal(asked, 1);
+for (const backend of ["WebGL", "WebGPU"] as const) test(`a plugin that places the camera goes first (${backend})`, () => {
+    const seen: unknown[] = [];
+    let takes = false;
+    client.clientPlugins.handleCameraFollow = ({ playerX, playerY, playerZ, plane, groundHeightAt }: any) => {
+        seen.push([playerX, playerY, playerZ, plane, groundHeightAt(playerX, playerZ)]);
+        if (takes) camera.snapToPosition(playerX + 3, playerY - 50 / 128, playerZ + 4);
+        return takes;
+    };
+    // Right next to the ridge, so a part of them stands on it.
+    client.playerEcs.getX = () => (BASE + 54) * 128 - 20;
+    frames(3, backend);
+    const player = seen.pop();
     api.setCameraMode(1);
-    frames(1);
-    frames(1, "WebGPU");
-    assert.equal(asked, 1);
+    // On the ridge.
+    api.setCameraFocalPointX(56 * 128);
+    frames(1, backend);
+    assert.deepEqual([api.getCameraMode(), seen.pop()], [1, player], "one that doesn't leaves it on, and has the player where they are");
+    assert.equal(Math.round(camera.focalPoint[0]), BASE + 56);
+    takes = true;
+    frames(1, backend);
+    assert.deepEqual([api.getCameraMode(), seen.pop()], [0, player], "one that does ends it");
+    if (backend === "WebGPU") assert.ok(Math.abs(renderers.WebGPU.followCamDistance - 5) < 0.01, "what is sharp is at the player");
+});
 
+test("the keys of a loose camera move no free one", () => {
     const game = Object.assign(Object.create(GameRenderer.prototype), { osrsClient: client, startCameraRotation() {} });
     const updates: unknown[] = [];
     client.freeCamera.update = (_: unknown, yaw: number, shown: boolean) => updates.push([yaw, shown]);
@@ -428,7 +443,7 @@ test("WASD camera leaves its keys alone", () => {
     assert.equal(press(), undefined);
 });
 
-test("nothing it looks at can be used", () => {
+test("the objects, NPCs, players and items it looks at can't be used", () => {
     const { NPC, LOC, OBJ, PLAYER: OTHER, NONE } = MenuTargetType;
     const row = (option: string, targetType: MenuTargetType, actionIndex?: number, more = {}) =>
         ({ option, targetType, targetId: 1, targetName: "it", targetLevel: -1, actionIndex, onClick() {}, ...more }) as unknown as OsrsMenuEntry;

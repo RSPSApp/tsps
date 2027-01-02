@@ -125,6 +125,8 @@ export class WorldSwitcher {
     /** The list the cache's scripts read (Cs2Context.worldList). */
     readonly worldList: WorldList;
     private loadedOnce = false;
+    /** A refresh was asked for before it was known whether the list may be seen. */
+    private refreshWanted = false;
     private asking: ServerListEntry | undefined;
     /** A remembered favourite the list does not have just now: shown as none, and still remembered. */
     private missing: [boolean, boolean] = [false, false];
@@ -147,22 +149,40 @@ export class WorldSwitcher {
         return switcherWorlds(this.host.servers(), this.host.current());
     }
 
-    /** The worlds the switcher lists. Where the list is kept from the player, only the one they are on. */
+    /** The worlds the switcher lists. Where the list is kept from the player, or may turn out to be, only the one they are on. */
     listed(): SwitcherWorld[] {
         const { worlds, current } = this.worlds();
-        return this.host.current().hideWorldList ? worlds.filter((world) => world.id === current) : worlds;
+        const { hideWorldList, worldListPending } = this.host.current();
+        return hideWorldList || worldListPending ? worlds.filter((world) => world.id === current) : worlds;
     }
 
-    /** Whether there is a list to read: from the first answers on. */
+    /** Whether there is a list to read: from the first `refresh()` with answers on, once the world has said whether it may be seen. */
     listLoaded(): boolean {
-        return this.host.current().hideWorldList || (this.loadedOnce ||= this.host.listLoaded());
+        const { hideWorldList, worldListPending } = this.host.current();
+        return !worldListPending && (hideWorldList || this.loadedOnce);
     }
 
-    /** Have the list fetched and every world asked how it is; resolves when the answers are in. */
+    /**
+     * Have the list fetched and every world asked how it is; resolves when the answers are in, and
+     * in the rows of an open switcher. Before the world has said whether its list may be seen, that
+     * waits until it has.
+     */
     async refresh(): Promise<void> {
-        if (this.host.current().hideWorldList) return;
-        await this.host.refreshList();
+        const host = this.host, { hideWorldList, worldListPending } = host.current();
+        this.refreshWanted = !!worldListPending;
+        if (hideWorldList || worldListPending) return;
+        // The list at hand stays readable while the worlds are asked again.
+        this.loadedOnce ||= host.listLoaded();
+        await host.refreshList();
         this.loadedOnce = true;
+        if (!this.isOpen()) return;
+        this.applySaved();
+        host.rebuild();
+    }
+
+    /** The world has said whether its list may be seen. */
+    listKnown(): void {
+        if (this.refreshWanted) void this.refresh().catch(() => {});
     }
 
     isOpen(): boolean {
@@ -173,19 +193,13 @@ export class WorldSwitcher {
     open(): void {
         const host = this.host;
         if (host.current().hideWorldList) return;
-        this.loadedOnce ||= host.listLoaded();
         this.applySaved();
         host.showLogoutTab();
         if (host.mountedGroup() === undefined) return;
         // The cog opens OSRS's filters (world types and a search), which the server runs and our
         // handful of like worlds has no use for: no button rather than one that does nothing.
         if (!this.isOpen()) host.mountSwitcher([(WORLDSWITCHER_GROUP << 16) | COMPONENT_CONFIGURE]);
-        void host.refreshList().then(() => {
-            this.loadedOnce = true;
-            if (!this.isOpen()) return;
-            this.applySaved();
-            host.rebuild();
-        }, () => {});
+        void this.refresh().catch(() => {});
     }
 
     /** The switcher's own Close button: back to the logout tab. */

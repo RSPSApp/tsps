@@ -634,6 +634,8 @@ test("the icons over an actor's head", () => {
     const other = api.getPlayers().find((player) => player.getId() === OTHER)!, slot = client.playerEcs.getIndexForServerId(OTHER);
     const wearing = (prayer: number) => client.playerEcs.setAppearance(slot, new PlayerAppearance(0, [0, 0, 0, 0, 0], [], undefined, { prayer }));
     assert.equal(other.getOverheadIcon(), null);
+    assert.deepEqual(Object.values(HeadIcon).filter((value) => typeof value === "string"), ["MELEE", "RANGED", "MAGIC", "RETRIBUTION", "SMITE", "REDEMPTION",
+        "RANGE_MAGE", "RANGE_MELEE", "MAGE_MELEE", "RANGE_MAGE_MELEE", "WRATH", "SOUL_SPLIT", "DEFLECT_MELEE", "DEFLECT_RANGE", "DEFLECT_MAGE"]);
     wearing(HeadIcon.MELEE);
     assert.equal(other.getOverheadIcon(), 0);
     wearing(4);
@@ -652,6 +654,8 @@ test("the icons over an actor's head", () => {
     const icons = (npc: NPC) => [npc.getOverheadArchiveIds(), npc.getOverheadSpriteIds()];
     assert.deepEqual(icons(goblin), [null, null]);
     assert.deepEqual(icons(corp), [[440, 441], [2, 6]], "those of its type");
+    delete types[CORP].headIconSpriteIndices;
+    assert.deepEqual(icons(corp), [[440, 441], [-1, -1]], "a type that doesn't say which");
     client.npcHeadIcons.set(8, [{ archiveId: -1, spriteId: -1 }, { archiveId: 440, spriteId: 1 }]);
     assert.deepEqual(icons(corp), [[-1, 440], [-1, 1]], "until the server sets others");
     serverNpcs({ index: 7, typeId: GOBLIN });

@@ -31,6 +31,7 @@ import type { WidgetNode as MountedInterface } from "@runelite/api/WidgetNode";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { WidgetUtil } from "@runelite/api/widgets/WidgetUtil";
 import type { World } from "@runelite/api/World";
+import type { SwitcherWorld } from "../../game/worldswitcher/worldList";
 import { WorldType } from "@runelite/api/WorldType";
 import type { WorldMap } from "@runelite/api/worldmap/WorldMap";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
@@ -302,8 +303,14 @@ export class ClientImpl implements Client, PerspectiveClient {
         return new WorldImpl();
     }
 
+    /** The listed world a plugin means. None when it gives another address: the list may have changed since it read it. */
+    private listedWorld(world: World): SwitcherWorld | undefined {
+        const address = world.getAddress();
+        return this.osrsClient.worldSwitcher.listed().find((one) => one.id === world.getId() && (!address || address === one.host));
+    }
+
     changeWorld(world: World): void {
-        const listed = this.osrsClient.worldSwitcher.listed().find((one) => one.id === world.getId());
+        const listed = this.listedWorld(world);
         if (listed && listed.index >= 0) this.osrsClient.chooseLoginServer(listed.index);
     }
 
@@ -312,7 +319,7 @@ export class ClientImpl implements Client, PerspectiveClient {
     }
 
     hopToWorld(world: World): void {
-        if (this.getGameState() === GameState.LOGGED_IN) this.osrsClient.worldSwitcher.pressWorld(world.getId());
+        if (this.getGameState() === GameState.LOGGED_IN && this.listedWorld(world)) this.osrsClient.worldSwitcher.pressWorld(world.getId());
     }
 
     isClientThread(): boolean {

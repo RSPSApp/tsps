@@ -347,7 +347,6 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return this.client.npcTypeLoader?.load(this.store().getNpcTypeId(this.slot));
     }
 
-    /** The form the player's varbits give it. None while they hide it. */
     getOverheadArchiveIds(): number[] | null {
         return this.overheadIcons()?.map((icon) => icon.archiveId) ?? null;
     }
@@ -360,6 +359,7 @@ export class NpcImpl extends ActorImpl implements NPC, NpcRef {
         return shownNpcHeadIcons(this.client.npcHeadIcons?.get(this.serverId()), this.shownType());
     }
 
+    /** The form the player's varbits give it. None while they hide it. */
     private shownType(): NpcType | undefined {
         const type = this.baseType();
         return type?.transforms ? type.transform(this.client.varManager, this.client.npcTypeLoader) : type;

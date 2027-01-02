@@ -90,6 +90,8 @@ export function worldLocation(location: string | undefined, name?: string): numb
 /** Where the client is connected, as LoginState keeps it. */
 export interface CurrentServer {
     hideWorldList?: boolean;
+    /** The world hasn't said yet whether its list may be seen. */
+    worldListPending?: boolean;
     serverAddress: string;
     serverSecure: boolean;
     serverTransport: "websocket" | "webrtc";

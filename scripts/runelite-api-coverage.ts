@@ -55,9 +55,11 @@ const PUBLISHED: Record<string, string[]> = {
         "LocationClueScroll", "STASHUnit", "SingleItemRequirement"],
     "menu-swapper": ["MenuEntrySwapperConfig"],
     "npc-indicators": ["NpcIndicatorsConfig"],
-    "xp-tracker": ["XpTrackerPlugin", "XpTrackerService"],
+    "xp-tracker": ["XpTrackerPlugin"],
 };
-const PUBLISHED_CLASSES = new Set(Object.values(PUBLISHED).flat());
+/** RuneLite's services that are methods of the published plugin itself. */
+const PUBLISHED_SERVICES: Record<string, string> = { XpTrackerService: "XpTrackerPlugin" };
+const PUBLISHED_CLASSES = new Set([...Object.values(PUBLISHED).flat(), ...Object.keys(PUBLISHED_SERVICES)]);
 
 /** What these give is the value itself here: plain numbers. */
 const PLAIN_VALUES = new Set(["MenuAction.getId", "GameState.getState", "EquipmentInventorySlot.getSlotIdx", "Prayer.getVarbit", "InputType.getType", "KitType.getIndex"]);
@@ -399,7 +401,9 @@ export function report(targets: Targets, usage: UsageData, ours: OurApi, verifie
         "",
         "Includes a class we have but can't inject yet. Side panel classes are left out, as a port writes its panel in React.",
         `So are these, which have another form or name here: ${[...EQUIVALENTS].sort().map((name) => `\`${name}\``).join(", ")}.`,
-        `And these, which a published plugin has: ${Object.entries(PUBLISHED).map(([id, classes]) => `${classes.map((name) => `\`${name}\``).join(", ")} (\`${id}\`)`).join("; ")}.`,
+        `And these, which a published plugin has: ${Object.entries(PUBLISHED).map(([id, classes]) => `${classes.map((name) => `\`${name}\``).join(", ")} (\`${id}\`)`).join("; ")}.`
+            + ` ${Object.entries(PUBLISHED_SERVICES).map(([service, plugin]) => `\`${service}\` is \`${plugin}\` itself`).join("; ")}. Their methods aren't compared.`,
+        `Not counted either: ${[...PLAIN_VALUES].sort().map((name) => `\`${name}\``).join(", ")} (here the value is the number itself) and ${[...WINDOW_SETTINGS].map((name) => `\`${name}\``).join(", ")} (a setting of RuneLite's own window).`,
         ...gaps("class", 50),
         "## Missing methods",
         "",

@@ -5,9 +5,10 @@ import { WorldType } from "@runelite/api/WorldType";
 import { WorldService } from "@runelite/client/game/WorldService";
 import * as WorldUtil from "@runelite/client/util/WorldUtil";
 import { GameState } from "../game/login/GameState";
+import { LoginState } from "../game/login/LoginState";
 import type { ServerListEntry } from "../game/login/renderer/types";
 import { GameStateMachine } from "../game/state/GameStateMachine";
-import { WorldSwitcher } from "../game/worldswitcher/WorldSwitcher";
+import { VARBIT_WORLDSWITCHER_FAVOURITE_1, WorldSwitcher, worldKey } from "../game/worldswitcher/WorldSwitcher";
 import { WorldRegion } from "../runelite/http/api/worlds/WorldRegion";
 import { WorldType as ListedWorldType } from "../runelite/http/api/worlds/WorldType";
 import { ClientImpl } from "../runelite/impl/ClientImpl";
@@ -19,6 +20,9 @@ const world = (name: string, playerCount: number | null, location?: string, numb
     ({ name, address: `${name.toLowerCase()}.example`, secure: true, playerCount, maxPlayers: 2047, location, number });
 
 let OsrsClient: any, client: any, api: ClientImpl, servers: ServerListEntry[], loaded: boolean, mounted: number, done: string[], answer: () => void;
+/** What the account's favourite is kept as, and the scripts' varbits. */
+let kept: string | null, varbits: Map<number, number>;
+const settle = () => new Promise((resolve) => setImmediate(resolve));
 before(async () => {
     (globalThis as any).self = globalThis;
     require.extensions[".glsl"] = (module: any, file: string) => { module.exports = readFileSync(file, "utf8"); };
@@ -29,6 +33,8 @@ before(async () => {
 beforeEach(() => {
     servers = [world("Oslo", 12, "Oslo", 7), world("Paris", 0, "Dallas 8", 3), world("Delft", null, "nl"), world("Silent", -1, "London", 5)];
     loaded = true;
+    kept = null;
+    varbits = new Map();
     mounted = LOGOUT;
     done = [];
     client = Object.assign(Object.create(OsrsClient.prototype), {
@@ -38,10 +44,11 @@ beforeEach(() => {
     });
     client.worldSwitcher = new WorldSwitcher({
         servers: () => servers, current: () => client.loginState, listLoaded: () => loaded,
-        refreshList: () => { done.push("ask"); return new Promise<void>((resolve) => { answer = resolve; }); },
-        mountedGroup: () => mounted, mountSwitcher: () => { mounted = SWITCHER; }, showLogoutTab: () => done.push("tab"), rebuild() {},
+        // As the login screen's: what it had doesn't count until the answers are in.
+        refreshList: () => { done.push("ask"); loaded = false; return new Promise<void>((resolve) => { answer = () => { loaded = true; resolve(); }; }); },
+        mountedGroup: () => mounted, mountSwitcher: () => { mounted = SWITCHER; }, showLogoutTab: () => done.push("tab"), rebuild: () => done.push("rebuild"),
         playSound: (id: number) => done.push(`sound ${id}`), switchToServer: (index: number, confirmed: boolean) => done.push(`hop ${index} ${confirmed}`),
-        account: () => "", load: () => null, save() {}, getVarbit: () => 0, setVarbit() {},
+        account: () => "", load: () => kept, save() {}, getVarbit: (id: number) => varbits.get(id) ?? 0, setVarbit: (id: number, value: number) => varbits.set(id, value),
     } as any);
     client.stateMachine.transition(GameState.LOGGED_IN, true);
     api = new ClientImpl(client);
@@ -68,14 +75,17 @@ test("their types have the list's names, and turn into the client's", () => {
     assert.deepEqual([...WorldUtil.toWorldTypes(here)], [WorldType.MEMBERS, WorldType.TOURNAMENT_WORLD, WorldType.DEADMAN]);
     assert.deepEqual([...WorldUtil.toWorldTypes(ListedWorldType.fromMask(-1))], [...WorldType.fromMask(-1)]);
     assert.deepEqual([...WorldUtil.toWorldTypes([])], []);
+    const bits = { MEMBERS: 0, PVP: 2, BOUNTY: 5, PVP_ARENA: 6, SKILL_TOTAL: 7, QUEST_SPEEDRUNNING: 8, HIGH_RISK: 10, HARDCORE_MAIN: 11, LAST_MAN_STANDING: 14,
+        BETA_WORLD: 16, LEGACY_ONLY: 22, EOC_ONLY: 23, NOSAVE_MODE: 25, TOURNAMENT: 26, FRESH_START_WORLD: 27, DEADMAN: 29, SEASONAL: 30 };
+    for (const [type, bit] of Object.entries(bits)) assert.deepEqual([...ListedWorldType.fromMask(1 << bit)], [type]);
 });
 
 test("regions go by the game's numbers", () => {
-    assert.equal(WorldRegion.fromLocationId(7), WorldRegion.GERMANY);
+    assert.deepEqual(WorldRegion.values().map((region) => `${region.getId()} ${region.getAlpha2()} ${region.getAlpha3()}`), ["0 US USA", "1 GB GBR", "2 CA CAN",
+        "3 AU AUS", "4 NL NLD", "5 SE SWE", "6 FI FIN", "7 DE DEU", "8 BR BRA", "9 JP JPN", "10 SG SGP", "12 ZA ZAF"]);
     assert.equal(WorldRegion.fromLocationId(-1), null);
-    assert.equal(WorldRegion.values().length, 12);
     for (const region of WorldRegion.values()) assert.equal(WorldRegion.fromLocationId(region.getId()), region);
-    assert.equal(WorldRegion.UNITED_KINGDOM.getAlpha3(), "GBR");
+    assert.equal(WorldRegion.SOUTH_AFRICA.getAlpha2(), "ZA");
 });
 
 test("the worlds are asked once, and again when the list is old and read in the game", async () => {
@@ -87,7 +97,7 @@ test("the worlds are asked once, and again when the list is old and read in the 
         assert.equal(worlds.getWorlds(), null, "no answers yet");
         assert.deepEqual(done, ["ask"]);
         answer();
-        await new Promise((resolve) => setImmediate(resolve));
+        await settle();
         assert.equal(worlds.getWorlds()!.getWorlds().length, 4);
         servers[0].playerCount = 13;
         assert.equal(worlds.getWorlds()!.findWorld(7)!.getPlayers(), 13, "always as the list is now");
@@ -114,6 +124,76 @@ test("where the player may not see the list, there is only their own world, and 
     assert.deepEqual(done, []);
 });
 
+test("until the world has said whether its list may be seen, no list is given and no world asked", async () => {
+    for (const hide of [true, false]) {
+        done = [];
+        let say!: (hide: boolean) => void;
+        client.loginRenderer = { loginAppearancePending: true, refreshClientBackground: (settings: any) => new Promise<void>((resolve) => {
+            settings(undefined, false);
+            say = (hidden) => { settings(undefined, hidden); client.loginRenderer.loginAppearancePending = false; resolve(); };
+        }) };
+        Object.assign(client.loginState, { hideWorldList: false, worldListPending: false, refreshServerName: async () => {}, isDeploymentServer: () => true });
+        client.updateWorldListButtons = () => {};
+        client.runeLite = { pluginManager: { setWorldProfile() {} } };
+        client.stateMachine.transition(GameState.LOGIN_SCREEN, true);
+        const ready = client.prepareLoginScreen(), worlds = service(), target = api.createWorld();
+        target.setId(7);
+        api.changeWorld(target);
+        target.setId(3);
+        api.changeWorld(target);
+        assert.deepEqual([worlds.getWorlds(), client.worldSwitcher.listed().length, done], [null, 1, []], "not even the one it is on");
+        say(hide);
+        await ready;
+        assert.deepEqual(done, hide ? [] : ["ask"]);
+        if (!hide) answer();
+        await settle();
+        assert.equal(worlds.getWorlds()!.getWorlds().length, hide ? 1 : 4);
+    }
+    done = [];
+    await client.prepareLoginScreen.call(Object.assign(Object.create(client), { loginRenderer: { refreshClientBackground: async () => {} } }));
+    assert.deepEqual(done, [], "nobody waits for the list this time");
+    assert.equal(new LoginState().worldListPending, true, "from the start");
+    client.loginRenderer.loginAppearancePending = true;
+    client.loginRenderer.refreshClientBackground = async () => {};
+    await client.prepareLoginScreen();
+    assert.equal(client.loginState.worldListPending, true, "another world was chosen before this one answered");
+});
+
+test("asking again keeps the list readable, and an open switcher's rows right", async () => {
+    const worlds = service();
+    assert.equal(worlds.getWorlds()!.getWorlds().length, 4, "the list that was there already");
+    answer();
+    await settle();
+    assert.deepEqual(done.splice(0), ["ask"], "no rows to build while the switcher is closed");
+
+    kept = JSON.stringify({ sort: 0, favourites: [worldKey(servers[2]), ""] });
+    api.openWorldHopper();
+    answer();
+    await settle();
+    assert.deepEqual([done.splice(0), varbits.get(VARBIT_WORLDSWITCHER_FAVOURITE_1)], [["tab", "ask", "rebuild"], 1]);
+    worlds.refresh();
+    servers.splice(2, 0, world("Early", 1));
+    answer();
+    await settle();
+    assert.deepEqual([done.splice(0), varbits.get(VARBIT_WORLDSWITCHER_FAVOURITE_1)], [["ask", "rebuild"], 2], "the favourite has another number now");
+
+    const before = api.createWorld();
+    before.setId(1);
+    before.setAddress("delft.example");
+    api.hopToWorld(before);
+    assert.deepEqual(done, [], "number 1 is another world now");
+    before.setId(2);
+    api.hopToWorld(before);
+    assert.deepEqual(done, ["sound 2266", "hop 3 false"]);
+});
+
+test("plugins share the client's service, which waits for the first to ask for it", () => {
+    const source = (file: string) => readFileSync(require.resolve(file), "utf8");
+    assert.match(source("../runelite/client/RuneLite"), /provideLazy\(WorldService,/);
+    for (const module of ["runelite/api/HeadIcon", "runelite/client/game/WorldService", "runelite/client/util/WorldUtil", "runelite/http/api/worlds/WorldRegion",
+        "runelite/http/api/worlds/WorldType"]) assert.ok(source("../runelite/client/plugins/releaseApi.js").includes(`"${module}"`), module);
+});
+
 test("a plugin hops through the switcher, as with a click on the row", () => {
     const target = api.createWorld();
     target.setId(7);
@@ -127,7 +207,7 @@ test("a plugin hops through the switcher, as with a click on the row", () => {
     api.hopToWorld(target);
     target.setId(99);
     api.hopToWorld(target);
-    assert.deepEqual(done.splice(0), ["sound 2266", "sound 2266"], "not to the world they are on, or one there isn't");
+    assert.deepEqual(done.splice(0), ["sound 2266"], "not to the world they are on, or one there isn't");
     client.stateMachine.transition(GameState.LOGIN_SCREEN, true);
     target.setId(7);
     api.hopToWorld(target);
@@ -138,12 +218,17 @@ test("a plugin hops through the switcher, as with a click on the row", () => {
 test("on the login screen a plugin chooses a listed world", () => {
     const target = api.createWorld();
     target.setId(7);
-    target.setAddress("elsewhere.example");
     api.changeWorld(target);
     assert.deepEqual(done, [], "not in the game");
     client.stateMachine.transition(GameState.LOGIN_SCREEN, true);
     api.changeWorld(target);
-    assert.deepEqual(done.splice(0), ["select_server 0"], "the listed one, whatever address the plugin gives");
+    target.setAddress("oslo.example");
+    api.changeWorld(target);
+    assert.deepEqual(done.splice(0), ["select_server 0", "select_server 0"]);
+    target.setAddress("elsewhere.example");
+    api.changeWorld(target);
+    assert.deepEqual(done, [], "the number with another address is not that world");
+    target.setAddress("");
     target.setId(99);
     api.changeWorld(target);
     client.loginState.serverAddress = "hidden.example";

@@ -4804,7 +4804,7 @@ export class OsrsClient {
 
     /** A server of the list chosen on the login screen, as a click on its row. Nothing anywhere else. */
     chooseLoginServer(index: number): void {
-        if (this.gameState === GameState.LOGIN_SCREEN) this.processLoginAction({ type: "select_server", index });
+        if (this.gameState === GameState.LOGIN_SCREEN && !this.loginState.worldListPending) this.processLoginAction({ type: "select_server", index });
     }
 
     private logoutInstructions?: string;
@@ -6468,6 +6468,7 @@ export class OsrsClient {
                 : null,
         );
         void this.loginState.refreshServerName();
+        this.loginState.worldListPending = true;
         return this.loginRenderer.refreshClientBackground((profile, requested) => {
             // Only the deployment's own world may hide the list; a world chosen from it may not.
             const hideWorldList = requested && this.loginState.isDeploymentServer();
@@ -6481,6 +6482,11 @@ export class OsrsClient {
                 this.updateWorldListButtons();
             }
             this.runeLite.pluginManager.setWorldProfile(profile);
+        }).finally(() => {
+            // Another world was chosen meanwhile: that one has yet to answer.
+            if (this.loginRenderer.loginAppearancePending) return;
+            this.loginState.worldListPending = false;
+            this.worldSwitcher.listKnown();
         });
     }
 

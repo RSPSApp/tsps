@@ -21,7 +21,7 @@
             "worldActivity": "normal world 503",
             "qualifiesForTargetMode": true,
             "covered": [
-              "The end of the start talk, Eluned's task, the enchanting and the reward talk: words, heads, boxes and stage changes (t5201-5276, t5795-5825, t6547-6630)."
+              "The start talk, Eluned's task, the enchanting and the reward talk: words, heads, boxes and stage changes (t5151-5277, t5795-5825, t6547-6630)."
             ]
           },
           {
@@ -95,9 +95,11 @@
         ],
         "notes": "The planting plays as recorded.",
         "uncovered": [
-          "How long the planted crystal stays and where it grows when the north tile is taken are not recorded; both are ours.",
+          "Both recordings planted from 2604,9901 with the crystal on 2604,9902; that it is the tile north of the player, another free side when that is taken, and the 22 ticks it stands are ours. Live still had it after 14 (rsprox.com 16239b636be34ded8f45b7264502c931 t6341-6355).",
+          "Neither recording has a walk, a window, a death, a teleport or a logout during the planting: what they do is ours.",
           "During the quest the recorded Moss Guardians drop the seed without big bones (rsprox.com 16239b636be34ded8f45b7264502c931 t5566, 8b0b189ed5934cf3a6957801b7901680 t1372); here they drop both, as the Wiki's table has it.",
-          "Varbit 3272 (roving_entered_waterfall_to_plant_seed), set on entering the Waterfall Dungeon with the enchanted seed, is not sent."
+          "Varbit 3272 (roving_entered_waterfall_to_plant_seed), set once the Waterfall Dungeon's entry message is gone with the enchanted seed carried (8b0b189ed5934cf3a6957801b7901680 t2316), is not sent.",
+          "Live has Islwyn and Eluned in one of two camps; only the western one is here (rsprox.com 16239b636be34ded8f45b7264502c931 t5128-6635 has the other)."
         ],
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."

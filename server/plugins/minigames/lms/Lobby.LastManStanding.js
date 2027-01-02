@@ -11,9 +11,11 @@
  *   please talk to Lisa before entering a game." otherwise) and out after "Forfeit - Are you
  *   sure?" (Yes. / No.);
  * - the lobby overlay (333) shows the rank ("Novice (500)"), the coffer and each mode's queue
- *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks; each mode's
+ *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks, inside the
+ *   lobby's building only, on its three floors (data `lobby.overlay`), and not before Lisa's
+ *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47); each mode's
  *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
- *   participants!");
+ *   participants!"; for the last one "Come on, we need another competitive participant!");
  * - a game starts as the last player it needs arrives;
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest
@@ -49,6 +51,8 @@ const nearby = new Set();
  * their things back, so the move itself doesn't.
  */
 const dying = new WeakSet();
+/** Waiting High Stakes players told that their coffer no longer holds the fee. */
+const toldShort = new WeakSet();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
@@ -137,6 +141,7 @@ function tellMore(player) {
   talk(player, BRIEFING, {
     done: () => {
       Profile.finishTutorial(player);
+      if (seesOverlay(player)) openOverlay(player);
       talk(player, [[LISA, "Now that you know more, would you like to take part in a game of Last Man Standing?"]], {
         menu: [["I'd like to play.", () => play(player)], ["Not right now.", () => notNow(player)]],
       });
@@ -218,7 +223,7 @@ function refusal(player, mode) {
   if (mode.key === "highstakes") {
     if (!highStakesOpen()) return { line: Common.message("highStakesClosed") };
     if (isIronman(player)) return { line: Common.message("ironman") };
-    if (!Coffer.canPay(player, mode.fee)) return { line: Common.message("needFee") };
+    if (!Coffer.canPay(player, mode.fee)) return { box: Common.message("needFee") };
   }
   return null;
 }
@@ -275,6 +280,13 @@ function cofferText(player) {
   return coins >= 1000000 ? `${Math.floor(coins / 100000) / 10}M` : `${Math.floor(coins / 1000)}K`;
 }
 
+/** The overlay is for a player inside the building, out of a game, who has had Lisa's introduction (captured). */
+function seesOverlay(player) {
+  const here = player.getLocation();
+  return !Match.gameOf(player) && Profile.tutorialDone(player)
+    && Common.data.lobby.overlay[here.getZ()]?.some((box) => Common.inBox(here, box)) === true;
+}
+
 function openOverlay(player) {
   if (!overlay.has(player)) {
     overlay.add(player);
@@ -285,7 +297,10 @@ function openOverlay(player) {
 
 function closeOverlay(player) {
   if (!overlay.delete(player)) return;
-  player.getPacketSender().closeSubInterface(Common.component("toplevel_osrs_stretch:overlay_hud"));
+  const sender = player.getPacketSender();
+  const hud = Common.component("toplevel_osrs_stretch:overlay_hud");
+  // Another feature may have opened its own over it since: that one stays.
+  if (sender.getSubInterfaceAt(hud)?.groupId === Common.interfaceId("br_lobbyoverlay")) sender.closeSubInterface(hud);
 }
 
 function refreshOverlay(player, counts = null) {
@@ -305,20 +320,43 @@ function refreshOverlay(player, counts = null) {
 function shout(mode, count, min) {
   const id = Common.npcId(mode.wizard);
   const wizard = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
-  wizard?.forceChat(Common.message("wizardNeed", { n: min - count, mode: mode.shout }));
+  const n = min - count;
+  wizard?.forceChat(Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
 }
 
-/** A full waiting area becomes a game; High Stakes players pay as it starts. */
-function startGame(mode, queue) {
-  let players = queue.slice(0, mode.maxPlayers);
-  if (mode.fee) {
-    players = players.filter((player) => {
-      if (Coffer.pay(player, mode.fee)) return true;
+/** Who of a mode's queue can play: all of it, or for High Stakes those who can pay. One who can't is told so once. */
+function readyToPlay(mode, queue) {
+  if (!mode.fee) return queue;
+  return queue.filter((player) => {
+    if (Coffer.canPay(player, mode.fee)) {
+      toldShort.delete(player);
+      return true;
+    }
+    if (!toldShort.has(player)) {
+      toldShort.add(player);
       player.sendMessage(Common.message("needFee"));
+    }
+    return false;
+  });
+}
+
+/** Takes the fee of everybody, or of nobody: if one charge fails, those before it get back what they paid. */
+function chargeAll(mode, players) {
+  const paid = [];
+  for (const player of players) {
+    const free = Coffer.freeEntry(player);
+    if (!Coffer.pay(player, mode.fee)) {
+      for (const [payer, wasFree] of paid) Coffer.refund(payer, mode.fee, wasFree);
       return false;
-    });
-    if (players.length < minPlayers(mode)) return;
+    }
+    paid.push([player, free]);
   }
+  return true;
+}
+
+/** Enough players who can play become a game; High Stakes players pay as it starts. */
+function startGame(mode, players) {
+  if (mode.fee && !chargeAll(mode, players)) return;
   for (const player of players) closeOverlay(player);
   new Match.Game(players, mode).start();
 }
@@ -329,21 +367,20 @@ function tick() {
   for (const mode of modes()) {
     const min = minPlayers(mode);
     const queue = queued(mode);
-    if (queue.length >= min) {
-      startGame(mode, queue);
+    const ready = readyToPlay(mode, queue);
+    if (ready.length >= min) {
+      startGame(mode, ready.slice(0, mode.maxPlayers));
       counts.set(mode, queued(mode).length);
       continue;
     }
     counts.set(mode, queue.length);
-    if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, queue.length, min);
+    if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, ready.length, min);
   }
   const refresh = clock % Common.data.lobby.overlayEvery === 0;
   for (const player of source.players()) {
     if (!player?.isRegistered?.()) continue;
     returnBelongings(player);
-    const here = player.getLocation();
-    const inLobby = !Match.gameOf(player) && here.getZ() <= 2 && Common.inBox(here, Common.data.lobby.bounds);
-    if (!inLobby) closeOverlay(player);
+    if (!seesOverlay(player)) closeOverlay(player);
     else if (!overlay.has(player)) openOverlay(player);
     else if (refresh) refreshOverlay(player, counts);
   }

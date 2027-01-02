@@ -127,7 +127,7 @@ async function atObelisk(...worn) {
     sender[method] = function (...args) { list.push(args[0]); return send.apply(this, args); };
   }
   const draw = player.performGraphic;
-  player.performGraphic = function (graphic) { heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
+  player.performGraphic = function (graphic) { if (graphic) heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
   const say = player.sendMessage;
   player.sendMessage = function (text, ...rest) { heard.messages.push(text); return say.call(this, text, ...rest); };
   const send = (hex) => connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));

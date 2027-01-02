@@ -1,0 +1,10 @@
+{
+  "item": "Bosses/God Wars Dungeon generals",
+  "note": "2027-01-02, branch fix/gwd-combat-tiers (issue #12161): the generals' doors and the door to Nex's safe room asked everyone for 40 kills, and a private chamber cost everyone 150,000 coins. They now go by the highest Combat Achievements tier claimed with its points still held (Wiki, Combat Achievements rev 15436309; Nex rev 15443503, trivia, for her door): 35, 30, 25 and 15 kills and 150,000, 125,000, 100,000 and 75,000 coins from Hard to Grandmaster. Below Hard the private chamber stays open to everyone at the Hard price (ours, as before). Nex's own private fee is unchanged. Verified by server/tests/god-wars-combat-tiers.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/godwars/Common.GodWars.js",
+    "server/plugins/bosses/godwars/Chambers.GodWars.js",
+    "server/plugins/bosses/nex/Prison.Nex.js",
+    "server/tests/god-wars-combat-tiers.test.cjs"
+  ]
+}

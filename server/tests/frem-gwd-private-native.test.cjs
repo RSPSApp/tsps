@@ -156,12 +156,12 @@ async function enterBandos(f){
   core.RegionManager.loadMapFiles(x,y);const door=core.World.findCacheObject(f.player,faction.door.id,loc);assert.ok(door,'active placed door');
   const def=ObjectDefinition.forPlayer(door.getId(),f.player);assert.ok(def);const action=def.getInteractions().findIndex(s=>/private/i.test(String(s)));assert.equal(action,1,'registered private second action');
   const outside=Common.toLocation(faction.door.outside);assert.equal(core.RegionManager.blocked(outside,f.player.getPrivateArea()),false);f.player.moveTo(outside);f.player.setNeedsPlacement(false);assert.ok(reachable(f.player,door));
-  const I=core.ItemIdentifiers;f.player.getInventory().adds(I.COINS,Common.data.instanceCost);Common.setEssence(f.player,faction,Common.data.essence.required);
+  const I=core.ItemIdentifiers,price=Common.bossPrice(f.player);f.player.getInventory().adds(I.COINS,price.instanceCost);Common.setEssence(f.player,faction,price.essence);
   const cash=f.player.getInventory().getAmount(I.COINS),essence=Common.getEssence(f.player,faction);
   await f.connection.dispatch([{type:'object_option',id:def.id,x,y,clickType:action+1}]);
   for(let i=0;i<20&&!Chambers.instanceOf(f.player);i++)core.World.process();
   const area=Chambers.instanceOf(f.player);assert.ok(area?.isGodWarsInstance);assert.equal(f.player.getPrivateArea(),area);assert.ok(area.hasMember(f.player));
-  assert.equal(f.player.getInventory().getAmount(I.COINS),cash-Common.data.instanceCost);assert.equal(Common.getEssence(f.player,faction),essence-Common.data.essence.required);
+  assert.equal(f.player.getInventory().getAmount(I.COINS),cash-price.instanceCost);assert.equal(Common.getEssence(f.player,faction),essence-price.essence);
   for(let i=0;i<10;i++)core.World.process();
   const general=[...core.World.getNpcs()].find(n=>n?.isRegistered()&&n.getId()===faction.general&&n.getPrivateArea()===area);
   assert.ok(general,'actual chamber-spawned registered general');assert.equal(general.__godwarsChamber.area,area);f.owned.add(general);

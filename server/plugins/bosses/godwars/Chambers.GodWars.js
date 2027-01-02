@@ -3,12 +3,13 @@
 /**
  * The generals' chambers: the doors, the private instances and the altars.
  *
- * - Open: into the shared chamber for 40 of the god's essence, or an ecumenical key when the
+ * - Open: into the shared chamber for 40 of the god's essence (35 to 15 with the Hard to Grandmaster
+ *   Combat Achievements tiers, Common.bossPrice), or an ecumenical key when the
  *   essence is short ("Your ecumenical key melts into the door.", captured). From inside, the
  *   door lets the player out. An Ironman finds the shared chamber closed while someone fights
  *   there (captured message).
  * - The instance option: a private copy of the chamber for 150,000 coins on top of the essence.
- *   The Hard Combat Achievements tier's price applies to everyone. As captured,
+ *   The Hard Combat Achievements tier's price applies to everyone below Elite, which pays less. As captured,
  *   godwars_fader_init fades the overlay, the chamber is rebuilt a tick later around the same
  *   inside tile, and varbit godwars_instance is 1 while in it.
  * - Peek: how many adventurers are in the shared chamber.
@@ -180,7 +181,7 @@ function payEntry(player, faction) {
   const result = Rules.canOpenBossDoor({
     killCount: Common.getEssence(player, faction),
     hasKey: player.getInventory().contains(Common.core.ItemIdentifiers.ECUMENICAL_KEY),
-    required: Common.data.essence.required,
+    required: Common.bossPrice(player).essence,
   });
   if (!result.ok) {
     player.sendMessage(`This door is locked by the power of ${faction.name}! You will need to collect the essence of at least ${result.required} of his followers before the door will open.`);
@@ -237,7 +238,7 @@ function startInstance({ player, objectId }) {
     leaveChamber(player, inside[0], inside[1]);
     return true;
   }
-  const cost = Common.data.instanceCost;
+  const cost = Common.bossPrice(player).instanceCost;
   if (player.getInventory().getAmount(COINS) < cost) {
     player.sendMessage(`You need ${cost.toLocaleString("en-US")} coins to start your own instance.`);
     return true;

@@ -80,10 +80,14 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
   again." So an item used or a prompt answered once the cutscene is off (+187), with a message box of its
   own, ends the Queen's talk: the quest stays open, and talking to Roald plays the finale again. That a
   message box counts as an interface is our reading. Another talk or menu in her place, a death or a
-  move away ends it too. Against the same sentence, All Settings over her lines leaves her talk up.
+  move away ends it too. Against the same sentence, All Settings, a bank,
+  a trade window or an amount prompt over her lines leaves her talk up, as before.
   Ours: a box from before +187 does not end it. At the return she speaks over the box; one that comes
   back over a line of hers only covers it, and the line returns once the box is gone. Something else set
   off after +187 while that box still comes back ends the talk. A called-off server stop changes nothing.
+  A player who dies or is moved away in the three ticks before the cutscene opens stays where that takes
+  them, also when a called-off server stop ends the death early: the finale does not start, and talking to
+  Roald plays it from the beginning.
   A level-up gained during the finale or Place waits until it is over (after the finale: until
   the completion scroll is closed), as live holds the quest's own Farming level-up. A diary tier
   finished then is told with them (ours).

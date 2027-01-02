@@ -729,7 +729,7 @@ Islwyn, Eluned and Ilfeen are rows set by hand, each the multinpc parent live ad
 
 | NPC | Row | `wanderRadius` | Seen on | Recordings |
 | --- | --- | --- | --- | --- |
-| Islwyn, `roving_bowyer` (890, shown as 7780) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
+| Islwyn, `roving_bowyer` (890, shown as 7780, and as 8675 with Trade once the quest is done: varbit 9051) | 2206,3158 | 4 | 2203-2210, 3154-3162 | rsprox 237/01103, 237/01105, 237/01149, 243/923738, 243/970670, 243/970874 |
 | Eluned, `roving_female_woodelf` (1116, shown as 8766) | 2205,3159 | 3 | 2203-2208, 3156-3162 | the same |
 | Ilfeen, `roving_update_female_woodelf` (4003, shown as 8676), west | 2224,3211 | 3 | 2221-2227, 3209-3213 | 237/01149, 243/923091, 243/923738 |
 | Ilfeen (4003), east | 2260,3213 | 3 | 2257-2263, 3210-3216 | 237/01107, 243/923738, 243/970866, 243/970874 |

@@ -10,7 +10,7 @@
 //
 // Every refusal is a message box on the click's tick, before any fade: no boat here, the boat
 // docked at another port or lost at sea, the boat too far from the dock to disembark, or the
-// port's Sailing level (lost at sea: beside the shipwright icon). A port's gangplank answers a
+// port's quest or Sailing level (lost at sea: beside the shipwright icon). A port's gangplank answers a
 // click from the deck however far off the boat is; other gangplanks (a ship's Cross) don't.
 //
 // Disembark within reach lowers the sails on the click, whatever comes next (rsprox, 75 recorded clicks
@@ -81,13 +81,24 @@ function boardNowhere(api, player) {
   return !boardingAllowed(api, player, null);
 }
 
-/** Whether the player may come ashore or dock at `dock`: another plugin's rule for the port refuses in a message box. */
-function landingAllowed(api, player, dock) {
-  const event = { player, dock, allow: true, reason: null };
+/**
+ * Why the player can't `verb` ("dock" or "disembark") at `dock`, as { reason, requirement }, or null. `tooLow` is the
+ * port's level refusal, if any. "sailing:can-land" { player, dock, verb, allow, reason, requirement } is another plugin's
+ * rule for the port. One that sets `requirement` is the port's own, as its level is, and is told before the level (Red
+ * Rock's quest, rsprox 2010069 t1384 and t1452, at Sailing level 1); any other rule comes after it.
+ */
+function landingRefusal(api, player, dock, verb, tooLow = null) {
+  const event = { player, dock, verb, allow: true, reason: null, requirement: false };
   api.emitCustomEvent?.("sailing:can-land", event);
-  if (event.allow !== false) return true;
-  if (event.reason) messageBox(player, event.reason);
-  return false;
+  const refused = event.allow === false;
+  if (refused && event.requirement) return { reason: event.reason, requirement: true };
+  if (tooLow) return { reason: tooLow, requirement: true };
+  return refused ? { reason: event.reason, requirement: false } : null;
+}
+
+/** Tells the player why they can't land, in a message box. */
+function refuseLanding(player, { reason }) {
+  if (reason) messageBox(player, reason);
 }
 
 /** With more than one boat, Board asks which (the boat selection interface, as in OSRS). */
@@ -244,11 +255,8 @@ function nearDock(player, dock) {
  */
 function disembarkAsGuest(api, player, dock) {
   const tooLow = dock.mooringPoint ? levelRefusal(player, dock, "disembark") : null;
-  if (tooLow) {
-    messageBox(player, tooLow);
-    return;
-  }
-  if (!landingAllowed(api, player, dock)) return;
+  const refusal = landingRefusal(api, player, dock, "disembark", tooLow);
+  if (refusal) return void refuseLanding(player, refusal);
   const leave = () => {
     if (Sailing.guestBoat(player)) leaveAsGuest(player, dock);
   };
@@ -290,12 +298,8 @@ function levelRefusal(player, dock, verb) {
 function dockAtBuoyOp({ player, location }) {
   const dock = dockAtBuoy(location);
   if (!dock || !Sailing.instanceAboard(player)) return false;
-  const tooLow = levelRefusal(player, dock, "dock");
-  if (tooLow) {
-    messageBox(player, tooLow);
-    return;
-  }
-  if (!landingAllowed(this, player, dock)) return;
+  const notAllowed = landingRefusal(this, player, dock, "dock", levelRefusal(player, dock, "dock"));
+  if (notAllowed) return void refuseLanding(player, notAllowed);
   const refusal = Sailing.dock(player, dock.id);
   if (refusal) {
     player.sendMessage(refusal);
@@ -326,19 +330,20 @@ function disembarkBoat({ player, location }) {
   }
   lowerSails(player);
   const docked = Sailing.lastPortOf(Sailing.activeBoat(player)) === dock.id;
-  const refusal = docked ? null : levelRefusal(player, dock, "disembark");
+  const refusal = landingRefusal(this, player, dock, "disembark", docked ? null : levelRefusal(player, dock, "disembark"));
   if (refusal) {
-    // A castaway can go ashore where the player can't (Wiki).
-    if (!comingAshore(this, player, dock, true).droppedOff) messageBox(player, refusal);
+    // A castaway can go ashore at a port whose requirements the player lacks (Wiki).
+    if (!refusal.requirement || !comingAshore(this, player, dock, true).droppedOff) refuseLanding(player, refusal);
     return;
   }
   // Checked again at the answer: the boat may have sailed off while the question was open.
   const leave = () => {
     if (!Sailing.instanceAboard(player)) return;
-    if (!Sailing.boatNearDock(player, dock.id)) messageBox(player, TOO_FAR);
-    else if (landingAllowed(this, player, dock)) leaveBoat(this, player, dock, docked);
+    if (!Sailing.boatNearDock(player, dock.id)) return void messageBox(player, TOO_FAR);
+    const late = landingRefusal(this, player, dock, "disembark");
+    if (late) refuseLanding(player, late);
+    else leaveBoat(this, player, dock, docked);
   };
-  if (!landingAllowed(this, player, dock)) return;
   const leaveNets = () => {
     if (!warnLeaving(player, leave)) leave();
   };
@@ -363,8 +368,8 @@ function disembarkSupplied(api, player, boat, dock) {
 }
 
 /**
- * "sailing:coming-ashore" { player, dock, refused }: a boat's owner is about to step off at a dock, or was refused for its
- * level. A listener sets `wait`, how many ticks the landing takes longer, and `droppedOff`.
+ * "sailing:coming-ashore" { player, dock, refused }: a boat's owner is about to step off at a dock, or was refused for
+ * one of its requirements. A listener sets `wait`, how many ticks the landing takes longer, and `droppedOff`.
  */
 function comingAshore(api, player, dock, refused = false) {
   const event = { player, dock, refused, wait: 0, droppedOff: false };

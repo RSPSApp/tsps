@@ -282,6 +282,8 @@ The player stays aboard and the boat stays where it is. At sea, the `port` varbi
 
 The boat stays where it was docked.
 
+**A port's quest** is asked before its level. At Red Rock, with The Red Reef not started and Sailing level 1 (the port needs 52), Dock and Disembark say "You need to progress through The Red Reef quest to dock here." and "... to disembark here." in a message box on the click's tick, Disembark after lowering the sails (rsprox 2010069 t1452 and t1384). A quest adds such a rule with "sailing:can-land" and `requirement` (`Gangplank.Sailing.js`).
+
 ## Boarding somebody else's boat
 
 From rsprox captures 697 and 698 (the Sailing beta, where Board asked "What kind of boat would you like to board?" with "Board my own boat." and "Board somebody else's boat."; the release cache has Board-friend as the gangplank's third op instead, and script 8624 adds "Board friend's boat" to the boat list at 934:8 in Board mode once script 9022 passes).
@@ -655,7 +657,7 @@ Refusals, each with sound 2277:
   - The too-low-level message, and that boarding a port's boat needs no level.
   - The mooring at every dock but the 18 recorded ones, and the landing for the mooring points without a captured disembark (see "The landing").
   - Locs on the shore can be used from up to 12 tiles away while aboard (the capture used a gangplank from 9).
-  - Islands only differ in not being a "standard dock" (19146). Column 5's requirement isn't checked.
+  - Islands only differ in not being a "standard dock" (19146). Column 5's requirement isn't checked; it is empty for Red Rock, whose quest the quest itself checks.
   - A mooring point's level is checked against the unboosted level, for a guest disembarking too ([Wiki: Mooring point](https://oldschool.runescape.wiki/w/Mooring_point): not boostable; [Wiki: Tear of the Soul](https://oldschool.runescape.wiki/w/Tear_of_the_Soul): still required on a friend's boat). A port's level still counts a boost and a guest needs none there; neither case is captured.
 - **Sailing** is a skill (23). Salvaging and sorting give Sailing XP; nothing else does yet.
 - **Salvaging**, guessed rather than captured:

@@ -1,0 +1,11 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-01, branch fix/carried-item-conditions: transcript conditions about an item carried or worn are answered on 13 more pages (Callio, Jyn, Peeve, Solztun and others); each showed the wrong branch to some players. Seven NPCs now hand over what their talk says: Daga's dragon scimitar (100,000 coins, offered after Monkey Madness I), Roy's Bloody Bracer (99), the Mage Training Arena's Arena book (200), another circlet of water from the High Priest of Sophanem (10,000, after Beneath Cursed Sands), and the free leather shields flyer, Queen help book and shipyard workers' tea. The High Priest plays his talk from after Beneath Cursed Sands. Verified by server/tests/dialogue-common-conditions.test.cjs, server/tests/dialogue-handouts-talk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/npcdialogues/CommonConditions.NpcDialogues.js",
+    "server/plugins/npcs/data/dialogue-common-conditions.json",
+    "server/plugins/npcs/DialogueHandouts.plugin.js",
+    "server/plugins/quests/quests/Contact.Quest.js",
+    "server/plugins/achievements/diaries/FaladorDiary.AchievementDiaries.js"
+  ]
+}

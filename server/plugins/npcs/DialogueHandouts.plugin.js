@@ -19,7 +19,9 @@
  *     Junior Jim's replacement captain's log were announced and never handed over;
  *   - the Varrock tramp thanked the player for a coin he never got, Gardener Gunnhild's rake and iron sickle,
  *     Stankers' poison chalice and the Strange Old Man's crumbling tome never arrived, and Bast offered the stew
- *     he has only in a league.
+ *     he has only in a league;
+ *   - Daga's dragon scimitar, Roy's Bloody Bracer, the Arena book, the Queen help book, the leather shields flyer, a
+ *     shipyard worker's tea and the High Priest of Sophanem's second circlet were sold or promised and never came.
  *
  * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
  * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
@@ -85,6 +87,8 @@ const PUBS = new Map([
   ["Raqueel", { price: 5, drinks: { beer: "BEER" }, anyVariant: true }],
   // The waterskin is paid for on its "You buy a full waterskin" line, before and after Spirits of the Elid.
   ["Ali the Carter", { price: 1000, drinks: {}, messages: { "you buy a full waterskin for 1000 coins!": "WATERSKIN_4_" } }],
+  // Slepe, after Carl has fled (Wiki: Roy).
+  ["Roy", { price: 99, drinks: {}, messages: { "you buy a bloody bracer.": "BLOODY_BRACER" } }],
 ]);
 
 const NUMBER_WORDS = { one: 1, two: 2, three: 3 };
@@ -154,6 +158,7 @@ const SIR_GERRY_NPC = 5929;
 const SIR_GERRY_AFTER = "standard-dialogue-trying-to-talk-to-the-knight-after-receiving-his-notes";
 
 const has = (key) => (player) => player.getInventory().contains(ids()[key]);
+const wears = (...keys) => (player) => keys.some((key) => player.getEquipment().contains(ids()[key]));
 const coinsAtLeast = (n) => (player) => coins(player) >= n;
 const coinsBelow = (n) => (player) => coins(player) < n;
 const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
@@ -444,6 +449,46 @@ const SCRIPTED = new Map([
   // Varlamore healers: the heal itself is in HEALS; these answer whether the player needs one.
   ["Nelta of Ralos", { conditions: { lniHXm: (p) => !wounded(p), RmoVG_: wounded }, steps: {} }],
   ["Cuali, Teoki of Ralos", { conditions: { MnuUX_: (p) => !wounded(p), MyLYoV: wounded }, steps: {} }],
+  // Ape Atoll: his shop stocks the dragon scimitar only after Monkey Madness I (Wiki: Daga), so he is asked for one then.
+  ["Daga", {
+    offer: { "Do you have any Dragon Scimitars in stock?": (p) => hasQuest(p, "Monkey Madness I") },
+    conditions: { txjf6x: coinsAtLeast(100000), q_qAFn: coinsBelow(100000) },
+    steps: { US69Fa: { pay: 100000, give: [["DRAGON_SCIMITAR", 1]] } },
+  }],
+  // Ranging Guild: a free flyer to anyone not carrying one.
+  ["Shield master", {
+    conditions: {
+      "-OTN5n": (p) => !has("LEATHER_SHIELDS_FLYER")(p), "3k-4ps": has("LEATHER_SHIELDS_FLYER"),
+      OtW__U: (p) => !has("LEATHER_SHIELDS_FLYER")(p), c3ZrCp: has("LEATHER_SHIELDS_FLYER"),
+    },
+    steps: { "Y-3FaM": { give: [["LEATHER_SHIELDS_FLYER", 1]] }, oP15qO: { give: [["LEATHER_SHIELDS_FLYER", 1]] } },
+  }],
+  // Karamja: a cup of tea for anyone in the right boots or hat (Wiki: Shipyard Worker).
+  ["Shipyard Worker (Shipyard)", {
+    conditions: {
+      EDNaWZ: (p) => !wears("BUILDERS_BOOTS", "CARPENTERS_BOOTS")(p), rc4KdU: wears("BUILDERS_BOOTS", "CARPENTERS_BOOTS"),
+      "9lHYJ-": (p) => !wears("HARD_HAT", "CARPENTERS_HELMET")(p), "FN2l-O": wears("HARD_HAT", "CARPENTERS_HELMET"),
+    },
+    steps: { "v-518e": { give: [["CUP_OF_TEA_2", 1]] } },
+  }],
+  // Mage Training Arena: the Arena book for 200 coins, to anyone without one.
+  ["Rewards Guardian (Mage Training Arena)", {
+    conditions: {
+      YgHXTV: (p) => !owns(p, "ARENA_BOOK"), Dne0F9: (p) => owns(p, "ARENA_BOOK"),
+      uSLowD: coinsAtLeast(200), "hz7-n1": coinsBelow(200),
+    },
+    steps: { amGo1s: { pay: 200, give: [["ARENA_BOOK", 1]] } },
+  }],
+  // Barbarian Assault: a free Queen help book.
+  ["Commander Connad", {
+    conditions: { lEimS0: has("QUEEN_HELP_BOOK"), KsLfU9: fullBag },
+    steps: { hqvHYd: { give: [["QUEEN_HELP_BOOK", 1]] } },
+  }],
+  // Sophanem, after Beneath Cursed Sands: another circlet, uncharged, for 10,000 coins (Wiki: Circlet of water).
+  ["High Priest (Sophanem)", {
+    conditions: { g8laVG: coinsBelow(10000), "5VDa96": coinsAtLeast(10000) },
+    steps: { "9AQhu0": { pay: 10000, give: [["CIRCLET_OF_WATER_UNCHARGED_", 1]] } },
+  }],
   // His stew is a Trailblazer Reloaded League option.
   ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],
 ]);

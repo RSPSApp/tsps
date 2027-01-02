@@ -28,7 +28,14 @@ Listed in the PR index only; no native playthrough recorded.
   and Sing-crystal also sings immediately. These routes, stage 36 without the chime, and recovery from interrupted
   dialogue are local choices (no public recording).
 - The tree heals over 24 ticks. The rescue starts after the last terrorbird and ends at Hazelmere's
-  house. The machine has its return shot, but the village trip, full diary and nightmare scenes are missing.
+  house. The nightmare still needs its full scene.
+- [Recording 2325d95e](https://rsprox.com/recordings/2325d95e5ef64b31aebeca3c6ba4ca78/?from=3954&to=4517)
+  shows the diary at ticks 3954-4250 and Dumpling at 4493-4517. Compare [1694](https://rsprox.net/download/1694)
+  at 3059-3245 and 3306-3330. The diary returns to the lectern after each chapter. The machine takes
+  the player to the village, where Dumpling changes, then returns them to the machine.
+- Interrupted scenes (no public recording) keep chapters already marked read and the solved machine.
+  A chapter interrupted before its marker can be selected again. A server stop that is called off interrupts nothing:
+  the scene plays on.
 - No new native playthrough was run for this change. The mandatory
   route, five ladders, gate and three quest terrorbirds are implemented. The terrorbirds and
   tortoises living in the other Poison Waste chambers are ordinary spawns (docs/slayer.md, "Warped

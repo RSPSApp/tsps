@@ -799,9 +799,9 @@ for (const [name, dock] of Object.entries(GIANT_DWARF_DOCKS)) {
         const { f, npc } = giantDwarfBoatman(t, dock, stage);
         const before = giantDwarfState(f);
         const messages = [], fadeScripts = [], sender = f.player.getPacketSender();
-        const send = f.player.sendMessage.bind(f.player), sub = sender.sendSubInterface;
+        const send = f.player.sendMessage.bind(f.player), sub = sender.mountSubInterface;
         t.mock.method(f.player, "sendMessage", message => { messages.push(message); return send(message); });
-        sender.sendSubInterface = function (...args) {
+        sender.mountSubInterface = function (...args) {
           if (args[1] === 174) fadeScripts.push(args[3]?.postScripts?.[0]?.args);
           return sub.apply(this, args);
         };
@@ -925,13 +925,14 @@ async function giantDwarfInitial(t, valid = true, accept = "Yes.") {
   await giantDwarfChoose(f, accept);
   return { f, npc };
 }
-test("Giant Dwarf: refused initial requirements never offer Skip or Play", async t => {
+test("Giant Dwarf: low skills still allow the initial Skip or Play choice", async t => {
   const { f } = await giantDwarfInitial(t, false);
-  ticks(f, 8);
-  assert.equal(quest("giant_dwarf").getStage(f.player), 0);
-  assert.ok(!MultiChatboxPrompt.getPending(f.player));
+  await clickThrough(f, () => !!MultiChatboxPrompt.getPending(f.player), 80);
+  assert.equal(quest("giant_dwarf").getStage(f.player), 5);
+  const options = MultiChatboxPrompt.getPending(f.player).options;
+  assert.ok(options.includes("Skip Cutscene") && options.includes("Play Cutscene"));
   assert.deepEqual(giantDwarfPosition(f), GIANT_DWARF_DOCKS.mines.start);
-  assert.equal(f.player.getPrivateArea(), null, "refusal/decline cannot enter a private cutscene");
+  assert.equal(f.player.getPrivateArea(), null, "the player has not chosen to play the cutscene");
 });
 test("Giant Dwarf: optional Skip preserves initial acceptance and reaches Veldaban without the played map", async t => {
   const { f, npc } = await giantDwarfInitial(t);

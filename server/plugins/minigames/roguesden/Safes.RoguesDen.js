@@ -64,7 +64,7 @@ function mazeSafeResult(player, object) {
   if (over && Math.random() < 0.5) {
     const at = player.getLocation();
     const spikes = Common.showBriefly(null, Common.ids.floorSpikes, at, 10, 0, SAFE.shownTicks);
-    Run.leave(player, { lead: Maze.hurtSteps(spikes, "mazeSafeSlip") });
+    Run.leave(player, { lead: Maze.hurtSteps(spikes, "mazeSafeSlip"), busyLater: true });
     return;
   }
   // The one drain that is not refused: at 0 Thieving there is nothing left to take.
@@ -75,7 +75,7 @@ function mazeSafeResult(player, object) {
   Common.spam(player, Common.message(kit ? "mazeSafeKit" : "mazeSafeCrate"));
   Common.showBriefly(object, Common.ids.safeOpen, object.getLocation(), object.getType(), object.getFace(), SAFE.shownTicks);
   Common.core().PluginManager.emitCustomEvent("rogues-den:maze-safe-cracked", { player });
-  Run.leave(player, { lead: [{ anim: SAFE.animation }], hold: 0 });
+  Run.leave(player, { lead: [{ anim: SAFE.animation }], hold: 0, busyLater: true });
 }
 
 function spawnLobbyTrap(player) {

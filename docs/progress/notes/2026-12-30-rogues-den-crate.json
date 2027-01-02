@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Rogues' Den",
-  "note": "2026-12-30, branch fix/rogues-den-rsprox-parity: Search keeps busy through both equipment crate menus and exchanges only the clicked crate. Covered or interrupted choices cannot claim a reward. Normal worlds on 2026-12-18 UTC, revision 243: rsprox.com d0f5dae7d0ce4268bf7a7566396860ab (302, t2060-2068, 2680-2688, 3306-3314, 3918-3926) and 4621a1612cd5476cb58fbfe0bfd49257 (384, t1559-1566). OSRS Wiki Rogue's equipment crate oldid 15188354. Verified by server/tests/rogues-den-crate.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-30, branch fix/rogues-den-rsprox-parity: Search keeps busy through both equipment crate menus and exchanges only the clicked crate. A choice ends with its menu, a bank, a death, a teleport or leaving the world; other windows leave it open. Normal worlds on 2026-12-18 UTC, revision 243: rsprox.com d0f5dae7d0ce4268bf7a7566396860ab (302, t2060-2068, 2680-2688, 3306-3314, 3918-3926) and 4621a1612cd5476cb58fbfe0bfd49257 (384, t1559-1566). OSRS Wiki Rogue's equipment crate oldid 15188354. Verified by server/tests/rogues-den-crate.test.cjs. Task statuses unchanged.",
   "implementedIn": ["server/tests/rogues-den-crate.test.cjs"],
   "parity": {
     "aspects": [

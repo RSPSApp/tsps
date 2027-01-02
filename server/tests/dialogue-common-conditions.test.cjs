@@ -224,6 +224,45 @@ test("the teokis heal whoever is hurt, by 2 and a fifth", async (t) => {
   }
 });
 
+test("the Security Guard gives his account advice before the bank PIN's", async (t) => {
+  const { said } = await actor(t).talk(5442, "If you're a security guard, let's talk about security.");
+  const at = (words) => said.findIndex((line) => line.includes(words));
+  assert.ok(at("make sure you've upgraded to a Jagex Account") > 0, JSON.stringify(said));
+  assert.equal(at("I see you have a Jagex Account"), -1);
+  assert.ok(at("I see you don't have a Bank PIN") > at("Make sure you keep your email account"), JSON.stringify(said));
+});
+
+test("Garth's word on Drakan follows the quests", async (t) => {
+  const GARTH = 15833, ASK = "What do you know about Drakan?", BACK = "They say he's back now though", UNSEEN = "nothing has been seen of him";
+  const after = actor(t, { done: true }), between = actor(t, { done: true });
+  const sins = require("../plugins/quests/QuestRuntime").questNamed("Sins of the Father");
+  between.player.setAttribute(`quest.${sins.key}.stage`, 0);
+  for (const [{ talk }, heard, unheard] of [[after, BACK, UNSEEN], [between, UNSEEN, BACK]]) {
+    const { said } = await talk(GARTH, "More...", ASK);
+    assert.ok(said.some((line) => line.includes(heard)), JSON.stringify(said));
+    assert.ok(!said.some((line) => line.includes(unheard)), JSON.stringify(said));
+  }
+});
+
+test("Solztun gets one answer, and Morytania legs 2 let the Ghorrock scout be understood", async (t) => {
+  const SOLZTUN = 7673, SCOUT = 12072;
+  const AMULET = "Of course! I'm wearing an amulet of ghostspeak.", BARE = "...I can, but I'm not wearing an amulet of ghostspeak... A-am I dead?",
+    NEW = "...I can. Are you a ghost?";
+  const wear = ({ player }, slot, id) => player.getEquipment().setItem(core.Equipment[slot], new core.Item(Items[id], 1));
+  for (const [done, worn, heard] of [[false, false, NEW], [false, true, AMULET], [true, false, BARE], [true, true, AMULET]]) {
+    const f = actor(t, { done });
+    if (worn) wear(f, "AMULET_SLOT", "GHOSTSPEAK_AMULET");
+    const { said } = await f.talk(SOLZTUN);
+    assert.deepEqual(said.filter((line) => [AMULET, BARE, NEW].includes(line)), [heard], JSON.stringify({ done, worn, said }));
+  }
+  const f = actor(t), WAIL = "Woooo wooo wooooo woooo.";
+  wear(f, "LEG_SLOT", "MORYTANIA_LEGS_1");
+  assert.deepEqual((await f.talk(SCOUT)).said, [WAIL]);
+  wear(f, "LEG_SLOT", "MORYTANIA_LEGS_2");
+  const { said } = await f.talk(SCOUT);
+  assert.ok(said.includes("Adventurer.") && !said.includes(WAIL), JSON.stringify(said));
+});
+
 test("only a listed step is answered, while its page words it as listed", (t) => {
   const { player } = actor(t);
   const [stepId, text] = Object.entries(STEPS[DONIE_PAGE])[0];

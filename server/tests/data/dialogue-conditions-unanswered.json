@@ -3790,12 +3790,6 @@
     "If the player rotates the crane upstairs:": 1
    }
   },
-  "Security Guard": {
-   "account": {
-    "If the player's account is attached to a Jagex Account:": 1,
-    "If the player's account is not attached to a Jagex Account:": 1
-   }
-  },
   "Seer (The Darkfrost)": {
    "state": {
     "If the player inputs 0:": 1,

@@ -387,11 +387,12 @@ async function trade(t, npcId, picks, { coins = 0, full = false, done = false } 
   return { f, inventory, lines };
 }
 
-test("Daga, Roy, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
+test("Daga, Roy, Rupert, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
   const I = core.ItemIdentifiers;
   for (const [name, npcId, price, item, picks] of [
     ["Daga", 5250, 100000, I.DRAGON_SCIMITAR, [/Dragon Scimitars/, /^Yes/]],
     ["Roy", 9768, 99, I.BLOODY_BRACER, [/Bloody Bracer/, /^Here you go/]],
+    ["Rupert the Beard", 5120, 60000, I.DWARVEN_HELMET, [/another helmet/, /^Okay, that sounds fair/]],
     ["Rewards Guardian", 5984, 200, I.ARENA_BOOK, [/anything else/, /^That sounds useful/]],
     ["High Priest", 4206, 10000, I.CIRCLET_OF_WATER_UNCHARGED_, [/another circlet/, /^Here you go/]],
   ]) {
@@ -403,8 +404,8 @@ test("Daga, Roy, the Rewards Guardian and the High Priest take their price and h
     assert.equal(full.inventory.getAmount(item), 0, `${name}, no room`);
     assert.equal(full.inventory.getAmount(I.COINS), price + 1, `${name} takes nothing without room`);
 
-    // Roy refuses before he asks for the money.
-    const poor = await trade(t, npcId, name === "Roy" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
+    // Roy and Rupert refuse before asking for the money.
+    const poor = await trade(t, npcId, name.startsWith("R") && name !== "Rewards Guardian" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
     assert.equal(poor.inventory.getAmount(item), 0, `${name}, too few coins`);
     assert.equal(poor.inventory.getAmount(I.COINS), price - 1);
   }

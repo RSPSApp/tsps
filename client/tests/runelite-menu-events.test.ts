@@ -12,6 +12,9 @@ import { ClickMode, InputManager } from "../game/InputManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 import { processWidgetClickInput } from "../game/widgets/input/widgetClickInput";
 import { clickScene } from "./clickScene";
+import { getPacketWriter } from "../network/packet";
+import { clientEncoder } from "../network/packet/ClientBinaryEncoder";
+import { state } from "../network/serverConnection/state";
 import { runHiddenPickupAction } from "../game/widgets/input/widgetReleaseInput";
 import { createPrimaryWidgetActionResolver } from "../game/widgets/input/widgetPrimaryAction";
 import { minMenuSnapshot } from "../rs/cs2/minimenu";
@@ -583,6 +586,67 @@ test("a sub-op's row says which op it is, and a changed one runs", () => {
     }, () => clickMenuEntry(sub, () => assert.fail("the old sub-op must not run")));
     assert.deepEqual(log, [["Karamja", (2 << 16) | 4, 1205]]);
     assert.deepEqual(widgetActions.map((event) => [event.opIndex, event.opSubIndex]), [[4, 1]]);
+});
+
+/** As Menu Entry Swapper: a copy of a submenu's entry on top of the menu. */
+function cloneToTop(from: MenuEntry): MenuEntry {
+    return source.getMenu().createMenuEntry(-1).setOption(from.getOption()).setTarget(from.getTarget()).setType(from.getType())
+        .setIdentifier(from.getIdentifier()).setParam0(from.getParam0()).setParam1(from.getParam1()).setItemId(from.getItemId());
+}
+
+test("an item op's submenu is there before the menu is opened, and a copy of its row is the left click", () => {
+    const glory = { ...item, actions: [null, null, null, "Rub"], submenuActions: [null, null, null, ["Edgeville", "", "Karamja"]] };
+    widgets.set(SLOT, glory);
+    widgetActions.length = 0;
+    try {
+        withPlugin({
+            onPostMenuSort() {
+                const sub = source.getMenu().getMenuEntries().find((entry) => entry.getOption() === "Rub")!.getSubMenu()!.getMenuEntries();
+                assert.deepEqual(sub.map((entry) => [entry.getOption(), entry.getIdentifier(), entry.getType(), entry.getParam0(), entry.getParam1(), entry.getItemId()]),
+                    [["Karamja", (3 << 16) | 4, MenuAction.CC_OP, 3, BACKPACK, 1205], ["Edgeville", (1 << 16) | 4, MenuAction.CC_OP, 3, BACKPACK, 1205]]);
+                assert.equal(source.getMenu().getMenuEntries()[0].getSubMenu(), null, "Cancel has none");
+                cloneToTop(sub[0]);
+            },
+        }, () => clickMenuEntry(primary(glory).entry, () => assert.fail("Rub itself must not run")));
+    } finally {
+        widgets.set(SLOT, item);
+    }
+    assert.deepEqual(widgetActions.map((event) => [event.option, event.opIndex, event.opSubIndex]), [["Karamja", 4, 3]]);
+});
+
+test("an object op's submenu rows are that op with their number, and a copy of one sends it", (t) => {
+    const rows = (): OsrsMenuEntry[] => {
+        const ring = { targetType: MenuTargetType.LOC, targetId: 29495, targetName: "Fairy ring", targetLevel: -1, mapX: 4, mapY: 5 };
+        return [world()[0], { ...ring, option: "Favourites", actionIndex: 3, onClick: () => ran.push("favourites"), subEntries: [
+            { ...ring, option: "AIR", subOp: 1, opcode: 0, onClick: () => ran.push("air") }, { ...ring, option: "AJR", subOp: 3, opcode: 0, onClick: () => ran.push("ajr") },
+        ] }, { ...ring, option: "Zanaris", actionIndex: 0, onClick: () => ran.push("zanaris") }] as OsrsMenuEntry[];
+    };
+    ran.length = 0;
+    // A row as it is still runs its own handler, and the click names it as the game does.
+    withPlugin({ onMenuOptionClicked: (event: MenuOptionClicked) =>
+        assert.deepEqual([event.getMenuAction(), event.getId()], [MenuAction.GAME_OBJECT_FOURTH_OPTION, (3 << 24) | 29495]) },
+    () => clickMenuEntry(worldEntriesToSimple(rows()).find((row) => row.subEntries)!.subEntries![1], () => ran.push("handler")));
+    assert.deepEqual(ran, ["handler"]);
+
+    const sent: any[] = [];
+    t.mock.method(clientEncoder, "encodeLocInteract", (...args: any[]) => (sent.push(args), new Uint8Array()));
+    const socket = state.socket;
+    state.socket = { readyState: WebSocket.OPEN, send() {} } as unknown as WebSocket;
+    const menuState = new MenuState();
+    const packets = t.mock.method(getPacketWriter(), "addNode", () => {});
+    try {
+        const list = withPlugin({
+            onPostMenuSort: () => void cloneToTop(source.getMenu().getMenuEntries().find((entry) => entry.getSubMenu())!.getSubMenu()!.getMenuEntries()[0]),
+        }, () => worldEntriesToSimple(rows(), { menuState, registerWithState: true }));
+        const top = chooseDefaultMenuEntry(list)!;
+        assert.equal(top.option, "AJR");
+        menuState.invoke(top.menuStateIndex!, 1, 1, {} as any);
+    } finally {
+        state.socket = socket;
+    }
+    assert.deepEqual(sent, [[29495, { x: ClientState.baseX + 4, y: ClientState.baseY + 5 }, undefined, "AJR", 4, 3]]);
+    assert.equal(packets.mock.callCount(), 0, "not the op itself too");
+    assert.deepEqual(ran, ["handler"]);
 });
 
 test("a renamed op still does what it did, and a changed one does the new op", () => {

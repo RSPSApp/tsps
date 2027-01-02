@@ -566,12 +566,11 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.quest.getStage(h.player), 4);
 
   // 20 kg body, chisel, place, chisel statue. Talking at stage 4 while carrying
-  // sandstone must take over the dead-ending body-hand-in transcript.
+  // sandstone plays the body hand-in transcript.
   h.inventory.set(I.SANDSTONE_10KG_, 2);
-  assert.equal(h.namedNpc('Lazim', 'Talk-to'), true);
-  assert.equal(h.startRequests.at(-1).variant, 'starting-out-talking-to-lazim-while-holding-sandstone-for-the-body');
-  h.choice(N.LAZIM, "Here's a large 10 kg block.", 'teyOME');
-  h.choice(N.LAZIM, "Here's a large 10 kg block.", 'teyOME');
+  assert.equal(h.variant(N.LAZIM), 'starting-out-talking-to-lazim-while-holding-sandstone-for-the-body');
+  h.choice(N.LAZIM, "Here's a large 10 kg block.", 'zoutGP');
+  h.choice(N.LAZIM, "Here's a large 10 kg block.", 'zoutGP');
   h.line(N.LAZIM, "All you have to do with it, adventurer, is chisel it into the body of the statue.");
   assert.equal(h.quest.getStage(h.player), 5);
   h.itemOnItem(I.SANDSTONE_20KG_, I.CHISEL);

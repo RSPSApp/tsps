@@ -41,8 +41,8 @@ test("the clerk teaches each reward once, and all that are due together", async 
     [151, 2, [0, 4000, 4000, 4000, 4000, 4000], /skills Crafting, Smithing, Slayer, Prayer and Hunter/],
     [151, 0, [3500, 6500, 4000, 4000, 4000, 4000], /skills Mining, Crafting, Smithing/],
   ]) {
-    const f = visit(t, { "museum:kudos": kudos, "museum:clerk-rewards": { claimed, granted: claimed } });
-    const before = SKILLS.map(f.xp), said = await f.ask(...(gained ? [TEACH, "No"] : []));
+    const f = visit(t, { "museum:kudos": kudos, "museum:clerk-rewards": { claimed } });
+    const before = SKILLS.map(f.xp), said = await f.ask(...(gained ? [TEACH, "Take a map of the Museum"] : []));
     assert.match(said, words);
     const rate = h.core.GameConstants?.EXP_MULTIPLIER ?? 1;
     const got = SKILLS.map((name, i) => f.xp(name) - before[i]);
@@ -52,6 +52,24 @@ test("the clerk teaches each reward once, and all that are due together", async 
     assert.match(await f.ask(), /Welcome to Varrock Museum/);
     assert.deepEqual(SKILLS.map((name, i) => f.xp(name) - before[i]), got);
   }
+});
+
+test("the clerk pays with the message box, and No leaves the reward for later", async (t) => {
+  // rsprox 235/00960: her two answers at tick 1583, and the box and the XP together at tick 1586.
+  const f = visit(t, { "museum:kudos": 51 }), xp = f.xp("MINING"), manager = f.player.getDialogueManager();
+  const lines = await h.converse(f, () => h.talk(f, f.npc), []);
+  assert.deepEqual(h.core.MultiChatboxPrompt.getPending(f.player)?.options, [TEACH, "No"], JSON.stringify(lines));
+  assert.match(await f.ask("No"), /I'll come back later/);
+  assert.equal(f.xp("MINING"), xp);
+  const say = f.player.getSkillManager(), add = say.addExperience.bind(say);
+  let shown = null;
+  say.addExperience = (...args) => { shown ??= manager.isActive(); return add(...args); };
+  const taught = await f.ask(TEACH, "Take a map of the Museum");
+  assert.match(taught, /anything else I can help you with/);
+  assert.doesNotMatch(taught, /Welcome to Varrock Museum/, "straight to her menu (tick 1594)");
+  assert.equal(shown, true, "paid during the talk");
+  assert.ok(f.xp("MINING") > xp);
+  assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers.MUSEUM_MAP), 1);
 });
 
 test("the clerk knows how far along each exhibit is", async (t) => {

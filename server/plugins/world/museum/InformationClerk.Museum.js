@@ -6,11 +6,12 @@
  * that are due come together (Transcript:Information clerk, "has not claimed any of the previous rewards"). She also
  * says how far along the player is with each exhibit.
  *
- * The XP waits for the end of the talk, as Orlando's does: a level-up would replace her remaining lines.
+ * The XP comes with the message box (rsprox 235/00960 tick 1586); a level-up waits for the end of the talk by itself
+ * (SkillLevelUp.plugin.js). After the thank-you her usual menu opens (tick 1594).
  */
 const PAGE = "Information clerk";
 const REWARDS_EVENT = "museum:clerk-has-rewards";
-/** { claimed, granted }: how many of REWARDS she gave, and how many of those paid their XP. */
+/** { claimed }: how many of REWARDS she gave. */
 const ATTRIBUTE = "museum:clerk-rewards";
 
 const REWARDS = [
@@ -24,7 +25,7 @@ const TAUGHT_MESSAGES = new Set(["Z7ckUE", "G2Tz9F", "XwSesD", "bsKwx0"]);
 module.exports = function attach(api, museum) {
   const { core } = api;
 
-  const stateOf = (player) => ({ claimed: 0, granted: 0, ...player.getAttribute(ATTRIBUTE) });
+  const stateOf = (player) => ({ claimed: 0, ...player.getAttribute(ATTRIBUTE) });
   const earned = (player) => REWARDS.filter(({ kudos }) => museum.kudosOf(player) >= kudos).length;
   const hasRewards = (player) => earned(player) > stateOf(player).claimed;
   const some = (count, all) => count > 0 && count < all;
@@ -45,22 +46,12 @@ module.exports = function attach(api, museum) {
     lUjp2T: (player) => museum.casesDone(player) >= museum.cases,
   };
 
-  function grantXp(player) {
-    const { claimed, granted } = stateOf(player);
-    if (granted >= claimed) return;
-    player.setAttribute(ATTRIBUTE, { claimed, granted: claimed });
-    for (const { xp, skills } of REWARDS.slice(granted, claimed)) {
+  /** Claims and pays everything that is due. */
+  function teach(player) {
+    const due = REWARDS.slice(stateOf(player).claimed, earned(player));
+    player.setAttribute(ATTRIBUTE, { claimed: earned(player) });
+    for (const { xp, skills } of due) {
       for (const skill of skills) player.getSkillManager().addExperience(core.Skill[skill], xp, true);
-    }
-  }
-
-  class GrantAfterTalk extends core.Task {
-    constructor(player) { super(1, player); this.player = player; }
-    execute() {
-      if (!this.player.isRegistered()) return this.stop();
-      if (this.player.getDialogueManager().isActive()) return;
-      this.stop();
-      grantXp(this.player);
     }
   }
 
@@ -71,9 +62,7 @@ module.exports = function attach(api, museum) {
   api.onCustomEvent("npc-dialogue:action", (event) => {
     const { player, playing, step, kind } = event;
     if (kind !== "message" || playing?.page !== PAGE || !TAUGHT_MESSAGES.has(step?.id) || !hasRewards(player)) return;
-    player.setAttribute(ATTRIBUTE, { ...stateOf(player), claimed: earned(player) });
+    teach(player);
     event.box = { statement: true };
-    core.TaskManager.submit(new GrantAfterTalk(player));
   });
-  api.onPlayerLogin(({ player }) => grantXp(player));
 };

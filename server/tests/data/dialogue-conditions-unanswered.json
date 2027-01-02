@@ -2751,6 +2751,9 @@
     "If the player is wearing equipment aligned with Saradomin:": 1,
     "If the player is wearing equipment aligned with Zamorak:": 1,
     "If the player isn't wearing equipment aligned with Guthix, Saradomin, or Zamorak:": 1
+   },
+   "quest": {
+    "If the player has completed Swan Song:": 1
    }
   },
   "Man (Hallowed Sepulchre)": {

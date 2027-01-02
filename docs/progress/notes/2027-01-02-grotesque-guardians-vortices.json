@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/Grotesque Guardians",
+  "note": "2027-01-02, branch fix/gaps21-gg: phase-3 lightning vortices no longer stack. Spawns within a batch are deduped by tile, and a player takes at most one damage roll per landing tick however many vortices (including forced duplicates) cover them; graphics unchanged. Wiki (Grotesque Guardians/Strategies, Phase 3): vortices do not stack on each other, up to three may be close. Verified by server/tests/grotesque-guardians.test.cjs incl. a forced-duplicate-tiles case. Task statuses unchanged."
+}

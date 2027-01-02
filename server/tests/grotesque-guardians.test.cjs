@@ -245,6 +245,19 @@ test('phase 3 at half Dusk: Dawn comes down, safe until the lightning ends, then
   assert.ok(player.damage.length > 0, 'a vortex always falls on the player');
 });
 
+test('duplicate lightning vortices on one tile hit a player once per landing tick', () => {
+  const { fight, player } = newFight();
+  const tile = player.getLocation();
+  fight.vortices = [
+    { tile, lands: fight.tickCount },
+    { tile: tile.transform(1, 0), lands: fight.tickCount },
+    { tile: tile.transform(0, 1), lands: fight.tickCount },
+  ];
+  fight.tickVortices([player]);
+  assert.equal(player.damage.length, 1, 'one damage roll however many vortices cover the player');
+  assert.equal(fight.vortices.length, 0);
+});
+
 test('a sphere left alone heals Dawn 90; one walked into is taken', () => {
   const { fight, dawn, player } = newFight(fakePlayer(1690, 4570));
   fight.phase = 3;

@@ -282,11 +282,15 @@ class Fight {
       if (this.tickCount % 2 === 0 && players[0]) {
         const base = players[0].getLocation();
         const lands = this.tickCount + lightning.warnTicks;
-        this.vortices.push({ tile: base, lands });
+        // Vortices do not stack on each other (Wiki, Strategies Phase 3): one per tile per batch.
+        const batch = [{ tile: base, lands }];
+        const taken = (tile) => batch.some((v) => v.tile.getX() === tile.getX() && v.tile.getY() === tile.getY())
+          || this.vortices.some((v) => v.lands === lands && v.tile.getX() === tile.getX() && v.tile.getY() === tile.getY());
         for (let i = 1; i < lightning.vortices; i++) {
           const tile = base.transform(Common.randomInt(-6, 6), Common.randomInt(-6, 6));
-          if (this.roof.contains(tile)) this.vortices.push({ tile, lands });
+          if (this.roof.contains(tile) && !taken(tile)) batch.push({ tile, lands });
         }
+        this.vortices.push(...batch);
       }
       return;
     }
@@ -296,10 +300,16 @@ class Fight {
   tickVortices(players) {
     if (this.vortices.length === 0) return;
     const { lightning } = Common.data;
-    for (const vortex of this.vortices.filter((v) => v.lands <= this.tickCount)) {
+    const landed = this.vortices.filter((v) => v.lands <= this.tickCount);
+    const hitByTick = new Map();
+    for (const vortex of landed) {
       Common.tileGraphic(players, vortex.tile, Common.ids.spotanims.lightning);
+      // At most one damage roll per player per landing tick, however many vortices cover them.
+      let hit = hitByTick.get(vortex.lands);
+      if (!hit) hitByTick.set(vortex.lands, (hit = new Set()));
       for (const player of players) {
-        if (Common.chebyshev(player.getLocation(), vortex.tile) > 1) continue;
+        if (hit.has(player) || Common.chebyshev(player.getLocation(), vortex.tile) > 1) continue;
+        hit.add(player);
         Common.hurtPlayer(player, Common.randomInt(lightning.min, lightning.max));
         CombatAchievements.specialLanded(this, "lightning");
       }

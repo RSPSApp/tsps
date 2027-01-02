@@ -882,7 +882,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
 
   /**
    * The way into a scene: the player waits where they are, held, in the black and behind an empty box, and `enter` opens the
-   * room under it. One who dies, leaves or is moved meanwhile is let go, and so is one whom `enter` refuses (false).
+   * room under it. One who dies, leaves or is moved meanwhile is let go, and so is one who trades by then (or is at a
+   * bank, a shop or a duel), or whom `enter` refuses (false).
    */
   function enterUnderBlack(player, enter) {
     const stays = staying(player), wait = {};
@@ -902,7 +903,8 @@ module.exports = function registerBelowIceMountainQuest(api) {
       const here = there();
       if (here && left > 1) return step(left - 1);
       entering.delete(player);
-      if (here && enter() !== false) return;
+      const occupied = player.getStatus != null && player.getStatus() !== api.core.PlayerStatus.NONE;
+      if (here && !occupied && enter() !== false) return;
       // A death or a teleport holds and frees the player itself.
       if (movement.getBlockMovementGeneration?.() === hold) movement.setBlockMovement(false);
       if (!taken(player)) player.setUntargetable(false);

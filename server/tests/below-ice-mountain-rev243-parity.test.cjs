@@ -415,11 +415,12 @@ rps: { spot: [2956, 3368, 0], state: { [RECRUIT + "burntof"]: 15 }, stage: 1,
   open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10659, "Below Ice Mountain", "burntof-master-of-explosives-rock-paper-scissors") },
 entrance: { spot: [2995, 3495, 0], state: Object.fromEntries(["checkal", "marley", "burntof"].map((name) => [RECRUIT + name, 40])), stage: 2,
   open: (f) => h.QuestRuntime.startTranscript(h.PM.createApi("BelowIceMountainRev243"), f.player, 10655, "Below Ice Mountain", "the-ruins-of-camdozaal-talking-to-willow") } };
-/** A player at the tick one of them begins: the last Continue or answer before the fade out. */
-async function begin(t, name) {
+/** A player at the tick one of them begins: the last Continue or answer before the fade out. `first`: what they did before the talk. */
+async function begin(t, name, first) {
   const { spot, state, stage, open } = START[name];
   const f = h.actor(t, { stage, at: spot, attributes: state, done: [] });
   h.ticks(f, 2);
+  await first?.(f);
   open(f);
   for (let i = 0; i < 40 && !fades(f).length; i++) {
     const shown = h.shown(f);
@@ -562,6 +563,92 @@ test("a paid session costs 25,000 coins once its room opens, and nothing when it
   assert.equal(coins(spent), 24999);
   assert.ok(!spent.player.getPrivateArea());
   free(spent);
+});
+
+// A trade answered in the black. Nobody in a recording does it; before the wait was there the player was in their own room by then.
+const { TRADING, NONE } = require("../dist/game/model/PlayerStatus").PlayerStatus, TRADE_WITH = 2, TRADE_SCREEN = 335;
+/** `f` clicks Trade with on a player beside them, who has not answered yet. */
+async function askToTrade(t, f) {
+  const [x, y] = at(f), other = h.actor(t, { at: [x, y - 1, 0], done: [] });
+  h.ticks(other, 2);
+  for (const [one, two] of [[f, other], [other, f]]) one.player.getLocalPlayers().push(two.player);
+  await f.connection.dispatch([{ type: "player_option", index: other.player.getIndex(), option: TRADE_WITH }]);
+  h.tick(f);
+  assert.ok(f.messages.some(({ text }) => text === "Sending trade offer..."));
+  return other;
+}
+async function answerTrade(f, other) {
+  await other.connection.dispatch([{ type: "player_option", index: f.player.getIndex(), option: TRADE_WITH }]);
+  other.connection.processTurnPackets();
+  h.core.TaskManager.processWalkTo(other.player.getIndex());
+  for (const { player } of [f, other]) assert.deepEqual([player.getStatus(), player.getInterfaceId()], [TRADING, TRADE_SCREEN]);
+}
+const unmarked = (f, label) => assert.equal(f.player.getAttribute("below-ice-mountain:scene") || f.player.getAttribute("below-ice-mountain:training") || 0, 0, label);
+/** The trade is still up once the room would have opened, and the player is free of the scene, before it closes and after. */
+async function keepsTheTrade(f, other, closer, label) {
+  h.ticks(f, 4);
+  for (const { player } of [f, other]) assert.deepEqual([player.getStatus(), player.getInterfaceId()], [TRADING, TRADE_SCREEN], label);
+  const let_go = () => { free(f, label); unmarked(f, label); assert.ok(!f.player.getPrivateArea(), label); assert.equal(f.player.getPacketSender().getChatboxGroupId(), -1, label); };
+  let_go();
+  await closer.connection.dispatch([{ type: "interface_close" }]);
+  closer.connection.processTurnPackets();
+  h.ticks(f, 10);
+  for (const { player } of [f, other]) assert.deepEqual([player.getStatus(), player.getInterfaceId()], [NONE, -1], label);
+  let_go();
+  assert.deepEqual(at(f), f.spot, label);
+}
+
+for (const name of ["rps", "entrance"]) {
+  test(`${name}: a trade answered in the black keeps its player out of the scene, which can start again`, async (t) => {
+    for (const wait of [0, 1, 2]) for (const own of [true, false]) {
+      let other;
+      const f = await begin(t, name, async (asker) => { other = await askToTrade(t, asker); }), label = `answered at ${wait}, closed by ${own ? "the player" : "the other"}`;
+      h.ticks(f, wait);
+      await answerTrade(f, other);
+      await keepsTheTrade(f, other, own ? f : other, label);
+      assert.deepEqual(fades(f).map(([, way]) => way), ["out"], label);
+      START[name].open(f);
+      for (let i = 0; i < 40 && !f.player.getPrivateArea(); i++) {
+        const shown = h.shown(f);
+        if (shown?.who === "menu") await h.choose(f, h.MultiChatboxPrompt.getPending(f.player).options.find((o) => o.startsWith("Yes")));
+        else if (shown && shown.text !== "") await h.continueLine(f);
+        else h.tick(f);
+      }
+      assert.ok(f.player.getPrivateArea(), `${label}: it starts again`);
+    }
+  });
+}
+
+test("a trade answered in the black before a paid session costs no coins, and gives no session and no task", async (t) => {
+  for (const wait of [0, 1, 2]) for (const own of [true, false]) {
+    const f = h.actor(t, { stage: 1, at: [3075, 3438, 0], attributes: { [RECRUIT + "checkal"]: 20, [RECRUIT + "atlas-sessions"]: 1 }, done: [] });
+    f.player.getInventory().adds(995, 60000);
+    h.ticks(f, 2);
+    f.spot = at(f);
+    const other = await askToTrade(t, f), tasks = [], label = `answered at ${wait}, closed by ${own ? "the player" : "the other"}`;
+    const emit = h.PM.emitCustomEvent;
+    h.PM.emitCustomEvent = function (event, ...rest) { if (event === "league:complete-task") tasks.push(rest[0].id); return emit.call(this, event, ...rest); };
+    try {
+      h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId: ATLAS, stepId: "zwa0Ry" });
+      h.ticks(f, wait);
+      await answerTrade(f, other);
+      await keepsTheTrade(f, other, own ? f : other, label);
+    } finally { h.PM.emitCustomEvent = emit; }
+    assert.equal(f.player.getInventory().getAmount(995), 60000, label);
+    assert.deepEqual(tasks, [], label);
+    assert.equal(f.player.getAttribute(RECRUIT + "atlas-sessions"), 1, label);
+  }
+});
+
+test("a trade answered and closed again in the black does not stop the scene", async (t) => {
+  let other;
+  const f = await begin(t, "rps", async (asker) => { other = await askToTrade(t, asker); });
+  await answerTrade(f, other);
+  await other.connection.dispatch([{ type: "interface_close" }]);
+  other.connection.processTurnPackets();
+  h.ticks(f, 6);
+  assert.ok(f.player.getPrivateArea());
+  assert.match(h.shown(f).text, /^The rulesh are ash followsh/);
 });
 
 /** Reads the entrance up to `text`, continues it, and gives the tick of that fade out. */

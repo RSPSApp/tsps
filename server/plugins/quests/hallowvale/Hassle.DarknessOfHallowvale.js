@@ -382,10 +382,10 @@ module.exports = function attachHassle(context) {
     npc.getMovementQueue().requestWalk(player.getLocation().clone());
   }
 
-  /** The tile next to the player of the 3x3 the vyre flew up with. */
+  /** The tile next to the player of the 3x3 the vyre flew up with; of a player who has left that 3x3's side, the nearest one next to them. */
   function nearSide(npc, size, player) {
     const at = npc.getLocation(), to = player.getLocation();
-    const clamp = (value, low) => Math.min(low + size - 1, Math.max(low, value));
+    const clamp = (value, low) => Math.min(value + 1, Math.max(value - 1, Math.min(low + size - 1, Math.max(low, value))));
     return new Location(clamp(to.getX(), at.getX()), clamp(to.getY(), at.getY()), at.getZ());
   }
 

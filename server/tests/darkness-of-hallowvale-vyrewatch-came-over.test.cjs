@@ -62,3 +62,84 @@ for (const [clicks, where, vyre, citizen] of [
     assert.equal(apart(...bitten), 1, `the vyre at ${bitten[0]}, the player at ${bitten[1]}`);
   });
 }
+
+/** The vyre comes over to a player at 3628,3203; then `moved` happens at the question and the tithe is chosen. Where both are at the bite. */
+async function bittenAfter(t, moved) {
+  h.key = "darkness_of_hallowvale";
+  const stage = STAGE.COMPLETE;
+  const f = h.actor(t, { at: [3628, 3203, 0], stage, done: [], attributes: { [SAVE_VERSION_ATTRIBUTE]: 1, [VARS_ATTRIBUTE]: impliedVarbits(stage) } });
+  const npc = h.spawn(f, 3730, [3629, 3200, 0]);
+  let bitten = null;
+  const animate = npc.performAnimation.bind(npc);
+  npc.performAnimation = (animation) => { if (animation.getId() === BITE) bitten = { vyre: at(npc), player: at(f.player) }; return animate(animation); };
+  const random = Math.random;
+  Math.random = () => 0;
+  try { AreaManager.process(f.player); AreaManager.process(f.player); } finally { Math.random = random; }
+  Math.random = () => 0.5;
+  try {
+    await toMenu(f);
+    const came = at(npc);
+    assert.equal(apart(came, [3628, 3203]), 1, "it came over");
+    const before = await moved(f, came);
+    await toMenu(f); // it asks again
+    await send(f, frame.choose(1));
+    for (let i = 0; i < 30 && !bitten; i++) h.tick(f);
+    assert.ok(bitten, "bitten");
+    return { ...bitten, came, before };
+  } finally { Math.random = random; }
+}
+const put = (f, [x, y]) => { f.player.moveTo(new h.core.Location(x, y, 0)); h.tick(f); return [x, y]; };
+const freeze = (f) => f.player.getTimers().registers(h.core.TimerKey.FREEZE, 100);
+
+test("moved and back on the tile it came over to: the player stays, as if they had not moved", async (t) => {
+  const end = await bittenAfter(t, (f) => { put(f, [3626, 3203]); return put(f, [3628, 3203]); });
+  assert.deepEqual(end.player, [3628, 3203]);
+  assert.deepEqual(end.vyre, end.came);
+});
+
+test("a tile on and still beside the vyre: bitten from the next tile", async (t) => {
+  const end = await bittenAfter(t, (f, [x, y]) => put(f, [3628, y === 3202 ? 3201 : 3202]));
+  assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
+});
+
+test("on the vyre's own tile: the player steps off it for the bite", async (t) => {
+  const end = await bittenAfter(t, (f, came) => put(f, came));
+  assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
+});
+
+for (const to of [[3624, 3203], [3628, 3208], [3633, 3203]]) test(`frozen after moving to ${to}: the vyre comes to the next tile`, async (t) => {
+  const end = await bittenAfter(t, (f) => { const where = put(f, to); freeze(f); return where; });
+  assert.deepEqual(end.player, to);
+  assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
+});
+
+/** Clicks that walk the player at the question, each at something six tiles west. */
+const CLICKS = {
+  "an item on the ground": (f, [x, y]) => {
+    const item = h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(h.core.ItemIdentifiers.BONES, 1), new h.core.Location(x, y, 0));
+    f.t.after(() => item && h.core.ItemOnGroundManager.deregister(item));
+    return { type: "ground_item_action", itemId: h.core.ItemIdentifiers.BONES, x, y, option: "Take" };
+  },
+  "a player": (f, [x, y]) => {
+    const other = h.actor(f.t, { at: [x, y, 0], done: [] });
+    return { type: "player_option", index: other.player.getIndex(), option: 3 };
+  },
+  "an item used on an object": (f, [x, y]) => {
+    const tree = new h.core.GameObject(h.core.ObjectIdentifiers.TREE, new h.core.Location(x, y, 0), 10, 0, null);
+    h.core.ObjectManager.register(tree, true);
+    f.t.after(() => h.core.ObjectManager.deregister(tree, true));
+    f.player.getInventory().add(new h.core.Item(h.core.ItemIdentifiers.BRONZE_AXE, 1), true);
+    return { type: "item_on_object", objectId: h.core.ObjectIdentifiers.TREE, x, y, itemId: h.core.ItemIdentifiers.BRONZE_AXE, slot: 0, widgetId: 149 << 16 };
+  },
+};
+for (const [name, click] of Object.entries(CLICKS)) test(`${name} clicked at the question, which comes again, then the tithe: bitten from the next tile`, async (t) => {
+  const end = await bittenAfter(t, async (f) => {
+    await f.connection.dispatch([click(f, [3622, 3203])]);
+    h.ticks(f, 2);
+    assert.notDeepEqual(at(f.player), [3628, 3203], "the click walked the player");
+    await toMenu(f);
+    assert.notDeepEqual(at(f.player), [3628, 3203], "asked again where they are now");
+    return at(f.player);
+  });
+  assert.equal(apart(end.vyre, end.player), 1, JSON.stringify(end));
+});

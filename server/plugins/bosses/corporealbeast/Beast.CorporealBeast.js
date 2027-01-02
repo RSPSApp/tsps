@@ -37,10 +37,14 @@ const RANGED_CORPBANE = /^king's barrage$/i;
 const STAB = 0;
 const HEALTH_BAR = { id: 22, width: 160 };
 
+/** Ticks without an attack on the Beast before an ironman fight's starter/invalidation resets (the
+ * Wiki puts stat regeneration at three minutes without an attack; when "started" ends is ours). */
+const FIGHT_RESET_TICKS = 300;
+
 /** Each Beast's own state: its 7-tick timer, its empty-room heal and who has hurt it how much. */
 function stateOf(npc) {
   if (!npc.__corp) {
-    npc.__corp = { ticks: 0, regen: 0, damage: new Map(), core: null, starter: null, invalidated: false };
+    npc.__corp = { ticks: 0, regen: 0, damage: new Map(), core: null, starter: null, invalidated: false, lastAttack: 0 };
     npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
     // Its hitpoints heal only by the scripted 7-tick heal below; the 20 ticks are for drained
     // stats alone (Wiki, Corporeal Beast/Strategies: "regenerates each drained stat once every
@@ -74,14 +78,19 @@ function invalidate(npc, state) {
 function noteDamager(npc, attacker) {
   if (!Shared.isIronmanRoom(npc.getLocation())) return;
   const state = stateOf(npc);
-  if (!state.starter) state.starter = attacker;
-  else if (state.starter !== attacker) invalidate(npc, state);
+  state.lastAttack = state.ticks;
+  // By username, so a relogged starter is the same player (and no Player object is held on).
+  const name = attacker.getUsername?.();
+  if (!state.starter) state.starter = name;
+  else if (state.starter !== name) invalidate(npc, state);
 }
 
 function noteBeastAttack(npc, player) {
   if (!Shared.isIronmanRoom(npc.getLocation())) return;
   const state = stateOf(npc);
-  if (state.starter && state.starter !== player) invalidate(npc, state);
+  if (!state.starter) return;
+  state.lastAttack = state.ticks;
+  if (state.starter !== player.getUsername?.()) invalidate(npc, state);
 }
 
 function underneath(npc, player) {
@@ -108,8 +117,13 @@ function regenerate(npc, state, players) {
     npc.heal(REGEN.first + state.regen * REGEN.step);
     state.regen++;
     state.damage.clear();
-    state.starter = null;
-    state.invalidated = false;
+    // The starter and any invalidation survive an empty room (an alt draining stats and stepping
+    // out must not reset the fight); they reset only after three minutes without an attack.
+    if (state.ticks - state.lastAttack >= FIGHT_RESET_TICKS) {
+      state.starter = null;
+      state.invalidated = false;
+      state.lastAttack = 0;
+    }
     return;
   }
   state.regen = 0;
@@ -180,6 +194,7 @@ function resetAfterDeath(npc, state) {
   state.ticks = 0;
   state.starter = null;
   state.invalidated = false;
+  state.lastAttack = 0;
   DarkCore.beastDied(npc);
 }
 
@@ -195,8 +210,12 @@ function onDeath({ npc }) {
  */
 function onBeforeDeath({ npc }) {
   if (!isCorp(npc) || !npc.__corp?.invalidated) return;
-  npc.getCombat?.()?.clearDamageMap?.();
+  const combat = npc.getCombat?.();
+  combat?.clearDamageMap?.();
   resetAfterDeath(npc, stateOf(npc));
+  // A thrall's damage is credited after this hook (ArceuusThralls' onApplied calls addDamage);
+  // the death task settles next tick, so clear the record again just before it reads it.
+  Shared.later("corporeal-beast:no-credit", 1, () => combat?.clearDamageMap?.());
 }
 
 function start() {

@@ -30,7 +30,7 @@
         "notes": "The clerk's reward talk follows the recording. The Wiki lists \"No\" after the thank-you; osrsreboxed-db (RSPSApp/osrsreboxed-db#278) moves it into the offer, and ends a numbered random set where its labels stop.",
         "uncovered": [
           "No recording picks \"No\"; her reply is the Wiki's.",
-          "The varps vm_reward_50, 100 and 150 that live sets at the claim are not sent; no client script reads them."
+          "The varbits vm_reward_50, 100 and 150 (3640 to 3642) that live sets at the claim are not sent; no client script reads them."
         ]
       }
     ]

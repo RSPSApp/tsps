@@ -697,6 +697,21 @@ test("a plugin's own entry has the target its values name, so that Interact High
     }, () => worldEntriesToSimple(world()))[0];
     assert.deepEqual([logs.targetType, logs.targetId, logs.mapX, logs.mapY], [MenuTargetType.OBJ, 1511, 4, 5]);
     assert.deepEqual(made(MenuAction.RUNELITE, 29495), [undefined, undefined, undefined, undefined]);
+    assert.equal(made(MenuAction.PLAYER_SECOND_OPTION, 9)[0], MenuTargetType.PLAYER);
+
+    const rows = withPlugin({
+        onMenuEntryAdded(event: MenuEntryAdded) {
+            if (event.getOption() === "Walk here") source.getMenu().createMenuEntry(-1).setOption("Mine").setType(MenuAction.NPC_SECOND_OPTION).setIdentifier(77);
+        },
+        onPostMenuSort() {
+            const mine = source.getMenu().getMenuEntries().find((entry) => entry.getOption() === "Mine")!.setType(MenuAction.RUNELITE);
+            mine.createSubMenu().createMenuEntry(-1).setOption("Ring").setType(MenuAction.GAME_OBJECT_FOURTH_OPTION).setIdentifier(29495).setParam0(4).setParam1(5);
+        },
+    }, () => worldEntriesToSimple(world()));
+    const mine = rows.find((row) => row.option === "Mine")!, sub = mine.subEntries![0];
+    assert.deepEqual([mine.targetType, mine.npcServerId], [undefined, undefined], "its type was changed");
+    assert.deepEqual([sub.targetType, sub.targetId, sub.mapX, sub.mapY], [MenuTargetType.LOC, 29495, 4, 5], "an entry in a plugin's submenu");
+    assert.equal(rows.find((row) => row.option === "Talk-to")!.targetId, 3010, "the game's own rows keep theirs");
 });
 
 test("an op changed to one of its sub-ops still lists them by their own number", () => {

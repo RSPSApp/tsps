@@ -228,15 +228,18 @@ export class MenuEntryImpl implements MenuEntry {
         return this.getNpc() ?? this.getPlayer();
     }
 
-    /** Gives a plugin's own row the NPC, object or ground item its values name, as the game's rows have: Interact Highlight outlines it. */
+    /** Gives a plugin's own row, or those in its submenu, the target its values name, as the game's rows have: Interact Highlight outlines it. */
     nameTarget(): void {
+        this.subMenu?.nameTargets();
+        if (!this.created) return;
         const type = this.getType(), id = this.getIdentifier();
-        const isObject = OBJECT_TYPES.has(type), isTile = isObject || GROUND_ITEM_TYPES.has(type), isNpc = NPC_TYPES.has(type);
+        const isObject = OBJECT_TYPES.has(type), isTile = isObject || GROUND_ITEM_TYPES.has(type), isNpc = NPC_TYPES.has(type), isPlayer = PLAYER_TYPES.has(type);
         Object.assign(this.row, {
-            targetType: isNpc ? MenuTargetType.NPC : isObject ? MenuTargetType.LOC : isTile ? MenuTargetType.OBJ : undefined,
+            targetType: isNpc ? MenuTargetType.NPC : isObject ? MenuTargetType.LOC : isTile ? MenuTargetType.OBJ : isPlayer ? MenuTargetType.PLAYER : undefined,
             // An object's sub-op is in the top byte.
             targetId: isObject ? id & 0xffffff : isTile ? id : undefined,
             npcServerId: isNpc ? id : undefined,
+            playerServerId: isPlayer ? id : undefined,
             mapX: isTile ? this.getParam0() : undefined,
             mapY: isTile ? this.getParam1() : undefined,
         });
@@ -290,8 +293,12 @@ export class MenuImpl implements Menu {
 
     /** The rows as our menus list them, top first. */
     rows(): SimpleMenuEntry[] {
-        for (const entry of this.entries) if (entry.created) entry.nameTarget();
+        this.nameTargets();
         return this.entries.map((entry) => entry.row).reverse();
+    }
+
+    nameTargets(): void {
+        for (const entry of this.entries) entry.nameTarget();
     }
 
     /** Adds one of the game's own entries on top. */

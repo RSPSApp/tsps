@@ -1,0 +1,9 @@
+{
+  "item": "Bosses/The Nightmare",
+  "note": "2027-01-02, branch fix/gaps21-nightmare: spore infection now spreads to nearby teammates. When a player bursts a spore (including the thirtieth-tick mass burst), teammates within one tile of the triggering player's previous tile become drowsy on the same tick, through the same makeDrowsy path, so a spread re-infection refreshes the 25 ticks and sends the reinfected line as before. Radius and timing are inferred, plainly marked in Spores.Nightmare.js and docs/nightmare.md: the Wiki's Nightmare Strategies page attests infection 'can spread to other players' with no radius or timing, and no recording pins it - every *yawn* in the Nightmare captures (552-564, 1148, 1156, 1757, 1764, 1875, 3284-3389) is the solo recorder's own, two ticks after their own infection message, with no second player turning drowsy on tape. The implemented rule uses the closest recorded proximity check (the spore's own: within one tile on the previous tile), once per burst, one hop only, not ongoing contagion while drowsy; the blast-form burst still infects nobody. Covered by a two-player case in nightmare.test.cjs (teammate beside the triggerer turns drowsy, a distant one does not).",
+  "implementedIn": [
+    "server/plugins/bosses/nightmare/Spores.Nightmare.js",
+    "server/tests/nightmare.test.cjs",
+    "docs/nightmare.md"
+  ]
+}

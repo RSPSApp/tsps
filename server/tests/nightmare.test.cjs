@@ -615,6 +615,29 @@ test("two spores arm at +5 and a player beside both bursts them at +6 after step
     ["game", "varp", "loc", "area sound", "loc", "area sound"]);
 });
 
+test("a bursting spore spreads infection to a teammate within one tile of the triggerer, not a distant one", (t) => {
+  // [INFERRED] No recording pins spread (see Spores.Nightmare.js / docs/nightmare.md): this pins
+  // the implemented burst-tick, one-tile-of-the-triggerer rule. The nearby teammate stands two
+  // tiles from the spore itself, so only spread from the triggerer can infect them.
+  t.mock.method(Common, "pick", () => [[5, 5]]);
+  const { fight, addPlayer, until, lines, bursts } = sporeFight(t);
+  const triggerer = addPlayer();
+  const nearby = addPlayer();
+  const distant = addPlayer();
+  triggerer.move(6, 5);
+  nearby.move(7, 5);
+  distant.move(12, 5);
+  Spores.start(fight);
+  until(6);
+  assert.equal(bursts().length, 3, "the one burst spore is shown to all three players");
+  assert.deepEqual(bursts()[0], [6, "loc", [5, 5], 8632]);
+  assert.deepEqual(lines(), [[6, "game", SPORE_INFECTED], [6, "game", SPORE_INFECTED]],
+    "the triggerer and the nearby teammate are infected on the burst tick");
+  assert.equal(Specials.drowsyDelay(fight, triggerer), 1);
+  assert.equal(Specials.drowsyDelay(fight, nearby), 1, "the teammate beside the triggerer turns drowsy by spread");
+  assert.equal(Specials.drowsyDelay(fight, distant), 0, "the distant teammate is not infected");
+});
+
 test("a second spore special clears the spores still standing from the first", (t) => {
   t.mock.method(Common, "pick", () => [[5, 5], [10, 10]]);
   const { fight, objects, until } = sporeFight(t);

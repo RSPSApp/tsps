@@ -4,6 +4,14 @@
  * of an armed spore bursts it (its animation and sound; it's gone two ticks later) and turns
  * drowsy (Specials.Nightmare). Those left burst by themselves on the thirtieth tick.
  * Phosani's comes with a run of six sets of her claws six ticks after her animation.
+ *
+ * Spread to nearby teammates is [INFERRED]: the Wiki's Nightmare Strategies page attests that
+ * spore infection "can spread to other players" but gives no radius or timing, and no recording
+ * pins it (every *yawn* in the Nightmare captures is the solo recorder's; see docs/nightmare.md).
+ * The closest recorded proximity rule is the spore's own — within one tile, on the previous
+ * tile — so spread happens once, on the burst tick, to teammates within one tile of the
+ * triggering player's previous tile. It is not ongoing contagion while drowsy, and it is one
+ * hop: a player infected by spread does not spread further on that tick.
  */
 const Common = require("./Common.Nightmare");
 
@@ -78,6 +86,36 @@ function nearby(state, tile) {
   return state.locs.filter(({ __sporeTile: [x, y] }) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1);
 }
 
+/** The tile a player is checked against: the one recorded after their previous move. */
+function previousTile(fight, state, player) {
+  return state.previousTiles.get(player) ?? fight.dream.arenaTile(player.getLocation());
+}
+
+/** Teammates within one tile (Chebyshev <= 1) of `tile`, the spore's own recorded rule. */
+function withinOne(fight, state, tile) {
+  if (!tile) return [];
+  const [px, py] = tile;
+  return fight.players().filter((other) => {
+    const [x, y] = previousTile(fight, state, other);
+    return Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1;
+  });
+}
+
+/**
+ * Infect `player` from a bursting spore, and spread it once to nearby teammates (see the
+ * header: radius and timing are inferred, one hop only). Re-infection of an already drowsy
+ * player goes through makeDrowsy unchanged, so it refreshes and sends its own line.
+ */
+function infect(fight, player, sourceTile) {
+  const state = fight.spores;
+  if (sourceTile === undefined) sourceTile = state ? previousTile(fight, state, player) : null;
+  require("./Specials.Nightmare").makeDrowsy(fight, player);
+  if (!state) return;
+  for (const other of withinOne(fight, state, sourceTile)) {
+    if (other !== player) require("./Specials.Nightmare").makeDrowsy(fight, other);
+  }
+}
+
 /** A player sets off spores beside the tile they occupied after the previous move. */
 function processPlayer(fight, player) {
   const state = fight.spores;
@@ -87,18 +125,23 @@ function processPlayer(fight, player) {
   if (!state.armed || fight.tick <= state.start + Common.data.spores.armTicks) return;
   const spores = nearby(state, previous);
   if (spores.length === 0) return;
-  require("./Specials.Nightmare").makeDrowsy(fight, player);
+  // Spread is checked from the triggering tile, before this call overwrote it above.
+  infect(fight, player, previous);
   for (const object of spores) burst(fight, object);
 }
 
 function process(fight) {
   const state = fight.spores;
   if (!state || fight.tick < state.start + Common.data.spores.endTicks) return;
-  for (const player of fight.players()) {
-    if (nearby(state, state.previousTiles.get(player)).length > 0) {
-      require("./Specials.Nightmare").makeDrowsy(fight, player);
-    }
+  // The thirtieth-tick burst infects directly, and spreads once from each directly infected
+  // player; the set keeps a player hit by both routes to a single (re-)infection that tick.
+  const targets = new Set();
+  const direct = fight.players().filter((player) => nearby(state, state.previousTiles.get(player)).length > 0);
+  for (const player of direct) {
+    targets.add(player);
+    for (const other of withinOne(fight, state, previousTile(fight, state, player))) targets.add(other);
   }
+  for (const player of targets) require("./Specials.Nightmare").makeDrowsy(fight, player);
   burstAll(fight);
 }
 

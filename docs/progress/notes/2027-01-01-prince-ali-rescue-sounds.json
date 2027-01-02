@@ -82,7 +82,9 @@
         ],
         "notes": "The furnace and Joe's two handovers sound as recorded.",
         "uncovered": [
-          "After the first of three beers Joe asks \"How are you? Still okay? Not too drunk?\", as in the Wiki's transcript. The recording goes straight to \"Would you care for another beer, my friend?\" (rsprox.com f5089c306358431e8e95309f6a9e9f20 t3544)."
+          "After the first of three beers the player asks \"How are you? Still okay? Not too drunk?\", as in the Wiki's transcript. The recording goes straight to \"Would you care for another beer, my friend?\" (rsprox.com f5089c306358431e8e95309f6a9e9f20 t3544).",
+          "The faces in Joe's talk: every line sends animation 589. Live changes it with the line: 567, 592, 567, 568, 589, 567, 567, 562, 568 and 601 (rsprox.com f5089c306358431e8e95309f6a9e9f20 t3513 to t3566).",
+          "busy (varbit 12393) is not sent. Live has it on during Joe's talk (rsprox.com 2121b19983ad4d379494528c7a655ffe t13738 to t13786), and from the tick after the furnace's question until the key is made (rsprox.com 011907e123d7459d82d33f4e76907333 t1064 to t1070, 02f343d46534479c9c5e0da30d1b49c3 t1233 to t1239)."
         ]
       }
     ]

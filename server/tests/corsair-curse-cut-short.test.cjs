@@ -1,5 +1,5 @@
-// Run after `yarn build`: node --test tests/corsair-curse-second-look.test.cjs
-// The second look at The Corsair Curse's scenes (head b48ca52b77). Real players, client bytes, plugins, cache and map.
+// Run after `yarn build`: node --test tests/corsair-curse-cut-short.test.cjs
+// The Corsair Curse: the music after a silent scene cut short, and where the player looks while the doll runs. Real players, client bytes, plugins, cache and map.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 require("./helpers/clean-hook-log.cjs");
@@ -11,7 +11,7 @@ const PAGE = "The Corsair Curse", INVESTIGATING = 3, SILENCE = 147, ESCAPE = "37
 let api;
 before(async () => {
   await h.setup([[2528, 2840], [2504, 2840], [2556, 2858], [2528, 2816]], { definitions: true });
-  api = h.PM.createApi("CorsairCurseSecondLookTest");
+  api = h.PM.createApi("CorsairCurseCutShortTest");
 });
 after(() => h.teardown());
 

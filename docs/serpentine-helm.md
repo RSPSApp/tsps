@@ -60,4 +60,13 @@ the next-tick response; no additional action delay is added.
 
 Other message branches, animation timing, varbits and interface packet parity
 remain unverified because the available helm actions do not establish them.
-Bank charge configuration and mutagen application are separate interactions outside this passive-effect fix.
+Bank charge configuration is a separate interaction outside this passive-effect fix.
+
+## Recolouring
+
+A tanzanite or magma mutagen used on a serpentine helm, charged or not, makes the
+[tanzanite](https://oldschool.runescape.wiki/w/Tanzanite_helm) or
+[magma helm](https://oldschool.runescape.wiki/w/Magma_helm). The scales stay in it and the
+mutagen is used up. Restore asks, then makes it a serpentine helm again. Not recorded: the
+wording of that question (ours is a stand-in), any message on recolouring, whether a mutagen
+works on a helm of the other colour (here it does nothing), and that Restore keeps the mutagen.

@@ -6,6 +6,8 @@
  *   the coffer." and "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to
  *   deposit? (500,000)", "How much do you wish to withdraw? (500,000 coins)"; varbit br_coffer in
  *   thousands. Wiki: in steps of 1,000 up to 262,143,000;
+ *   Wiki: "You must talk to Lisa before using the coffer." Here only an empty coffer asks for it: one with coins in it
+ *   opens, as Lisa is closed on permanent Deadman and they could not come out there;
  * - the reward chest (Claim): "You have nothing to claim." Wiki: High Stakes winnings wait in it.
  * - High Stakes (Wiki): 500,000 from the coffer to play, a free next game for 3rd to 5th.
  * Inferred: the claim and prize lines; with coins to deposit and some stored, the menu offers both.
@@ -98,8 +100,8 @@ function menu(player) {
   }
 }
 
-/** The multiples refusal: a plain message box (229:3 in the recording), Continue back to the menu. The opening balance above keeps its item box. */
-function refuseBox(player, line) {
+/** A refusal: a plain message box (229:3 in the recording). Continue goes back to the menu, or nowhere with `next` null. The opening balance above keeps its item box. */
+function refuseBox(player, line, next = menu) {
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Common.core;
   const chain = new DialogueChainBuilder();
   chain.add(new StatementDialogue(0, line));
@@ -107,7 +109,7 @@ function refuseBox(player, line) {
     execute: () => {
       player.getDialogueManager().reset();
       player.getPacketSender().sendInterfaceRemoval();
-      menu(player);
+      next?.(player);
     },
   }));
   player.getDialogueManager().startDialogues(chain);
@@ -131,6 +133,10 @@ function box(player, line, done) {
 
 function use({ player }) {
   const stored = Profile.coffer(player);
+  if (stored <= 0 && !Profile.tutorialDone(player)) {
+    refuseBox(player, Common.message("cofferNeedsLisa"), null);
+    return true;
+  }
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   const amount = stored.toLocaleString("en-GB");
   const line = stored <= 0

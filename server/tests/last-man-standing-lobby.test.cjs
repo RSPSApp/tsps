@@ -384,7 +384,30 @@ test("a bot nobody watches: no overlay before the introduction, the overlay with
   assert.equal(hud(), OVERLAY);
 });
 
-test("before Lisa's introduction the coffer takes and gives coins all the same", async (t) => {
+test("before Lisa's introduction an empty coffer asks for her (Wiki), with coins in the pack or none", async (t) => {
+  for (const coins of [0, 5000]) {
+    const f = await lobby(t, { introduced: false, coins });
+    f.loc("br_coffer");
+    await f.until(() => f.box(), "the coffer answers");
+    assert.equal(f.box(), "You must talk to Lisa before using the coffer.");
+    f.write.continueDialog();
+    await f.ticks(3);
+    assert.deepEqual([f.box(), f.options(), f.coins(), f.coffer()], [null, null, coins, 0]);
+  }
+});
+
+test("the coffer opens once Lisa's introduction is heard", async (t) => {
+  const f = await lobby(t, { introduced: false, coins: 5000 });
+  await hearLisa(t, f);
+  f.write.continueDialog();
+  await f.until(() => briefed(f), "the introduction ends");
+  await f.chooseAtCoffer("Deposit money.");
+  f.write.countDialog(5000);
+  await f.until(() => f.options(), "the menu comes back");
+  assert.deepEqual([f.coins(), f.coffer()], [0, 5000]);
+});
+
+test("before Lisa's introduction a coffer with coins in it takes and gives them all the same", async (t) => {
   const f = await lobby(t, { introduced: false, coins: 5000, coffer: 2000 });
   await f.chooseAtCoffer("Deposit money.");
   f.write.countDialog(5000);

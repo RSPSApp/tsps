@@ -7,16 +7,17 @@
  *   lands (4695 myq3_vampire_flying_landing, area sound 2991 vampire_arrives, range 5); three ticks
  *   on it becomes its walking form (flying id 3717 -> 3709). Its two lines are timed, with no
  *   continue: an opener for 4 ticks (chatang1), the offer for 5 (chatang3). Then 2581 = 1 and the
- *   menu "The vyrewatch wants an answer!" (t5662). The choice is 2582 (its 1-based index) on the
- *   tick after the click, with the player's line (chatsad1) and the vyre's reply (chathap1), 3 ticks
+ *   menu "The vyrewatch wants an answer!" (t5662). The choice is 2582 (1 the tithe, 2 the mines or the
+ *   fight, 3 the distraction), with the player's line (chatsad1) and the vyre's reply (chathap1), 3 ticks
  *   each. "Send me to the mines!": the teleport spell (player 4731 and spotanim 342 at delay 70, the
  *   vyre's 4729, projectile 787, sound 201) and, 5 ticks on, 2580 = 2 and the mine (2391,4620,2).
  * - The other answers, and none (revision 243: rsprox.com 98a0c03b t2495-2560, 712c716e t1598-1660; the same on rsprox.net
- *   395, 400, 401 and 405). An answer's first line comes with the click. A walk click on the menu moves nobody: "what's the
- *   rush?", both lines clicked, and the menu again; the fourth is the tithe, and so are 92 ticks without an answer. The
- *   tithe: "Okay, have a bite." for 3 ticks, the player walks up to the vyre, they face each other, a tick later the bite
- *   (4770, the player's 4771), 3 ticks on 6 damage with 2580 = 2. The distraction's first line is clicked. Fooled, the vyre
- *   looks away for 5 ticks as the player runs off; not fooled, 4 ticks and the tithe. 2580 leaves 2 after 300 ticks.
+ *   395, 400, 401 and 405). An answer's first line comes with the click. A walk click or an object clicked on the menu
+ *   (712c716e t1613-1638, 71a7dfc3 t5300-5330: a door, four times each) moves nobody: "what's the rush?", both lines
+ *   clicked, and the menu again; the fourth is the tithe, and so are 92 ticks without an answer. The tithe: "Okay, have a
+ *   bite." for 3 ticks, the player walks up to the vyre, they face each other, a tick later the bite (4770, the player's
+ *   4771), 3 ticks on 6 damage with 2580 = 2. The distraction's first line is clicked. Fooled, the player runs four tiles
+ *   and is free 5 ticks after the vyre's line; not fooled, 4 ticks and the tithe. 2580 leaves 2 after 300 ticks.
  * - Talk-to (t6829-6846, stage 250): "Hello?", an insult, "Select an option" Send me to the
  *   mines.|Sorry.; the two lines after the choice are timed (3 ticks each), then the spell without a
  *   projectile (4731, 342, 201) and the mine 3 ticks later. 2580 was already 2.
@@ -125,7 +126,7 @@ module.exports = function attachHassle(context) {
     BITE_HIT: 3, // -> the damage, and the player is free (t2546)
     AFTER_BITE: 11, // -> the vyre takes off (t2557)
     NOT_FOOLED: 4, // "I'm not falling for that!" -> "Okay, have a bite." (rsprox.net 405 t46 -> t50)
-    LOOK_AWAY: 2, // "What? What? Where?" -> the player turns away (rsprox.net 401 t5362 -> t5364)
+    LOOK_AWAY: 2, // "What? What? Where?" -> the player turns to where they will run (rsprox.net 401 t5362 -> t5364)
     RUN_OFF: 3, // -> runs (t5365)
     SNEAKED_AWAY: 5, // -> the message, and the player is free (t5367)
     AFTER_ESCAPE: 6, // -> the vyre takes off (t5373)
@@ -142,7 +143,7 @@ module.exports = function attachHassle(context) {
     NOTICE_RANGE: 8, // tiles from the player a vyrewatch notices them from
     APPROACH: 20, // ticks a vyrewatch tries to reach the player before giving up
     COOLDOWN: 100, // ticks before another vyrewatch can stop the same player
-    WALK_UP: 10, // ticks the player has to get beside the vyre before it bites from where it is
+    WALK_UP: 10, // steps to the vyre that are too many for the player's walk to it (one or two in every recording)
     FIGHT: 30, // a fight's longest run
     FIGHT_RANGE: 10, // tiles the player runs to end a fight
     LINE: 3, // a timed line live did not show
@@ -325,8 +326,11 @@ module.exports = function attachHassle(context) {
   const encounters = new Map();
   /** The phases in which the encounter holds the player. In the others they are free, and a hold then is somebody else's. */
   const HOLDING = new Set(["landing", "talk", "bite", "escape", "teleport"]);
-  /** Ours: how far from the vyre a held player can be for it to go on: an escape ends five tiles away (rsprox.net 401 t5367). */
-  const ENCOUNTER_RANGE = 6;
+  /**
+   * Ours: how far from the vyre a held player can be for it to go on. It lands on the south-west tile of its 3x3, up to three
+   * tiles from the player, and an escape runs four more: seven on rsprox.net 395 t9670, five on 401 t5367.
+   */
+  const ENCOUNTER_RANGE = 7;
   /** npc -> player it is busy with */
   const engaged = new WeakMap();
   const cooldowns = new WeakMap();
@@ -376,10 +380,18 @@ module.exports = function attachHassle(context) {
     npc.getMovementQueue().requestWalk(player.getLocation().clone());
   }
 
+  /** The tile next to the player of the 3x3 the vyre flew up with. */
+  function nearSide(npc, size, player) {
+    const at = npc.getLocation(), to = player.getLocation();
+    const clamp = (value, low) => Math.min(low + size - 1, Math.max(low, value));
+    return new Location(clamp(to.getX(), at.getX()), clamp(to.getY(), at.getY()), at.getZ());
+  }
+
   /** t5648-5662: the message and 2580, the landing, the walking form, two timed lines and the menu. */
   function land(player, encounter) {
     const { npc } = encounter;
     encounter.phase = "landing";
+    encounter.size = npcSize(npc);
     npc.getMovementQueue().reset();
     const script = encounterScript(player);
     encounter.script = script;
@@ -439,11 +451,11 @@ module.exports = function attachHassle(context) {
     perform(player, encounter, encounter.script.options[index].steps);
   }
 
-  const WALK_CLICKS = new Set(["move", "pathfind"]);
-  /** A walk click on the menu (98a0c03b t2511): the vyre speaks up in its place, and the player stays where they are. */
+  const CLICKS_AWAY = new Set(["move", "pathfind", "object_option"]);
+  /** A walk click (98a0c03b t2511) or an object's option (712c716e t1613) on the menu: the vyre speaks up in its place, and nobody moves. */
   function walkedOff(event) {
     const encounter = event?.player && encounters.get(event.player);
-    if (!encounter?.menuOpen || event.handled || !WALK_CLICKS.has(event.packet?.type)) return;
+    if (!encounter?.menuOpen || event.handled || !CLICKS_AWAY.has(event.packet?.type)) return;
     event.handled = true;
     ignored(event.player, encounter);
   }
@@ -530,14 +542,25 @@ module.exports = function attachHassle(context) {
     });
   }
 
-  /** The bite (98a0c03b t2540-2557): up to the vyre, face to face, the bite, and 3 ticks on the 6 damage (Wiki). */
+  /** The tile beside the vyre the player can walk to within WALK_UP steps, or null. */
+  function sideOf(player, npc) {
+    core.PathFinder.calculateEntityRoute(player, npc);
+    const movement = player.getMovementQueue(), route = movement.pointsReturn().map((point) => point.position);
+    movement.reset();
+    const steps = route.reduce((sum, tile, i) => sum + chebyshev(i ? route[i - 1] : player.getLocation(), tile), 0);
+    return route.length && steps < T.WALK_UP && chebyshev(route.at(-1), npc.getLocation()) <= 1 ? route.at(-1) : null;
+  }
+
+  /**
+   * The bite (98a0c03b t2540-2557): up to the vyre, face to face, the bite, and 3 ticks on the 6 damage (Wiki). Ours: a player
+   * with no way to its side stays, and the vyre comes to theirs, as it did before the walk was added. No recording shows one.
+   */
   function tithe(player, encounter) {
     encounter.phase = "bite";
     const { npc } = encounter;
     const movement = player.getMovementQueue().setBlockMovement(false);
-    if (movement.getMobility().canMove()) {
-      movement.walkToEntity(npc);
-      const beside = movement.getDestination();
+    if (movement.getMobility().canMove() && !core.PathFinder.reachedEntity(player, npc)) {
+      const beside = sideOf(player, npc);
       if (beside) movement.requestWalk(beside, false); // at a walk, with their run on too
     }
     let from = player.getLocation().clone(), ticks = 0;
@@ -549,6 +572,7 @@ module.exports = function attachHassle(context) {
       }
       p.getMovementQueue().reset().setBlockMovement(true);
       p.setMobileInteraction(null);
+      if (chebyshev(here, npc.getLocation()) > 1) npc.moveTo(nearSide(npc, encounter.size, p));
       p.setPositionToFace(npc.getLocation().clone());
       npc.setPositionToFace(here);
       step(p, encounter, T.BITE, bite);
@@ -616,7 +640,7 @@ module.exports = function attachHassle(context) {
     return null;
   }
 
-  /** Turned away from the vyre, then off at a run; 5 ticks after its line they are past it. */
+  /** Turned to where they go, then off at a run; 5 ticks after its line they are free. */
   function runAway(player, encounter) {
     encounter.phase = "escape";
     const { escape } = encounter;

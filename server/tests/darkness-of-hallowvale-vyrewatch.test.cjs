@@ -17,7 +17,7 @@ const RESPAWN = [3222, 3218, 0];
 const RUSH = "Hey, food sack, what's the rush? I was talking to you!", SORRY = "Sorry, what were you saying?", HAVE_A_BITE = "Okay, have a bite.";
 const DISTRACT = "Hey, look over there! (Distract and sneak away).";
 
-before(() => h.setup([[3593, 3181], [3612, 3205], [3222, 3218]], { definitions: true }));
+before(() => h.setup([[3593, 3181], [3612, 3205], [3623, 3224], [3607, 3231], [3222, 3218]], { definitions: true }));
 after(() => h.teardown());
 
 const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
@@ -124,6 +124,35 @@ test("98a0c03b t2495-2560: three walk clicks get 'what's the rush?', the fourth 
   }
   await walkClick(f);
   tithed(f, { walk: [3593, 3182, 0] });
+});
+
+test("712c716e t1613-1660: three clicks on a door get 'what's the rush?', the fourth the tithe", async (t) => {
+  const f = stopped(t, { stage: STAGE.COMPLETE, where: [3623, 3224, 0], vyre: [3624, 3224, 0] });
+  toMenu(f);
+  const door = () => press(f, { type: "object_option", id: 18057, x: 3625, y: 3223, clickType: 1 });
+  for (let i = 1; i <= 3; i++) {
+    await door();
+    assert.equal(text(f), RUSH, "in the click's own tick (t1613, t1621, t1629)");
+    assert.equal(varbit(f, VARBIT.IGNORE_COUNT), i);
+    await proceed(f);
+    await proceed(f);
+  }
+  await door();
+  tithed(f, {});
+  assert.deepEqual(at(f), [3623, 3224, 0], "nobody has moved");
+});
+
+test("with no way to the vyre's side the player stays and it comes to theirs, as before the walk was added (not recorded)", async (t) => {
+  const where = [3607, 3231, 0];
+  const f = stopped(t, { stage: STAGE.COMPLETE, where, vyre: [3607, 3228, 0] });
+  toMenu(f);
+  await choose(f, "Okay, have a bite. (Offer a blood tithe).");
+  const said = f.messages.length;
+  tithed(f, {});
+  assert.deepEqual(at(f), where);
+  const vyre = f.npc.getLocation();
+  assert.deepEqual([vyre.getX(), vyre.getY()], [3607, 3230], "beside the player, no longer on the tile it landed on");
+  assert.equal(f.messages.length, said, "without \"I can't reach that!\"");
 });
 
 test("rsprox.net 401 t57-81: the tithe chosen, its line with the click", async (t) => {

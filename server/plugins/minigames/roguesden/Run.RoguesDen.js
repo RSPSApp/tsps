@@ -17,7 +17,7 @@ const RETURN_ATTRIBUTE = "rogues-den:return";
 const ACCESS_ATTRIBUTE = "rogues-den:access";
 const LAST_XP_ATTRIBUTE = "rogues-den:last-xp";
 
-/** Ticks from the fade to the lobby (every recorded exit), and from there to Brian's line (half take 1, half 2). */
+/** Ticks from the fade to the lobby (every recorded exit), and from there to Brian's line (1 to 3, mostly 2; ours is always 1). */
 const FADE_TICKS = 2;
 const ARRIVE_TICKS = 1;
 

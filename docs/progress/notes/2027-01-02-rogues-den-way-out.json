@@ -54,8 +54,8 @@
             "covered": ["A maze safe opened (t14498), busy from t14499, Search over Brian's line (t14503-14504), busy off with the reward (t14508)."]
           }
         ],
-        "notes": "The way out keeps busy in one piece until Brian's talk or the crate opened over it ends. Letting go when something else ends the talk (a bank, another talk, a death, a teleport, a logout) is a server safeguard.",
-        "uncovered": ["Live waits one or two ticks in the lobby before Brian speaks, never before the client has built the map; the server always waits one.", "The place's song is sent again as busy ends; the server does not send it."]
+        "notes": "The way out keeps busy in one piece until Brian's talk or the crate opened over it ends. The logout button over his line ends busy too (3f35c5359fb74b35ad441b125dca704a t20497, 0e3d621520d24155bf527bc04deceebd t27393). Letting go when something else ends the talk (Escape, a bank, another talk, a death, a teleport, a Search given up) is a server safeguard, and a bond window over the talk keeps busy until it closes.",
+        "uncovered": ["Live waits one to three ticks in the lobby before Brian speaks (16, 75 and 24 of 115), never before the client has built the map; the server always waits one.", "The place's song is sent again as the way out ends; the server does not send it.", "In 18 of 56 recorded talks busy and the box end a tick after the last Continue; the server always ends them on it.", "At a floor trap busy comes a tick before the trap's message; the server sets it with the message."]
       }
     ]
   }

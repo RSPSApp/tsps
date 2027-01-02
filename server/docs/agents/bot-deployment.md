@@ -155,26 +155,27 @@ runtime refusal), `tests/minigame-bot-scripts.test.cjs` (the minigames know noth
 
 ## Polygon zones and PvP hotspots
 
-A world zone accepts a `polygon` of ordered tile **corners** and an optional array of `holes`.
-Supply the plane and tags as usual. For example, this protects an L shape with a gap:
+A world zone accepts a `polygon` of ordered tile **corners**.
+Supply the plane and tags as usual. For example, this protects an L shape:
 
 ```json
-{"tags":["safe"],"z":0,"polygon":[[3200,3200],[3210,3200],[3210,3205],[3205,3205],[3205,3210],[3200,3210]],"holes":[[[3201,3201],[3203,3201],[3203,3203],[3201,3203]]]}
+{"tags":["safe"],"z":0,"polygon":[[3200,3200],[3210,3200],[3210,3205],[3205,3205],[3205,3210],[3200,3210]]}
 ```
 
-Each ring closes automatically. A tile at (x, y) is tested at (x + 0.5, y + 0.5).
+The polygon closes automatically. A tile at (x, y) is tested at (x + 0.5, y + 0.5).
 Scan lines include the left edge and exclude the right. Winding does not matter.
-Holes subtract their union. Use at most 1,024 vertices in total. Existing rectangular
+Use 3 to 1,024 vertices. Existing rectangular
 zones keep their inclusive maxima. At load time the server splits polygons into inclusive
 rectangles so clients and zone indexes get the same tiles.
 
-In `plugins/areas/wilderness/hotspots.json`, give a hotspot a polygon and optional holes
+In `plugins/areas/wilderness/hotspots.json`, give a hotspot a polygon
 in place of its radius. Its anchor must be inside. Hotspots can cover up to 65,536 tiles.
 Run `node scripts/player-sdk-data.cjs` from `server/` after changing the file.
 
-For a global PvP world, use the first hole of `grand_exchange` as the platform's
-`polygon` with `z: 0` and `tags: ["safe"]`. Add it alongside the world's other zones.
-The hole excludes those tiles from fighter positions even before the safe zone is enabled.
+For a global PvP world, add the [Grand Exchange safe zone](grand-exchange-safe-zone.json)
+to the world's `zones` array. The hotspot covers the whole Exchange. The world's safe
+zone protects the platform and excludes it from PvP spawns and wander destinations.
+Without that zone, the hotspot itself gives the platform no protection.
 No world or startup plan is switched on by this example.
 
 ```json

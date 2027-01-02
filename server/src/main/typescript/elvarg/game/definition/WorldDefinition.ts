@@ -168,43 +168,24 @@ function polygonBounds(value: unknown, label = "polygon"): WorldZone[] {
     if (ZONE_BOUND_KEYS.slice(0, 4).some(key => area[key] !== undefined)) {
         throw new WorldDefinitionValidationError(`${label} cannot mix polygon and rectangle bounds`);
     }
-    const holes = area.holes === undefined ? [] : area.holes;
-    if (!Array.isArray(holes) || holes.length > 340) throw new WorldDefinitionValidationError(`${label}.holes must be an array of at most 340 rings`);
-    let vertices = 0;
-    const rings = [area.polygon, ...holes].map((ring, i) => {
-        const name = i ? `${label}.holes[${i - 1}]` : `${label}.polygon`;
-        if (!Array.isArray(ring) || ring.length < 3 || (vertices += ring.length) > 1024) {
-            throw new WorldDefinitionValidationError(`${name} needs at least three vertices and at most 1024 across all rings`);
+    const polygon = area.polygon;
+    if (!Array.isArray(polygon) || polygon.length < 3 || polygon.length > 1024) {
+        throw new WorldDefinitionValidationError(`${label}.polygon needs 3 to 1024 vertices`);
+    }
+    const points = polygon.map(point => {
+        if (!Array.isArray(point) || point.length !== 2 ||
+            !point.every(n => Number.isInteger(n) && n >= 0 && n <= 16384)) {
+            throw new WorldDefinitionValidationError(`${label}.polygon needs [x, y] corner pairs in 0..16384`);
         }
-        const points = ring.map(point => {
-            if (!Array.isArray(point) || point.length !== 2 ||
-                !point.every(n => Number.isInteger(n) && n >= 0 && n <= 16384)) {
-                throw new WorldDefinitionValidationError(`${name} needs [x, y] corner pairs in 0..16384`);
-            }
-            return point as number[];
-        });
-        const ys = points.map(p => p[1]);
-        return { boundary: new PolygonalBoundary(points), bottom: Math.min(...ys), top: Math.max(...ys) };
+        return point as number[];
     });
-    const [outer, ...excluded] = rings;
+    const boundary = new PolygonalBoundary(points);
+    const ys = points.map(p => p[1]);
+    const top = Math.max(...ys);
     const boxes: WorldZone[] = [];
     const last = new Map<string, WorldZone>();
-    for (let y = outer.bottom; y < outer.top; y++) {
-        const holesHere = excluded.flatMap(hole => hole.boundary.runs(y)).sort((a, b) => a[0] - b[0]);
-        const runs: [number, number][] = [];
-        let i = 0;
-        for (const [left, right] of outer.boundary.runs(y)) {
-            let start = left;
-            while (i < holesHere.length && holesHere[i][0] <= right) {
-                const [a, b] = holesHere[i];
-                if (a > start) runs.push([start, a - 1]);
-                start = Math.max(start, b + 1);
-                if (b > right) break;
-                i++;
-            }
-            if (start <= right) runs.push([start, right]);
-        }
-        for (const [minX, maxX] of runs) {
+    for (let y = Math.min(...ys); y < top; y++) {
+        for (const [minX, maxX] of boundary.runs(y)) {
             const key = minX + ":" + maxX;
             const previous = last.get(key);
             if (previous && previous.maxY === y - 1) previous.maxY = y;
@@ -222,7 +203,8 @@ function polygonBounds(value: unknown, label = "polygon"): WorldZone[] {
 
 export function parseWorldZone(value: unknown, label = "world zone"): WorldZone {
     const zone = object(value, label);
-    const parts = zone.polygon !== undefined || zone.holes !== undefined ? polygonBounds(zone, label) : undefined;
+    if (zone.holes !== undefined) throw new WorldDefinitionValidationError(`${label}.holes is unsupported`);
+    const parts = zone.polygon !== undefined ? polygonBounds(zone, label) : undefined;
     const bounded = !!parts || ZONE_BOUND_KEYS.some((key) => zone[key] !== undefined);
     const parsed: WorldZone = parts ? {
         minX: Math.min(...parts.map(p => p.minX)), maxX: Math.max(...parts.map(p => p.maxX)),

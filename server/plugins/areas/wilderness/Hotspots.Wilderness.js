@@ -1,7 +1,7 @@
 "use strict";
 
 // The Wilderness hotspots (hotspots.json): the places where Wilderness PvP happens. Each is
-// `{ id, x, y, radius, f2p? }`: a square or a polygon with optional holes, and whether a free-to-play world
+// `{ id, x, y, radius, f2p? }`: a square or a polygon, and whether a free-to-play world
 // has it. They are facts of the world: the PvP teleports list them, and the scripts that fight
 // there (plugins/bots) add their own settings by id. Nothing here knows about bots.
 

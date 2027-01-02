@@ -17,7 +17,7 @@
  *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
  *   participants!"; for the last one "Come on, we need another competitive participant!");
  * - a Competitive or High Stakes game starts as the last player it needs arrives. Casual (Wiki) waits 60 seconds from
- *   its fourth player for others to join, its wizard counting down overhead, and starts at once with 24 (data
+ *   its fourth player for others to join, and starts at once with 24; its wizard calls the last 30 overhead (data
  *   `countdown` of the mode);
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest

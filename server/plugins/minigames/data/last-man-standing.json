@@ -1250,21 +1250,15 @@
       "shout": "casual",
       "countdown": {
         "calls": {
-          "0": 60,
-          "8": 55,
-          "16": 50,
-          "24": 45,
-          "32": 40,
-          "40": 35,
-          "48": 30,
-          "57": 25,
-          "65": 20,
-          "73": 15,
-          "81": 10,
-          "89": 5
+          "50": 30,
+          "59": 25,
+          "67": 20,
+          "75": 15,
+          "83": 10,
+          "91": 5
         },
-        "starting": 97,
-        "start": 98
+        "starting": 99,
+        "start": 100
       }
     },
     {
@@ -1321,7 +1315,7 @@
     }
   ],
   "$modes": "Captured: Competitive's barrier at y 3639 (in to 3640, out to 3638), varbit br_mode_selected 1, the lobby overlay's '(n/24)'. Cache: Casual's barrier is on plane 1 at y 3638 and High Stakes' on plane 2 at y 3639, each with its own wizard. Wiki: Casual starts with 4 and gives no rewards; High Stakes costs 500,000 from the coffer, pays 7,500,000 and 2,500,000 to the reward chest and a free next game to 3rd-5th. The waiting areas: each room's floor inside its barrier (the collision's flood fill: the row beside the barrier, y 3639, is inside). Inferred: High Stakes' room matches Competitive's.",
-  "$countdown": "Casual: the seconds its wizard calls, by the ticks since it has had enough players. Wiki: 60 seconds since 13 June 2019 (30 before), at once with 24 players (Last Man Standing, Changes, and the update's news post), and a line every 5 seconds over the wizard's head (Transcript:Lisa). The maintainer's own rev 241 recording 20261026T161730, as they read it: 30 at tick 596, then 605, 613, 621, 629 and 637, and the game is starting at 645. Inferred: the calls from 60 to 35 come 8 ticks apart too, and the game starts the tick after its last line.",
+  "$countdown": "Casual: the seconds its wizard calls, by the ticks since it has had enough players. The wait is 60 seconds since 13 June 2019 (30 before), and nothing with 24 players (Wiki: Update:PvP Improvements and W45 Changes, oldid 11842807). The lines and who says them, overhead: Transcript:Wizard (Last Man Standing), oldid 15284181. The calls from 30 seconds on, with their spacing: the maintainer's own rev 241 recording 20261026T161730, as they read it (30 at tick 596, then 605, 613, 621, 629 and 637, starting at 645). Not called here: 60 to 35, which the Wiki's transcripts have as '[60 - 5x] seconds' and no recording we know of shows. Inferred: the game starts the tick after the last line, 60 seconds (100 ticks) after the count began.",
   "requirements": {
     "totalLevel": 750,
     "questPoints": 30,

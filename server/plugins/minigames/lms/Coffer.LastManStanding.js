@@ -85,7 +85,15 @@ function withdraw(player) {
   });
 }
 
+/** Before Lisa's introduction an empty coffer only asks for her: clicked, or emptied in its own menu. */
+function asksForLisa(player) {
+  if (Profile.coffer(player) > 0 || Profile.tutorialDone(player)) return false;
+  refuseBox(player, Common.message("cofferNeedsLisa"), null);
+  return true;
+}
+
 function menu(player) {
+  if (asksForLisa(player)) return;
   const stored = Profile.coffer(player);
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   if (stored <= 0) {
@@ -132,11 +140,8 @@ function box(player, line, done) {
 }
 
 function use({ player }) {
+  if (asksForLisa(player)) return true;
   const stored = Profile.coffer(player);
-  if (stored <= 0 && !Profile.tutorialDone(player)) {
-    refuseBox(player, Common.message("cofferNeedsLisa"), null);
-    return true;
-  }
   const canDeposit = player.getInventory().getAmount(coinId()) >= STEP;
   const amount = stored.toLocaleString("en-GB");
   const line = stored <= 0

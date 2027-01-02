@@ -31,7 +31,7 @@ in `server/plugins/minigames/lms/`, and its data in
 | Supply chest (`br_loadout_customiser`, 646) | See below |
 | Scoreboard (`br_scoreboard`, 395 in the chatbox) | "Wins: 1", "Kills: 5", "Games played: 8" |
 | Reward chest | "You have nothing to claim." |
-| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)". Before Lisa's introduction an empty coffer only answers "You must talk to Lisa before using the coffer." ([Wiki](https://oldschool.runescape.wiki/w/Transcript:Coffer_(Last_Man_Standing)), which has it for any use). *Ours:* one with coins in it opens all the same, as Lisa is closed on permanent Deadman and the coins could not come out there |
+| Coffer | "The coffer is empty. You need at least 1,000 coins to make a deposit." (no coins) / "The coffer is empty." then "Coffer (Empty)": Deposit money. / Cancel.; "How much do you wish to deposit? (500,000)"; varbit `br_coffer` in thousands; an amount goes down to whole thousands, also one above what is held (Wiki); "Coffer (500,000 coins)": Withdraw money. / Cancel.; "How much do you wish to withdraw? (500,000 coins)". Before Lisa's introduction an empty coffer only answers "You must talk to Lisa before using the coffer.", also once it is emptied in its own menu ([Wiki](https://oldschool.runescape.wiki/w/Transcript:Coffer_(Last_Man_Standing)?oldid=14444867), which has it for any use). *Ours:* one with coins in it opens all the same, as Lisa is closed on permanent Deadman and the coins could not come out there |
 
 ## Modes
 
@@ -59,18 +59,19 @@ in `server/plugins/minigames/lms/`, and its data in
 
 ### The Casual countdown
 
-With four players in its waiting area a Casual game is 60 seconds away, so that others can join (Wiki, Changes,
-[13 June 2019](https://oldschool.runescape.wiki/w/Update:PvP_Improvements_and_W45_Changes); 30 seconds before that). With
-24 it starts at once. Its wizard counts down overhead every 5 seconds
-([Transcript:Lisa](https://oldschool.runescape.wiki/w/Transcript:Lisa)): "A casual game will start in the next 60 seconds!"
-to "... 5 seconds!", then "A casual game is starting!". Only who has the wizard in view sees it, on the first floor;
-nothing comes in the chat box.
+With four players in its waiting area a Casual game is 60 seconds away, so that others can join (Wiki, news of
+[13 June 2019](https://oldschool.runescape.wiki/w/Update:PvP_Improvements_and_W45_Changes?oldid=11842807); 30 seconds before
+that). With 24 it starts at once. For the last 30 seconds its wizard, on the first floor, counts down overhead
+([Transcript:Wizard (Last Man Standing)](https://oldschool.runescape.wiki/w/Transcript:Wizard_(Last_Man_Standing)?oldid=15284181)):
+"A casual game will start in the next 30 seconds!", every 5 seconds to "... 5 seconds!", then "A casual game is starting!".
 
-- Ticks: in the maintainer's own recording (rev 241, world 559) 30 seconds is called at t596, then 25 to 5 at t605, t613,
-  t621, t629 and t637, and the start at t645. *Inferred:* the calls from 60 to 35 come 8 ticks apart too, and the players
-  are taken to the island the tick after the last line.
+- Ticks: the maintainer's own recording (rev 241, world 559), as they read it, has 30 seconds at t596, then 25 to 5 at
+  t605, t613, t621, t629 and t637, and the start at t645. *Inferred:* the players are taken to the island the tick after
+  the last line, 100 ticks after the fourth player counted.
+- Both transcripts (the wizard's and [Lisa's](https://oldschool.runescape.wiki/w/Transcript:Lisa?oldid=14353723)) write the
+  call as "[60 - 5x] seconds". No recording we know of has one before 30 seconds, so those are not called.
 - *Inferred:* with fewer than four left (one walked out, died or logged out) the countdown stops, the wizard calls for
-  another player, and the next fourth starts it from 60. With four still there it goes on. Who joins doesn't restart it.
+  another player, and the next fourth starts the 60 seconds again. With four still there it goes on. Who joins doesn't restart it.
 - A player whose death is under way isn't counted, in any mode, and isn't taken into a game that starts meanwhile.
 
 A waiting area can't be entered during combat with another player: until 16 ticks after their last attack, or while a hit is
@@ -193,7 +194,8 @@ In the competitive one all 23 deaths were kills by another player, and 13 player
 
 ## Not done yet
 
-- The Bank PIN at the coffer (rsprox.net 428 t1612-1621) and at Justine's shop ([Wiki](https://oldschool.runescape.wiki/w/Bank_PIN)).
+- The Bank PIN at the coffer (rsprox.net 428 t1612-1621) and at Justine's shop ([Wiki](https://oldschool.runescape.wiki/w/Bank_PIN?oldid=15375341)).
+- The Casual wizard's calls from 60 to 35 seconds, which the Wiki's transcripts have (see [the countdown](#the-casual-countdown)).
 - The Trinity Outpost safe zone: it was broadcast in one game, but its markers were never in view,
   so its centre is unknown. Desert Island uses the Mountain only.
 - Captured responses not reproduced exactly: the arrival's full sidebar refresh, and the moment the

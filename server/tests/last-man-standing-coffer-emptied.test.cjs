@@ -1,6 +1,6 @@
-// Run after `yarn build`: node --test tests/second-lms-part2.test.cjs
+// Run after `yarn build`: node --test tests/last-man-standing-coffer-emptied.test.cjs
 //
-// Second look at fix/last-man-standing-casual-countdown (46e700805f): a finding, so it fails there.
+// Last Man Standing's coffer, emptied in its own menu by a player without Lisa's introduction.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
@@ -8,8 +8,7 @@ const Lms = require("../plugins/minigames/lms/Common.LastManStanding");
 
 const HALL = [3141, 3636, 0];
 
-// "An empty coffer asks for Lisa's introduction first": it does when it is clicked, but the menu that comes back after the last coins
-// were withdrawn is the empty coffer's, and it takes a deposit.
+// The coins come out, and then the coffer is an empty one: it asks for Lisa (Wiki) instead of offering a deposit.
 for (const deadman of [false, true]) {
   test(`before Lisa's introduction a coffer emptied in its own menu takes no new deposit${deadman ? " (permanent Deadman)" : ""}`, async (t) => {
     const core = await boot();
@@ -39,5 +38,6 @@ for (const deadman of [false, true]) {
       await s.ticks(2);
     }
     assert.deepEqual(held(), [7000, 0], "an empty coffer takes nothing before the introduction");
+    assert.equal(read.getDialog()?.text, "You must talk to Lisa before using the coffer.");
   });
 }

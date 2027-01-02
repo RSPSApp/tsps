@@ -415,6 +415,7 @@ test("before Lisa's introduction a coffer with coins in it takes and gives them 
   assert.deepEqual([f.coins(), f.coffer()], [0, 7000]);
   await f.chooseAtCoffer("Withdraw money.");
   f.write.countDialog(7000);
-  await f.until(() => f.options(), "the menu comes back");
-  assert.deepEqual([f.coins(), f.coffer(), briefed(f)], [7000, 0, 0]);
+  await f.until(() => f.coffer() === 0, "the coins come out");
+  await f.until(() => f.box() === "You must talk to Lisa before using the coffer.", "empty, it asks for Lisa");
+  assert.deepEqual([f.coins(), f.coffer(), briefed(f), f.options()], [7000, 0, 0, null]);
 });

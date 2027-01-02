@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/last-man-standing-countdown.test.cjs
 //
-// Casual's countdown, played with client clicks in a headless world (helpers/scenario.cjs). Wiki (Last Man Standing, Changes, 6 and 13 June
-// 2019; Transcript:Lisa): 60 seconds from the fourth player, a line over the wizard's head every 5, at once with 24 players. The ticks of the
-// last 30 seconds are those of the maintainer's own recording 20261026T161730 (596, 605, 613, 621, 629, 637, 645).
+// Casual's wait and countdown, played with client clicks in a headless world (helpers/scenario.cjs). Wiki (news of 6 and 13 June 2019;
+// Transcript:Wizard (Last Man Standing)): 60 seconds from the fourth player, at once with 24, lines over the wizard's head. The calls, from
+// 30 seconds on, and their ticks are those of the maintainer's own recording 20261026T161730 (596, 605, 613, 621, 629, 637, 645).
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
@@ -13,12 +13,14 @@ const Match = require("../plugins/minigames/lms/Match.LastManStanding");
 const LUMBRIDGE = [3222, 3218, 0];
 const RESPAWN = LUMBRIDGE;
 const CASUAL = "br_casual_entrance";
-const FIRST = "A casual game will start in the next 60 seconds!";
+const FIRST = "A casual game will start in the next 30 seconds!";
 const LAST = "A casual game is starting!";
 /** Each line by its tick, from the first. */
-const LINES = [[0, 60], [8, 55], [16, 50], [24, 45], [32, 40], [40, 35], [48, 30], [57, 25], [65, 20], [73, 15], [81, 10], [89, 5]]
-  .map(([tick, seconds]) => [tick, `A casual game will start in the next ${seconds} seconds!`]).concat([[97, LAST]]);
-const START = 98;
+const LINES = [[0, 30], [9, 25], [17, 20], [25, 15], [33, 10], [41, 5]]
+  .map(([tick, seconds]) => [tick, `A casual game will start in the next ${seconds} seconds!`]).concat([[49, LAST]]);
+/** The wait, 60 seconds, and the tick of it that the first line comes on. */
+const START = 100;
+const CALLED = 50;
 /** The lobby's tick comes before the players' steps, so it sees who stepped in a tick later. */
 const SEEN = 1;
 /** The world's tick: its clock goes by the ticks stepped (helpers/scenario.cjs). */
@@ -68,7 +70,7 @@ async function floor(t) {
     for (let n = 0; n < count; n++) { const s = await f.visitor(); await f.enter(s); all.push(s); }
     return all;
   };
-  /** The lines from the last "60 seconds" on, by their tick from it. */
+  /** The lines from the last "30 seconds" on, by their tick from it. */
   f.lines = () => {
     const from = f.said.findLastIndex(([, text]) => text === FIRST);
     return from < 0 ? [] : f.said.slice(from).map(([tick, text]) => [tick - f.said[from][0], text]);
@@ -79,7 +81,7 @@ async function floor(t) {
 const coinsFor = (f, s, amount) => s.player.getInventory().add(new f.core.Item(f.core.ItemIdentifiers.COINS, amount));
 const coins = (f, s) => s.player.getInventory().getAmount(f.core.ItemIdentifiers.COINS);
 
-test("the fourth player starts 60 seconds: each line on its tick, over the wizard's head only, then the game", async (t) => {
+test("the fourth player starts 60 seconds: the last 30 are called, each line on its tick, over the wizard's head only, then the game", async (t) => {
   const f = await floor(t);
   const three = await f.queue(3);
   assert.deepEqual(f.counts(), [], "three are too few");
@@ -88,7 +90,7 @@ test("the fourth player starts 60 seconds: each line on its tick, over the wizar
   const began = now();
   await f.until(() => f.plays(fourth), "the game");
   assert.deepEqual(f.lines(), LINES);
-  assert.equal(f.counts()[0][0] - began, SEEN, "counted from the fourth");
+  assert.equal(f.counts()[0][0] - began, SEEN + CALLED, "nothing is called in the first 30 seconds");
   assert.equal(now() - began, SEEN + START);
   assert.deepEqual([...three, fourth].map(f.plays), [true, true, true, true]);
   for (const s of f.people) assert.equal(s.sdk.client.read.getChat().some((entry) => /casual game/.test(entry.text ?? entry.message)), false, "not in the chat box");
@@ -99,7 +101,7 @@ test("the fourth player starts 60 seconds: each line on its tick, over the wizar
 test("who joins during the countdown plays too, and does not start it again", async (t) => {
   const f = await floor(t);
   await f.queue(4);
-  await f.ticks(50);
+  await f.ticks(70);
   const fifth = await f.visitor();
   await f.enter(fifth);
   await f.until(() => f.plays(fifth), "the game");
@@ -111,7 +113,7 @@ test("who joins during the countdown plays too, and does not start it again", as
 test("one of four walks out: the countdown stops, the wizard calls for another, and the next fourth gets the whole 60 seconds", async (t) => {
   const f = await floor(t);
   const four = await f.queue(4);
-  await f.until(() => f.lines().length === 4, "45 seconds");
+  await f.until(() => f.lines().length === 4, "15 seconds");
   coinsFor(f, four[3], 5);
   await f.leave(four[3]);
   const before = f.counts().length;
@@ -139,7 +141,7 @@ test("one of five walks out: four are enough, and the countdown goes on", async 
 /** Kills a waiting player as a hit does. */
 const kill = (s) => { s.player.setHitpoints(0); s.player.appendDeath(); };
 
-for (const at of [20, 88, 92, 95, 98]) {
+for (const at of [20, 88, 94, 97, START]) {
   test(`a death ${at} ticks into the countdown stops it: back in Lumbridge with their own things, and no game for three`, async (t) => {
     const f = await floor(t);
     const three = await f.queue(3);
@@ -183,7 +185,7 @@ test("the same in a mode without a countdown: who is dying as the last player co
 test("a player who leaves the world stops the countdown", async (t) => {
   const f = await floor(t);
   const four = await f.queue(4);
-  await f.ticks(30);
+  await f.ticks(70);
   four[3].player.requestLogout();
   await f.until(() => !four[3].player.isRegistered(), "logged out", 30);
   const before = f.counts().length;
@@ -218,4 +220,20 @@ test("twenty-four start at once, and a twenty-fifth waits on", async (t) => {
   const said = f.counts().length;
   await f.ticks(START);
   assert.equal(f.counts().length, said, "one alone counts nothing down");
+});
+
+test("twenty-four with one of them dying are not full: the wait goes on", async (t) => {
+  const f = await floor(t);
+  const people = [];
+  for (let n = 0; n < 24; n++) people.push(await f.visitor());
+  const inside = Lms.data.modes.find((mode) => mode.key === "casual").waiting;
+  const go = (s) => s.player.moveTo(new f.core.Location(inside[0], inside[1], 1));
+  people.slice(0, 23).forEach(go);
+  await f.ticks(5);
+  kill(people[0]);
+  go(people[23]);
+  await f.ticks(15);
+  assert.equal(people.filter(f.plays).length, 0);
+  await f.until(() => f.plays(people[23]), "the game at the end of the wait");
+  assert.deepEqual([people.filter(f.plays).length, f.lines()], [23, LINES]);
 });

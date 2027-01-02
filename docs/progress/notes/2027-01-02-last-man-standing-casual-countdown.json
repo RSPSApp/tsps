@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Last Man Standing",
-  "note": "2027-01-02, branch fix/last-man-standing-casual-countdown: a Casual game starts 60 seconds after its fourth player instead of at once, its wizard counting down overhead every 5 seconds, and at once with 24 players (Wiki: Last Man Standing, Changes, 6 and 13 June 2019; Transcript:Lisa). The ticks of the last 30 seconds are the maintainer's reading of their recording 20261026T161730 (t596-645), which we did not read. Fewer than four left stops it (inferred). In every mode a player whose death is under way is no longer counted or taken into a game: main left them on the island without being in the game. Before Lisa's introduction an empty coffer answers 'You must talk to Lisa before using the coffer.' (Wiki: Transcript:Coffer (Last Man Standing)); one with coins in it still opens, so that nothing is stuck where Lisa is closed. Verified by server/tests/last-man-standing-countdown.test.cjs, last-man-standing-lobby.test.cjs and last-man-standing-coffer-deadman.test.cjs. Not done: the Bank PIN at the coffer and at Justine's shop, selling rewards back, Justine's Talk-to. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/last-man-standing-casual-countdown: a Casual game starts 60 seconds after its fourth player instead of at once, and at once with 24 players (Wiki: the news of 6 and 13 June 2019). Its wizard counts down the last 30 seconds overhead, every 5 (Wiki: Transcript:Wizard (Last Man Standing)). The ticks of these calls are the maintainer's reading of their recording 20261026T161730 (t596-645), which we did not read. Fewer than four left stops it (inferred). In every mode a player whose death is under way is no longer counted or taken into a game: main left them on the island without being in the game. Before Lisa's introduction an empty coffer answers 'You must talk to Lisa before using the coffer.' (Wiki: Transcript:Coffer (Last Man Standing)); so does one emptied in its own menu, and one with coins in it still opens, so that nothing is stuck where Lisa is closed. Verified by server/tests/last-man-standing-countdown.test.cjs, last-man-standing-lobby.test.cjs, last-man-standing-coffer-deadman.test.cjs and last-man-standing-coffer-emptied.test.cjs. Not done: the calls from 60 to 35 seconds, which both transcripts have as '[60 - 5x] seconds' and no recording we know of shows; the Bank PIN at the coffer and at Justine's shop, selling rewards back, Justine's Talk-to. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/last-man-standing-countdown.test.cjs"
   ],
@@ -17,13 +17,13 @@
             "worldActivity": "normal world 559",
             "qualifiesForTargetMode": true,
             "covered": [
-              "As the maintainer read it (we did not): the casual wizard calls 30 seconds at t596, then 25, 20, 15, 10 and 5 at t605, t613, t621, t629 and t637, and \"A casual game is starting!\" at t645."
+              "As the maintainer read it (we did not): the Casual countdown has 30 seconds at t596, then 25, 20, 15, 10 and 5 at t605, t613, t621, t629 and t637, and \"A casual game is starting!\" at t645."
             ]
           }
         ],
-        "notes": "The Casual countdown follows the Wiki (60 seconds, at once with 24 players) and, for its last 30 seconds, the ticks the maintainer read.",
+        "notes": "The wait before a Casual game follows the Wiki (60 seconds, at once with 24 players); the calls are those of the maintainer's recording, from 30 seconds on at the ticks they read.",
         "uncovered": [
-          "The Casual countdown from 60 to 35 seconds, what stops it, and the tick the players are taken to the island: no public recording found. The seven public recordings with the casual wizard in view (rsprox.net 786, 746, 1542, 2319, 2320, 2321 and 2322) have no line from it."
+          "Whether the Casual wizard calls anything from 60 to 35 seconds (Wiki: \"[60 - 5x] seconds\"), what stops the countdown, and the tick the players are taken to the island: no public recording found. The seven public recordings with the casual wizard in view (rsprox.net 786, 746, 1542, 2319, 2320, 2321 and 2322) have no line from it."
         ]
       }
     ]

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import "./register-render-assets";
 import { EntityOverlayManager } from "../game/highlights/EntityOverlayManager";
-import { locHighlightKey, ModelHighlightManager } from "../game/highlights/ModelHighlightManager";
+import { highlightOutlineWidth, locHighlightKey, ModelHighlightManager } from "../game/highlights/ModelHighlightManager";
 import { getTransmitCycles } from "../game/TransmitCycles";
 import { WidgetTransmitProcessor } from "../game/widgets/WidgetTransmitProcessor";
 import { startTapHighlight, showTapLabelFor } from "../render/render/interact/tapHighlight";
@@ -37,10 +37,10 @@ const run = (id: number, args: number[] = []) => { client.cs2Vm.run(vm.context.l
 
 const NPC = { kind: "npc", serverId: 41, npcTypeId: 3106, ecsId: 1, plane: 0 };
 const cases = [
-    { name: "npc", type: MenuTargetType.NPC, target: NPC, store: highlights.npc, key: 41, color: 0xc0c000 },
-    { name: "loc", type: MenuTargetType.LOC, target: { kind: "loc", locId: 1276, ...TILE }, store: highlights.loc, key: locHighlightKey(1276, PACKED), color: 0x00c0c0 },
-    { name: "item", type: MenuTargetType.OBJ, target: { kind: "item", itemId: 526, quantity: 1, ...TILE }, store: highlights.obj, key: locHighlightKey(526, PACKED), color: 0xc06030 },
-    { name: "player", type: MenuTargetType.PLAYER, target: undefined, store: highlights.player, key: "Zezima", color: 0xc0c0c0 },
+    { name: "npc", type: MenuTargetType.NPC, target: NPC, store: highlights.npc, key: 41, color: 0xdcdc00 },
+    { name: "loc", type: MenuTargetType.LOC, target: { kind: "loc", locId: 1276, ...TILE }, store: highlights.loc, key: locHighlightKey(1276, PACKED), color: 0x00dcdc },
+    { name: "item", type: MenuTargetType.OBJ, target: { kind: "item", itemId: 526, quantity: 1, ...TILE }, store: highlights.obj, key: locHighlightKey(526, PACKED), color: 0xdc6e37 },
+    { name: "player", type: MenuTargetType.PLAYER, target: undefined, store: highlights.player, key: "Zezima", color: 0xdcdcdc },
 ] as any[];
 const tap = (row: any) => {
     target = row.target;
@@ -70,7 +70,7 @@ for (const row of cases) {
     assert.equal(style.feather, 0, `${row.name} has a hard edge`);
 }
 
-// The pulse runs on the overlay's own timer: 2 to 4 to 2 pixels wide, solid in the middle, over after 17 cycles.
+// The pulse runs on the overlay's own timer: the script's width goes 2 to 4 to 2, over after 17 cycles.
 for (const row of cases) {
     tap(row);
     const seen: { width: number; alpha: number }[] = [];
@@ -84,7 +84,10 @@ for (const row of cases) {
     assert.equal(seen.length, 17, `${row.name} stays for 340 ms`);
     assert.equal(row.store.revision, revision, `${row.name}: a new width is no reason to search the map again`);
     assert.equal(Math.max(...seen.map((style) => style.width)), 4, `${row.name} widens`);
-    assert.equal(Math.max(...seen.map((style) => style.alpha)), 1, `${row.name} turns solid`);
+    assert.ok(seen.every((style) => style.alpha === 1), `${row.name} is solid throughout`);
+    const drawn = (pixelRatio: number) => [...new Set(seen.map((style) => highlightOutlineWidth(style as any, pixelRatio)))];
+    assert.deepEqual(drawn(3), [4, 5.5, 7], `${row.name}: as wide as in the recording`);
+    assert.ok(drawn(2).every((width, i) => Math.abs(width - [4, 5.5, 7][i] * 2 / 3) < 1e-9), "and the same size on another screen");
     timers.processWidgetTimers();
     ok();
     assert.equal(lit(row), false, `${row.name} is over`);

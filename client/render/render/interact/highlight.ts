@@ -200,7 +200,7 @@ import {
 } from "./highlightItem";
 
 import { baseNpcTypeId } from "../../../custom/npcs/NpcModelOverrideRegistry";
-import { locHighlightKey, type ModelHighlightStyle } from "../../../game/highlights/ModelHighlightManager";
+import { highlightOutlineWidth, locHighlightKey, type ModelHighlightStyle } from "../../../game/highlights/ModelHighlightManager";
 import { locMap } from "./highlight2";
 import { buildCosmeticNpcModelHighlightTriangles, isCosmeticNpcHighlightTargetStillPresent } from "./highlightCosmeticNpc";
 import type { LocOutline, NpcOutline } from "../../../game/plugins/ClientPluginManager";
@@ -210,6 +210,12 @@ const nativeLocOutlines = new WeakMap<Int32Array, {
     revision: string;
     locs: { loc: LocOutline["loc"]; key: string }[];
 }>();
+
+/** A cache script's highlight with the width it is drawn at on this canvas. */
+function drawnStyle(host: WebGLOsrsRendererHost, style: ModelHighlightStyle): ModelHighlightStyle {
+    const { width } = getCanvasCssSize(host.canvas);
+    return { ...style, width: highlightOutlineWidth(style, width > 0 ? host.app.width / width : 1) };
+}
 
 function modelLocOutlines(host: WebGLOsrsRendererHost): LocOutline[] {
     const { loc, locType } = host.osrsClient.modelHighlightManager;
@@ -251,7 +257,7 @@ function modelLocOutlines(host: WebGLOsrsRendererHost): LocOutline[] {
         for (const { loc: placed, key } of cached.locs) {
             const style = loc.styleFor(key) ?? locType.styleFor(placed.id);
             if (style && host.getPreferredMapForWorldTile(placed.tileX, placed.tileY) === map) {
-                out.push({ loc: placed, ...style });
+                out.push({ loc: placed, ...drawnStyle(host, style) });
             }
         }
     }
@@ -276,7 +282,8 @@ function modelNpcOutlines(host: WebGLOsrsRendererHost): NpcOutline[] {
         const groupKey = npcHighlightGroupKey(type, varManager);
         const style = npcHighlightStyleFor(host.osrsClient, serverId, typeId, groupKey);
         if (style && highlightDrawsOutline(style)) {
-            out.push({ ecsId, serverId, color: style.color, alpha: style.alpha, width: style.width, feather: style.feather });
+            const { color, alpha, width, feather } = drawnStyle(host, style);
+            out.push({ ecsId, serverId, color, alpha, width, feather });
         }
     });
     return out;
@@ -287,7 +294,7 @@ function modelPlayerAndItemTargets(host: WebGLOsrsRendererHost): InteractHighlig
     const { modelHighlightManager: { player, obj }, playerEcs } = host.osrsClient;
     const out: InteractHighlightDrawTarget[] = [];
     const add = (points: Points | undefined, style: ModelHighlightStyle, worldEntityTransform?: Float32Array) => {
-        const look = points && points.length >= 3 ? outlineLook(host, style, points, worldEntityTransform) : undefined;
+        const look = points && points.length >= 3 ? outlineLook(host, drawnStyle(host, style), points, worldEntityTransform) : undefined;
         if (look) out.push({ trianglePoints: points, color: style.color, alpha: style.alpha, ...look, worldEntityTransform });
     };
     if (player.active) {

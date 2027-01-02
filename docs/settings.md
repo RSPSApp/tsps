@@ -758,14 +758,14 @@ The rows sit on varp 4503. The cache's own scripts apply them in the client: a c
 
 On the mobile client, an option chosen on something in the scene outlines it for 340 ms. The client starts the cache script for it (`client/render/render/interact/tapHighlight.ts`); the script checks the setting and the client type.
 
-| Trigger | Script | On | Colour |
+| Trigger | Script | On | The script's colour |
 | --- | --- | --- | --- |
 | 78 | 5957 | scenery | `0x00C0C0` |
 | 79 | 5958 | a ground item | `0xC06030` |
 | 80 | 5956 | an NPC | `0xC0C000` |
 | 81 | 5959 | a player | `0xC0C0C0` |
 
-- Each marks its target in highlight slot 4 and hangs a timer (5962, 5963) on an overlay it makes with op 7203. The timer takes the outline from 2 to 4 pixels wide and back in 17 cycles. Script 5949 sets the style with flag 512, which we read as: the opacity is a transparency from 0 to 255. A recording of the live mobile client (an NPC, 2 January 2027) has the outline solid at its widest, with a hard edge.
+- Each marks its target in highlight slot 4 and hangs a timer (5962, 5963) on an overlay it makes with op 7203. The timer takes the outline's width from 2 to 4 and back in 17 cycles. Script 5949 sets the style, with flag 512. How that is drawn is measured in a recording of the live mobile client (two taps on an NPC, 2 January 2027, a phone with 3 pixels to a point): solid throughout, whatever opacity the script gives; a hard edge about 4, 5.5 and 7 pixels wide for 2, 3 and 4; and brighter than the script's colour, 220 for 192. Ours: the same size on screens with other pixel ratios, and the same brightening for the other three colours.
 - Script 5965 picks what a tap shows (`setfeedbacksprite`): sprite 4351 with the setting on, 1625 with it off. Both are a yellow circle that grows from the tap for 20 frames of 20 ms while it fades. Only 1625 has the red one for an action, so with the setting on an action shows the outline alone. On desktop it stays the cross (299).
 - A tap's action is named beside it ("Talk-to Arthur", `setfeedbackshowpopuptext`): whole for 400 ms, then fading to half by 800 ms, and gone (`client/ui/TapLabel.ts`, from the same recording). Ours: where it is next to the finger, and that an option chosen in the minimenu has none.
 - Not seen live yet: the outline on scenery, ground items and players. It follows the scripts.

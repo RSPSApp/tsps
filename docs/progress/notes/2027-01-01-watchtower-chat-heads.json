@@ -1,6 +1,6 @@
 {
   "item": "Quests/Watchtower",
-  "note": "2027-01-01: Chat heads. 188 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 171 of them. A line no recording shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
+  "note": "2027-01-01: Chat heads. 189 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 172 of them. A line no recording shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/watchtower/ChatHeads.Watchtower.js",
     "server/tests/watchtower-chat-heads.test.cjs"
@@ -75,7 +75,7 @@
             "worldActivity": "normal world 661",
             "qualifiesForTargetMode": true,
             "covered": [
-              "t364, t692-775: the same heads for the enclave guard, the last talk and the lever."
+              "t364-501, t692-775: the same heads for the enclave guard, the shamans, the last talk and the lever.","t556: the Rock of Dalgroth mined again."
             ]
           }
         ],

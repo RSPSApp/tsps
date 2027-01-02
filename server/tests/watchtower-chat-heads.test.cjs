@@ -15,7 +15,7 @@ const WIZARD = 4397, TOP_FLOOR = [2548, 3116, 2];
 const bits = (...set) => ({ [BITS]: set.reduce((all, bit) => all | (1 << bit), 0) });
 const varbits = (...ids) => ({ [VARBITS]: Object.fromEntries(ids.map((id) => [id, 1])) });
 const talkTo = (npcId, at) => ({ at, start: (f) => h.talk(f, h.spawn(f, npcId, [at[0] + 1, at[1], at[2]])) });
-const open = (id, at, object) => ({ at, start: (f) => h.clickObject(f, id, object) });
+const open = (id, at, object, op) => ({ at, start: (f) => h.clickObject(f, id, object, op) });
 const wizard = talkTo(WIZARD, TOP_FLOOR);
 const use = (npcId, at, item) => ({ at, start: async (f) => {
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
@@ -109,6 +109,8 @@ const TALKS = [
   // t8038, 8076, 8210, 8252, 8299 / t18552, 18577, 18604, 18641, 18668
   shaman(0, "That's one destroyed..."), shaman(1, "That's the second one gone..."), shaman(2, "That's the third one dealt with..."),
   shaman(3, "There goes the fourth..."), shaman(4, "That's five! Only one more left now..."),
+  // 6b87f4f9a07440109b34a2a519bc0eb6 t556
+  ["the Rock of Dalgroth mined again", open(2816, [2590, 9448, 0], [2590, 9449], 2), 10, [], [576], { items: ["CRYSTAL_4", "RUNE_PICKAXE"], attributes: varbits(...SHAMANS, 3124) }],
   // t8527-8546 / t18870-18883
   ["all the crystals", wizard, 10, [], [567, 567, 567, 568, 568],
     { items: ["CRYSTAL", "CRYSTAL_2", "CRYSTAL_3", "CRYSTAL_4"], attributes: varbits(...SHAMANS) }],

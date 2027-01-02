@@ -107,7 +107,7 @@ delay. It does not follow map readiness.
 - A logout while the bribed guard is away gives the rabbit back; he is at his post on login.
 - Where the King's Messenger won't come: instances, the Wilderness and combat. The Wiki's Changes (8 December
   2016) say some places were excluded without naming them. He comes again 50 ticks after his chat is closed early.
-- A shot cut short by death or a teleport: once fired it counts (stage 12), before that a loaded bomb is returned, also to a player who carries another.
+- A shot cut short by death or a teleport: once fired it counts (stage 12), before that a loaded bomb is returned, also to a player who carries another. A save made meanwhile has the bomb until stage 12.
 - The king's last line closed by walking off or a logout still completes the quest.
 - A teleport, a death or a forced move takes the player out of any talk, and so does another chatbox, a window, a make
   menu or a prompt over it: what was still open leads to nothing. On the king's last line the letter is gone by then

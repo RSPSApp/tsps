@@ -242,9 +242,12 @@ function register(api, common, talk) {
   settleAtShutdown(api, settleShot);
 
   // A save made in that window (a server stop) has the rabbit with the player: the login finds the guard back then too.
+  // One made during the shot has the loaded bomb until the tent has burnt: an autosave is all a killed server leaves.
   api.onCustomEvent("persistence:window-items", ({ player, items }) => {
+    if (stage(player) !== STAGE.BOOK) return;
     const token = away.get(player);
-    if (token && stage(player) === STAGE.BOOK) items.push(new api.core.Item(token.rabbit, 1));
+    if (token) items.push(new api.core.Item(token.rabbit, 1));
+    if (firing.get(player)?.loaded) items.push(new api.core.Item(ITEM.BOMB_FUSED, 1));
   });
 
   return { fire, tentScene, bribed, TILE, PATHS, GUARD_AWAY_TICKS };

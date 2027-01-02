@@ -174,6 +174,65 @@ test("a seed dropped while it is being planted grows no tree, and stays one seed
   }
 });
 
+test("a logout or a lost connection at any tick leaves no loc and no NPC of the player's behind, and the tree is saved as it has grown", async (t) => {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const axe = core.ItemIdentifiers.RUNE_AXE, wood = (id) => ({ [FORM]: id, [TILE]: (SOIL[0] << 14) | SOIL[1] });
+  const standing = (id, pack) => { const f = actor(t, { stage: STAGE.SOURCE_WATER, at: AT_SOIL, pack, attributes: wood(id) }); sapling(f); return f; };
+  const pole = async (stage, on = -1) => {
+    const f = actor(t, { stage });
+    await usePole(f);
+    f.at = async (tick) => { if (tick === on) await goOn(f); };
+    return f;
+  };
+  // Each scene: how it starts, and the forms its tree may be saved as.
+  const scenes = {
+    watering: [async () => { const f = planted(t, [[4, ITEM.BLESSED_BOWL_PURE]]); await water(f); return f; }, [LOC.YOMMI_ADULT]],
+    planting: [async () => {
+      const f = actor(t, { stage: STAGE.SOURCE_WATER, at: AT_SOIL, pack: [[0, ITEM.YOMMI_SEEDS_GERMINATED], [1, ITEM.BLESSED_BOWL_PURE]] });
+      Math.random = () => 0;
+      await use(f, ITEM.YOMMI_SEEDS_GERMINATED, 0, LOC.FERTILE_SOIL, SOIL);
+      until(f, () => form(f), "planted");
+      Math.random = random;
+      return f;
+    }, [0, LOC.YOMMI_SAPLING]],
+    felling: [async () => {
+      const f = standing(LOC.YOMMI_ADULT, [[0, axe]]), lines = f.messages.length;
+      await use(f, axe, 0, LOC.YOMMI_ADULT, SOIL);
+      until(f, () => f.messages.slice(lines).some((m) => m.text.startsWith("You prepare to chop")), "the felling");
+      return f;
+    }, [LOC.YOMMI_ADULT, LOC.YOMMI_FELLED]],
+    lifting: [async () => {
+      const f = standing(LOC.YOMMI_TOTEM, []), lines = f.messages.length;
+      await send(f, { type: "object_option", id: LOC.YOMMI_TOTEM, x: SOIL[0], y: SOIL[1], clickType: 1 });
+      until(f, () => f.messages.slice(lines).some((m) => m.text.startsWith("This totem pole looks very heavy")), "the lift");
+      return f;
+    }, [LOC.YOMMI_TOTEM, LOC.DAMAGED_EARTH]],
+    "the box before the fight": [() => pole(STAGE.TOTEM), [0]],
+    "the demon's coming": [() => pole(STAGE.TOTEM, 2), [0]],
+    "the box after the fight": [() => pole(STAGE.DEMON_FINAL), [0]],
+    "the box continued at once": [() => pole(STAGE.DEMON_FINAL, 0), [0]],
+    "Gujuo's coming": [() => pole(STAGE.DEMON_FINAL, 2), [0]],
+  };
+  const exits = { "a logout": (f) => core.World.deregister(f.player), "a lost connection": (f) => f.connection.cleanup("socket_close") };
+  const left = [];
+  for (const [scene, [start, forms]] of Object.entries(scenes)) for (const [how, leave] of Object.entries(exits)) for (let at = 0; at <= 7; at++) {
+    const f = await start();
+    for (let tick = 0; tick < at; tick++) { await f.at?.(tick); go(f); }
+    leave(f);
+    left.push({ f, what: `${scene}, ${how} at +${at}`, scene, forms });
+  }
+  go(left[0].f, 120);
+  const held = {};
+  for (const { f, what, scene, forms } of left) {
+    assert.equal(f.player.isRegistered(), false, `${what}: gone`);
+    assert.ok(forms.includes(form(f)), `${what}: saved as ${form(f)}`);
+    const own = core.World.getObjects().filter((object) => object.getOwner() === f.player).length + core.NPC.ownedBy(f.player).length;
+    if (own) held[scene] = (held[scene] ?? 0) + own;
+  }
+  assert.deepEqual(held, {});
+});
+
 // ---- the pole replaced ---------------------------------------------------------------------------------------------
 
 test("the pole's box continued: stage 40, the totem, busy and Gujuo in that tick, and he comes up and speaks (e3c9 t2753-2762, fa74 t8247-8263)", async (t) => {

@@ -142,6 +142,8 @@ function register(api, common) {
     }
     common.setAttr(player, YOMMI_FORM_ATTRIBUTE, id);
     common.setAttr(player, YOMMI_TILE_ATTRIBUTE, (tile[0] << 14) | tile[1]);
+    // A tree cut short by a logout is saved only: the player's own locs have been taken down by then, and none may follow.
+    if (player.isLoggingOut()) return;
     ownLocs.show(player, id, tile);
     const next = id === LOC.DAMAGED_EARTH ? 0 : ROTS.get(id);
     const ticks = id === LOC.DAMAGED_EARTH ? heal : TICKS.ROT;

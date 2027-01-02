@@ -1,4 +1,4 @@
-// Run after `yarn build`: node --test tests/darkness-of-hallowvale-vyrewatch-second-look.test.cjs
+// Run after `yarn build`: node --test tests/darkness-of-hallowvale-vyrewatch-escape-and-clicks.test.cjs
 //
 // Darkness of Hallowvale, a vyrewatch's stop: the longest escape, and an object clicked on the question. The places and ticks
 // are the recordings' own; clicks are client bytes.

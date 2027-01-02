@@ -142,7 +142,7 @@ test("712c716e t1613-1660: three clicks on a door get 'what's the rush?', the fo
   assert.deepEqual(at(f), [3623, 3224, 0], "nobody has moved");
 });
 
-test("with no way to the vyre's side the player stays and it comes to theirs, as before the walk was added (not recorded)", async (t) => {
+test("with no way to the vyre's side the player stays and it comes to theirs just before the bite (not recorded)", async (t) => {
   const where = [3607, 3231, 0];
   const f = stopped(t, { stage: STAGE.COMPLETE, where, vyre: [3607, 3228, 0] });
   toMenu(f);

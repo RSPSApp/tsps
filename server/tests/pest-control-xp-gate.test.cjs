@@ -2,6 +2,7 @@
 // A Pest Control XP reward spent its points before addExperience, so an XP gate (the side journal's
 // combat-XP lock) dropped the XP and the points were gone. Every plugin loaded with the world's opt-in
 // CustomCharacterSummary on (it installs that lock), a real Player.
+require("./helpers/with-hub-plugins.cjs")("interface/CustomCharacterSummary");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");

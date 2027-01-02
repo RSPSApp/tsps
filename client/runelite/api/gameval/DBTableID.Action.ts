@@ -1,0 +1,40 @@
+// Generated from RuneLite gameval DBTableID.java (runelite-parent-1.13.10). Do not edit.
+// Regenerate with: client/node_modules/.bin/tsx scripts/gen-gameval.ts
+
+export const ID = 118;
+export const COL_ACTION_NAME = 0;
+export const COL_ACTION_DESC = 1;
+export const COL_ACTION_DISPLAY_GRAPHIC = 2;
+export const COL_ACTION_DISPLAY_OBJECT = 3;
+export const COL_ACTION_DISPLAY_DESC = 4;
+export const COL_ACTION_DISPLAY_SHOW_DERIVED_DESC = 5;
+export const COL_CUSTOM_TRACKING = 8;
+export const COL_BOSS_KILL = 9;
+export const COL_BOSS_KILL_CATEGORY = 10;
+export const COL_BOSS_KILL_EXTRAS = 11;
+export const COL_NPC_KILL = 12;
+export const COL_NPC_KILL_CATEGORY = 13;
+export const COL_NPC_KILL_SLAYER_CATEGORY = 14;
+export const COL_EQUIP_ITEM = 15;
+export const COL_TOTAL_LEVEL = 16;
+export const COL_LEVEL = 17;
+export const COL_COLLECTION_GENERIC = 18;
+export const COL_COLLECTION_SPECIFIC = 19;
+export const COL_LOOT_DROP = 20;
+export const COL_LOOT_DROP_SPECIFIC_NPC = 21;
+export const COL_QUEST = 22;
+export const COL_MINE_ORE = 23;
+export const COL_CATCH_FISH = 24;
+export const COL_HUNTER = 25;
+export const COL_POH_BUILD = 26;
+export const COL_POH_SET_PORTAL = 27;
+export const COL_CREATE_ITEM = 28;
+export const COL_CHOP_LOGS = 29;
+export const COL_LEAGUES_TASK = 30;
+export const COL_CHILD_ACTION = 31;
+export const COL_ACTION_DIFFICULTY = 32;
+export const COL_LEAGUE_TRACKING_ID = 33;
+export const COL_IN_CURRENT_LEAGUE = 34;
+export const COL_CATEGORY = 35;
+export const COL_TASK_AREA = 36;
+export * as Row from "./DBTableID.Action.Row";

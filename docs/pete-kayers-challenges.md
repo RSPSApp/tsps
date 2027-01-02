@@ -325,7 +325,7 @@ needs poison or venom, which nothing in the challenges gives.
 | Ancient fabric (`pvptut_fabric`) | Used on an imbued Saradomin, Zamorak or Guthix cape: the imbued ancient cape. On their Deadman versions: the Deadman one. For good | `server/plugins/items/data/ornament-kits.json` |
 | Fabric on an imbued god max cape | The imbued ancient max cape and hood, for good; it needs the matching hood | `fabric` in `server/plugins/items/data/skillcapes.json`, `MaxCape.SkillCapes.js` |
 | Imbued ancient cape on a max cape and hood | The same pair; a knife takes it apart | `combined` in `skillcapes.json` |
-| Pete's vouchers (`pvptut_reward_voucher`) | Used on Justine: a Last Man Standing point each, the whole stack at once (ours) | `server/plugins/minigames/lms/Rewards.LastManStanding.js` |
+| Pete's vouchers (`pvptut_reward_voucher`) | Used on Justine: a Last Man Standing point each, the whole stack at once (ours), answered with a box (Wiki) | `server/plugins/minigames/lms/Rewards.LastManStanding.js` |
 | Justine's tradeable rewards | Sold after a Last Man Standing win or the final challenge | the same file |
 | Pete's crate (loc 62533, at 3138,3633) | Loot gives an ancient fabric after the final challenge, at a total level of 750 | `server/plugins/minigames/PeteKayersChallenges.plugin.js` |
 
@@ -408,7 +408,6 @@ at 1; Justine and the crate read the same varbit on the server.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
-- The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
 - The crate gives a fabric on every Loot; the Wiki sets no limit.
 
 ## Not done

@@ -48,16 +48,18 @@ test("WebGPU initializes title/loading presentation before the cache and world e
 
 test("WebGPU presents each loading frame while world resources are unavailable", () => {
     const renderer = Object.create(WebGPURenderer.prototype);
-    const updates: [number, number][] = [];
+    const updates: [number, number][] = [], before: number[] = [];
     Object.assign(renderer, {
         canvas: { width: 800, height: 600 },
         device: {}, depthView: {}, world: undefined,
+        osrsClient: { runeLite: { postBeforeRender: () => before.push(updates.length) } },
         ui: { update: (time: number, delta: number) => updates.push([time, delta]) },
     });
     renderer.render(1000, 16, false);
     renderer.render(1016, 16, false);
     assert.deepEqual(updates, [[1000, 16], [1016, 16]],
         "loading percent/text changes must reach the DOM surface instead of a blank canvas");
+    assert.deepEqual(before, [0, 1], "BeforeRender comes before the interfaces, as with WebGL");
 });
 
 

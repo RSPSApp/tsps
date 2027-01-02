@@ -1,5 +1,0 @@
-{
-  "item": "Skills/Cooking",
-  "note": "2026-12-31, branch codex/poh-furniture-actions, extracted from #7778 by @t-Ghost-t. Raw food opens Cooking on house ovens and ranges even when the cache offers only Remove or Take-kettle. Verified the menu and animation selection against cache definitions in server/tests/cooking.test.cjs. Task statuses unchanged. No live-client check.",
-  "implementedIn": ["server/tests/cooking.test.cjs"]
-}

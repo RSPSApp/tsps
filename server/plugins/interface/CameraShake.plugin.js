@@ -40,14 +40,43 @@ function allowed(sender, effect) {
   return entry.varbit === undefined || !disabled(sender, entry.varbit);
 }
 
+// A shake is additive. A camera pan does not cancel it, and a reset clears every axis.
+const writes = new WeakMap();
+
+function write(sender, effect, shake) {
+  const [axis, randomAmplitude, sineAmplitude] = shake;
+  if (!allowed(sender, effect) && (randomAmplitude || sineAmplitude)) return;
+  if (!sender.sendCameraShake) return;
+  sender.sendCameraShake(...shake);
+  const state = writes.get(sender);
+  if (state) state.axes[axis] = ++state.serial;
+  return true;
+}
+
+/** Returns cleanup only for a shake that actually reached the sender. */
+function sendOwned(sender, effect, ...shake) {
+  if (!write(sender, effect, shake)) return;
+  const state = writes.get(sender) ?? { axes: [], serial: 0 };
+  writes.set(sender, state);
+  const axis = shake[0], token = state.serial;
+  state.axes[axis] = token;
+  const camera = sender.watchCamera();
+  const follow = sender.getCameraState().mode === "follow";
+  return () => {
+    if (state.axes[axis] !== token) return;
+    if (follow && camera() && state.serial === token) {
+      sender.sendCameraReset();
+      state.axes.length = 0;
+    } else send(sender, effect, axis, 0, 0, 0);
+  };
+}
+
 /**
  * Sends a camera shake (slot, random amplitude, sine amplitude, sine frequency) if the player's
  * settings allow `effect`; returns the sender for chaining.
  */
 function send(sender, effect, ...shake) {
-  const [, randomAmplitude, sineAmplitude] = shake;
-  const stopping = !randomAmplitude && !sineAmplitude;
-  if ((allowed(sender, effect) || stopping) && sender.sendCameraShake) sender.sendCameraShake(...shake);
+  write(sender, effect, shake);
   return sender;
 }
 
@@ -64,6 +93,7 @@ module.exports = {
   EFFECTS,
   allowed,
   send,
+  sendOwned,
   register(api) {
     api.onCustomEvent("settings:setting-clicked", settingClicked);
   },

@@ -1,0 +1,4 @@
+{
+  "item": "Leagues/Relics",
+  "note": "2027-01-01, branch fix/gridmaster-slayer-master-task-doors: Grid Master's Slayer Master perk (the Raging Echoes relic of the same name; https://oldschool.runescape.wiki/w/Slayer_Master_(relic)) now waives monster Slayer-task requirements at boss doors and lairs, not only on-task bonuses. A new narrow query, `slayer:task-waived` { player, waived }, is answered by the Slayer Master effect and accepted by Araxxor's web tunnel and lair and the Dagannoth Kings' Slayer entrance; actual tasks and other characters behave as before, and the Wilderness boss lairs' medium-diary or boss-task gate is not a monster task and stays closed. Verified by server/tests/araxxor-combat.test.cjs, dagannoth-kings.test.cjs, loc-teleports.test.cjs, gridmaster-perks-real.test.cjs (a real Grid Master character with the claimed reward), and league-relic-effects-clues-slayer.test.cjs; no new recording and no live client run. Task statuses unchanged."
+}

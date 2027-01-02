@@ -582,7 +582,7 @@ test("the three fight tasks judge what the fight saw", () => {
 // ------------------------------------------------------------------ teleports
 
 test("::teleports lists Sarachnis in the new interface and the dialogue", () => {
-  const TeleportInterface = require("../plugins/interface/TeleportInterface.plugin");
+  const TeleportInterface = require("../plugins/interface/TeleportInterface.entry");
   const sarachnis = TeleportInterface._test.Destinations.byKey("sarachnis");
   assert.ok(sarachnis.tabs.includes(TeleportInterface._test.TAB.BOSSES));
   assert.deepEqual(sarachnis.tile.slice(0, 2), [1842, 9913]);

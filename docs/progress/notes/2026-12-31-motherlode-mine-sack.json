@@ -1,0 +1,122 @@
+{
+  "item": "Minigames/Motherlode Mine",
+  "note": "2026-12-31, branch fix/motherlode-mine-rsprox-parity: Searching the sack now draws repeated quantities by tier, reports the totals to the Mining loot tracker and keeps nuggets that cannot fit. A search interrupted while its nuggets are counted pays nothing, a Continue closes only its own sack box, and malformed saved counts give no ore. Play redraws the mine HUD without taking over another overlay. Verified by server/tests/motherlode-sack.test.cjs and server/tests/motherlode-mine.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/motherlode/Sack.MotherlodeMine.js",
+    "server/tests/motherlode-sack.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-the-washing-machine-sack-and-percy-rew",
+        "rsprox": [
+          {
+            "id": "rsprox.com:d6cfc3ea671d48f8b9c212de8c00dd2c",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-25",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 3913 and 3935: nugget first, gold separated by coal at 3913. Scripts 7193 and 7194 report totals under loc 26678, category 8. Tick 3981 tracks the final 21 coal and shows the empty result in group 193."
+            ]
+          },
+          {
+            "id": "rsprox.com:2f3fc822b4a345fd88cc7589a334cd2e",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-27",
+            "worldActivity": "normal world 562",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 8656: one nugget, seven gold, fifteen coal, four gold. The count falls from 83 to 82 to 60 to 56. Tracker order is nugget, coal, gold."
+            ]
+          },
+          {
+            "id": "rsprox.com:236d4c27653e4032adaf7adf2f71e6a5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 622",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 5989-5990: three nuggets, nineteen coal and seven gold under one tracker key. No second entry on refusal."
+            ]
+          },
+          {
+            "id": "rsprox.com:a8eb6d7663f545469af0d2609e8a32c1",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world 426",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Ticks 8235-8236: two nuggets, twenty-two coal and four gold under one tracker key, then the full-pack refusal."
+            ]
+          },
+          {
+            "id": "rsprox.com:6397bf398f8c4338abfbfca42c1188c6",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-31",
+            "worldActivity": "normal world 355",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 10019: two nuggets, two mithril, seven gold and seventeen coal. Script 7194 reports nuggets, coal, gold, mithril."
+            ]
+          },
+          {
+            "id": "rsprox.com:c6cf251c9fa64c5181db7ffb1577348e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-02",
+            "worldActivity": "normal world 313",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 221: script 7194 reports three nuggets, four coal, eleven gold, eleven mithril and one adamantite in that order."
+            ]
+          }
+        ],
+        "notes": "Sack (Motherlode Mine), https://oldschool.runescape.wiki/w/Sack_(Motherlode_Mine)?oldid=15329730 describes repeated random tier draws. The server uses a uniform positive draw capped by room. A nugget award without room stays in the sack. The empty sack uses a message box per https://oldschool.runescape.wiki/w/Transcript:Sack_(Motherlode_Mine)?oldid=15204068.",
+        "uncovered": [
+          "Exact draw distribution, runite's place in the tracker order, stack overflow, interrupted searches, stale replies, malformed saves and shutdown recovery are not established by these captures."
+        ]
+      },
+      {
+        "id": "connect-client-feedback",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:3e1b1cf9b3ea405c996e730b19cb059a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 357",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 5618: the mine HUD opens as overlay 382 at 161:8 with the sack count in varp 375."
+            ]
+          },
+          {
+            "id": "rsprox.com:2f3fc822b4a345fd88cc7589a334cd2e",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-27",
+            "worldActivity": "normal world 562",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tick 8656: one nugget, seven gold, fifteen coal, four gold. The count falls from 83 to 82 to 60 to 56. Tracker order is nugget, coal, gold."
+            ]
+          }
+        ],
+        "notes": "The sack HUD reflects each withdrawal pass. Motherlode Mine, https://oldschool.runescape.wiki/w/Motherlode_Mine?oldid=15414574 shows the counter. Redraw and replacement ownership are server safeguards.",
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ],
+        "uncovered": [
+          "Play redraws, competing overlays, traversal timing and the complete set of machine sounds and animations remain unaudited."
+        ]
+      }
+    ]
+  }
+}

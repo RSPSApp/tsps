@@ -318,6 +318,27 @@ test("a blow a league relic calls off doesn't turn the screen red early in the f
   }
 });
 
+test("what a relic says of a death comes a tick before the raid's own line (rsprox.net 1764, 1779, 1837, 1852 and 3299: 18 of 18)", async (t) => {
+  const { party: [, dying] } = await quiet(t, 2, "BLOAT");
+  const said = [];
+  let tick = 0;
+  const emit = PM.emitCustomEvent;
+  t.mock.method(PM, "emitCustomEvent", function (name, event, ...rest) {
+    if (name === "player:death-announce" && event.player === dying.player) said.push(["announced", tick]);
+    return emit.call(this, name, event, ...rest);
+  });
+  const send = dying.player.sendMessage.bind(dying.player);
+  t.mock.method(dying.player, "sendMessage", (line) => {
+    if (String(line).startsWith("You have died.")) said.push(["died", tick]);
+    return send(line);
+  });
+  fall(dying);
+  ticks(1);
+  assert.equal(hitpoints(dying), 0);
+  for (tick = 1; tick <= 11; tick++) ticks(1);
+  assert.deepEqual(said, [["announced", 7], ["died", 8]]);
+});
+
 test("a developer's ::tobroom as somebody falls clears their red screen", async (t) => {
   const { raid, party: [, falling] } = await quiet(t, 2, "BLOAT");
   const screen = watchScreen(t, falling);

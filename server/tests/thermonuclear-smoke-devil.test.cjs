@@ -25,7 +25,7 @@ const Typeless = require("../plugins/bosses/thermonuclear/Typeless.Thermonuclear
 const Area = require("../plugins/bosses/thermonuclear/Area.ThermonuclearSmokeDevil");
 const Entrance = require("../plugins/bosses/thermonuclear/Entrance.ThermonuclearSmokeDevil");
 const Echo = require("../plugins/bosses/thermonuclear/Echo.ThermonuclearSmokeDevil");
-const Teleports = require("../plugins/interface/TeleportInterface.plugin");
+const Teleports = require("../plugins/interface/TeleportInterface.entry");
 
 const core = PluginManager.getCoreApi();
 const areas = [];

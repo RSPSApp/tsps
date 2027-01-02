@@ -199,4 +199,27 @@ function fixture() {
     assert.notEqual(buildLocModelHighlightParts(f.host, f.target), first, "old unused placements are evicted");
 }
 
+// The outline follows the frame its square shows, also for a loc of several tiles and one drawn as another form.
+{
+    const f = fixture(), asked: number[][] = [];
+    const load = f.loader.getModelAnimated;
+    f.loader.getModelAnimated = (_type: any, _shape: number, _rotation: number, seq: number, frame: number) => { asked.push([seq, frame]); return load(); };
+    const source = f.host.osrsClient.locTypeLoader.load(1);
+    Object.assign(source, { sizeX: 3, sizeY: 2 });
+    f.transform();
+    f.target.locRotation = 1;
+    // Turned, it is 2 by 3: its middle is 1 and 1.5 tiles from its corner.
+    f.map().locsAnimated.push({ id: 2, x: 8 * 128 + 128, y: 8 * 128 + 192, level: 0, frame: 4, seqType: { id: 10 } });
+    assert.ok(buildLocModelHighlightParts(f.host, f.target));
+    assert.deepEqual(asked, [[10, 4]]);
+    // What hangs on a wall is drawn beside its tile's middle.
+    const torch = fixture();
+    asked.length = 0;
+    torch.loader.getModelAnimated = f.loader.getModelAnimated;
+    torch.target.locModelType = LocModelType.WALL_DECORATION_OUTSIDE;
+    torch.map().locsAnimated.push({ id: 1, x: 8 * 128 + 64 + 17, y: 8 * 128 + 64, level: 0, frame: 3, seqType: { id: 10 } });
+    assert.ok(buildLocModelHighlightParts(torch.host, torch.target));
+    assert.deepEqual(asked, [[10, 3]]);
+}
+
 console.log("loc highlight cache tests passed");

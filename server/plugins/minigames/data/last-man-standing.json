@@ -39,6 +39,45 @@
         3633
       ]
     ],
+    "overlay": [
+      [
+        [
+          3141,
+          3632,
+          3142,
+          3632
+        ],
+        [
+          3140,
+          3633,
+          3144,
+          3638
+        ],
+        [
+          3138,
+          3639,
+          3145,
+          3646
+        ]
+      ],
+      [
+        [
+          3137,
+          3632,
+          3146,
+          3646
+        ]
+      ],
+      [
+        [
+          3137,
+          3632,
+          3146,
+          3646
+        ]
+      ]
+    ],
+    "$overlay": "Where the lobby overlay is up, for planes 0 to 2: inside the building. The ground floor is the doorway, the hall and the waiting area, so the yard's tile 3145,3632 beside the south wall is out. rsprox.net 428, 746, 786, 1542, 2319, 2320 and 2321 (normal worlds): up from 3141,3632, gone at 3141,3631 and 3140,3630 and never up at 3137,3633 or 3147,3638; up at 3137,3635 and 3146,3636 on the first floor and at 3141,3637 on the second. Inferred: the rest of the edge, from the building's walls.",
     "overlayEvery": 5,
     "shoutEvery": 30,
     "entryX": [
@@ -1157,9 +1196,9 @@
     "forfeit": "Forfeit - Are you sure?",
     "nothingToClaim": "You have nothing to claim.",
     "cofferEmpty": "The coffer is empty.",
-    "cofferEmptyDeposit": "The coffer is empty. You need at least 1,000 coins to make a deposit.",
+    "cofferEmptyDeposit": "The coffer is empty.<br>You need at least 1,000 coins to make a deposit.",
     "cofferHas": "You have {amount} coins stored in the coffer.",
-    "cofferHasDeposit": "You have {amount} coins stored in the coffer. You need at least 1,000 coins to make a deposit.",
+    "cofferHasDeposit": "You have {amount} coins stored in the coffer.<br>You need at least 1,000 coins to make a deposit.",
     "onlyDeposit": "You can only deposit multiples of 1,000 coins.",
     "onlyWithdraw": "You can only withdraw multiples of 1,000 coins.",
     "deposit": "How much do you wish to deposit? ({max})",
@@ -1170,11 +1209,13 @@
     "noRoom": "You don't have enough inventory space.",
     "tradeableNeedsWin": "You need to win a game of Last Man Standing before you can buy tradeable rewards.",
     "wizardNeed": "Come on, we need {n} more {mode} participants!",
+    "wizardNeedOne": "Come on, we need another {mode} participant!",
+    "voucher": "You hand in your voucher and now have {points} points to spend in Justine's store.",
     "prayerDisabled": "<col=000080>{prayer}</col> is currently disabled here.",
     "requirements": "You need a total level of 750 and 30 quest points, or a total level of 1,500, to play {mode} games.",
     "membersOnly": "You need to be on a members' world to play Competitive games.",
     "ironman": "Ironmen can't play High Stakes games.",
-    "needFee": "You need 500,000 coins in the coffer to play High Stakes games.",
+    "needFee": "You do not have enough money in your coffer.",
     "freeEntry": "Your next High Stakes game is free.",
     "highStakesClosed": "High Stakes games aren't running at the moment.",
     "forfeited": "You have forfeited too many games today to play {mode} games.",
@@ -1266,5 +1307,5 @@
   },
   "$requirements": "Wiki: Competitive and High Stakes need a total level of 750 and 30 quest points, or a total level of 1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three forfeits in a day bar both for the rest of the day.",
   "forfeitsPerDay": 3,
-  "$messages": "Captured unless listed here. Reworded for clarity: needWin (browsing is allowed; tradeable purchases require a win). Inferred (no capture, no Wiki quote): requirements, membersOnly, ironman, needFee, freeEntry, highStakesClosed, forfeited, claimed, prize, noRoomCoins, and the casual/high stakes wizard lines. onlyDeposit and onlyWithdraw are captured (rsprox-428-rev232 ticks 2408 and 2122)."
+  "$messages": "Captured unless listed here. Reworded for clarity: needWin (browsing is allowed; tradeable purchases require a win). Inferred (no capture, no Wiki quote): requirements, membersOnly, ironman, freeEntry, highStakesClosed, forfeited, claimed, prize, noRoomCoins, and the casual wizard line. Recorded in the maintainer's own rev 241 recording 20261026T161730, and on the Wiki (Transcript:Lisa): wizardNeedOne (ticks 753, 3378, 3773 and 4263) and the high stakes line for two or more. Wiki only: needFee and the high stakes line for the last player (Transcript:Lisa) and voucher (Transcript:Justine). The <br> in the coffer's two-line boxes: rsprox-428-rev232 tick 1924. onlyDeposit and onlyWithdraw are captured (rsprox-428-rev232 ticks 2408 and 2122)."
 }

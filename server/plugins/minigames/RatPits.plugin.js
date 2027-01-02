@@ -45,10 +45,6 @@ module.exports = {
     api.onPlayerLogout(({ player }) => leave(player, true));
     api.onPlayerDisconnect(({ player }) => leave(player, true));
     api.onPlayerDeath(({ player }) => leave(player, false));
-    api.onServerShutdown(() => {
-      Match.cancelAll(false);
-      Rewards.closeAll();
-    });
   },
   _test: {
     Common,

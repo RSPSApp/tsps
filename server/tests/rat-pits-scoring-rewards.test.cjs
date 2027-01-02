@@ -46,7 +46,7 @@ function actor(t, name, { x = 2650, y = 9640, stage = 7, coins = 1000, cat = 559
   c.player = p;
   const messages = [];
   const chats = [];
-  const packets = { strings: [], walkables: [], jingles: [], displays: [] };
+  const packets = { strings: [], jingles: [], displays: [] };
   t.mock.method(p.getPacketSender(), "sendMessage", (message) => {
     messages.push(String(message));
     return p.getPacketSender();
@@ -56,7 +56,7 @@ function actor(t, name, { x = 2650, y = 9640, stage = 7, coins = 1000, cat = 559
     packets.strings.push([id, text]);
     return sendString(text, id, ...rest);
   });
-  for (const [name, bucket] of [["sendWalkableInterface", "walkables"], ["sendJingle", "jingles"]]) {
+  for (const [name, bucket] of [["sendJingle", "jingles"]]) {
     const original = p.getPacketSender()[name].bind(p.getPacketSender());
     t.mock.method(p.getPacketSender(), name, (...args) => {
       packets[bucket].push(args);
@@ -96,6 +96,8 @@ function actor(t, name, { x = 2650, y = 9640, stage = 7, coins = 1000, cat = 559
   });
   return { p, c, messages, chats, catChats, packets, follower };
 }
+
+const hudOpen = (f) => f.p.getPacketSender().getSubInterfaceAt((161 << 16) | 8)?.groupId === ids().scores;
 
 async function send(f, packet) {
   await f.c.dispatch([packet]);
@@ -151,7 +153,7 @@ test("the scoreboard HUD (281) opens with both cat names and updates on kills wi
   const { scores, scoresComponents: sc } = ids();
 
   for (const f of [a, b]) {
-    assert.ok(f.packets.walkables.some(([id]) => id === scores), "scoreboard walkable interface opens");
+    assert.equal(hudOpen(f), true, "the scoreboard opens on the HUD overlay");
     assert.ok(f.packets.displays.some(([id, hide]) => id === Common.uid(scores, sc.creditsLayer) && hide === true));
     assert.equal(lastString(f, Common.uid(scores, sc.p1Score)), "0");
     assert.equal(lastString(f, Common.uid(scores, sc.p2Score)), "0");
@@ -173,9 +175,19 @@ test("the scoreboard HUD (281) opens with both cat names and updates on kills wi
   assert.equal(lastString(b, Common.uid(scores, sc.p2Score)), "1");
 
   MatchModule.cancelSession(session, null, { notify: false });
-  assert.equal(a.packets.walkables.at(-1)[0], -1, "cancelling closes the HUD");
+  assert.equal(hudOpen(a), false, "cancelling closes the HUD");
   assert.equal(Rewards._test.boards.has(a.p), false);
   Combat.setRandomSource(null);
+});
+
+test("the scoreboard's end leaves an overlay that took its place", async (t) => {
+  const a = actor(t, "ratpits-overlay-a");
+  const b = actor(t, "ratpits-overlay-b");
+  const session = await startFight(t, a, b);
+  const other = a.p.getPacketSender().mountSubInterface((161 << 16) | 8, 444);
+  MatchModule.cancelSession(session, null, { notify: false });
+  assert.equal(a.p.getPacketSender().getSubInterfaceAt((161 << 16) | 8), other);
+  assert.equal(hudOpen(b), false);
 });
 
 test("a win plays 84/83, shows Victorious/Defeated credits, speaks the transcript lines and closes", async (t) => {
@@ -229,8 +241,8 @@ test("a win plays 84/83, shows Victorious/Defeated credits, speaks the transcrip
 
   // The HUD stays for the result window and then closes cleanly.
   for (let i = 0; i < Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
-  assert.equal(a.packets.walkables.at(-1)[0], -1);
-  assert.equal(b.packets.walkables.at(-1)[0], -1);
+  assert.equal(hudOpen(a), false);
+  assert.equal(hudOpen(b), false);
   assert.equal(Rewards._test.boards.has(a.p), false);
   assert.equal(Rewards._test.boards.has(b.p), false);
   Combat.setRandomSource(null);
@@ -287,8 +299,8 @@ test("an alive loser also meows, and a draw refunds both bets with no jingle", a
   assert.equal(currentDialogue(c), undefined, "a draw has no victory/loss chathead chain");
   assert.equal(currentDialogue(d), undefined);
   for (let i = 0; i < Rewards.RESULT_DISPLAY_TICKS; i++) core.TaskManager.process();
-  assert.equal(c.packets.walkables.at(-1)[0], -1);
-  assert.equal(d.packets.walkables.at(-1)[0], -1);
+  assert.equal(hudOpen(c), false);
+  assert.equal(hudOpen(d), false);
   Combat.setRandomSource(null);
 });
 
@@ -297,8 +309,8 @@ test("a cancelled fight closes the HUD without result lines or jingles", async (
   const b = actor(t, "ratpits-cancel-b");
   const session = await startFight(t, a, b);
   MatchModule.cancelSession(session, null, { notify: false });
-  assert.equal(a.packets.walkables.at(-1)[0], -1);
-  assert.equal(b.packets.walkables.at(-1)[0], -1);
+  assert.equal(hudOpen(a), false);
+  assert.equal(hudOpen(b), false);
   assert.equal(a.packets.jingles.length, 0);
   assert.equal(b.packets.jingles.length, 0);
   assert.equal(a.messages.includes(Common.MESSAGES.draw), false);

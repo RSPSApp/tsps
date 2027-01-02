@@ -1,5 +1,7 @@
 # Custom content
 
+[Build a plugin](https://github.com/RSPSApp/tsps-plugins#readme) covers setup, local previews and publishing.
+
 The server can add items, models, NPCs and interfaces that aren't in the OSRS cache. The client
 loads plugin visuals from the Hub and receives definitions and runtime IDs at login.
 Client code belongs in the plugin’s optional client component. [Architecture](ARCHITECTURE.md#custom-content) explains
@@ -148,6 +150,46 @@ plugin stay in the player save until the plugin returns. The server tries the or
 first. If occupied, a bank item goes back into its tab and carried or worn items use a free
 inventory slot. If the inventory is full, they stay saved until a later login. Group storage that needs
 a missing plugin stays closed until it returns.
+
+### Plugin map patches
+
+Request `content:services` after `cache:ready` and pass the plugin API and one map document.
+Keep the JSON beside the server source so the bundler includes it.
+
+```js
+const request = {};
+api.emitCustomEvent("content:services", request);
+request.services.applyMapPatch(api, require("./map.json"));
+```
+
+```json
+{
+  "regions": {
+    "12850": {
+      "floor": [[3200, 3201, 0, null, null, null, null, 0, null]],
+      "remove": [[123, 3200, 3201, 0, 10, 0]],
+      "add": [["frost-king:gate", 3200, 3201, 0, 10, 1]]
+    }
+  },
+  "objects": [{ "id": "frost-king:gate", "position": { "x": 3265, "y": 3201, "z": 0 }, "type": 10, "face": 1 }]
+}
+```
+
+Both sections are optional. Use world coordinates. Each region key is
+`(x >> 6) * 256 + (y >> 6)`. Floor rows contain x, y, plane, height, overlay, shape,
+rotation, flags and underlay. A null keeps the current value. Object rows contain ID
+or alias, x, y, plane, shape and rotation. Set `"new": true` only for absent regions.
+Region replacements require revision 209 or later and one owner per region.
+The loader warns and skips occupied squares or incompatible cache bases. It checks
+all remaining squares before installing any. Saved world packs take precedence.
+Use `objects` for scattered additions. They load before world edits so saved removals
+still apply. Ordinary object providers keep their usual position after world edits.
+Keep NPCs in their own `npc_spawns` definition source. The editor reads that source independently.
+
+Start the local world before opening `?edit`. In `/host`, start the world once after
+loading it or changing plugins. The editor uses that session's last startup snapshot.
+Search by name and place as usual. Plugin placements keep their alias in the saved
+spawn files. Edit terrain in plugin-owned squares in the plugin's map document.
 
 ### Upgrading older visual plugins
 
@@ -394,11 +436,21 @@ Return `undefined` to let the next plugin supply a camera target, view or transf
 Projectile changes run in plugin order. Each receives the previous result.
 
 A server plugin talks to its client plugin with `network:plugin-message` and `core.encodePluginMessage`.
-To require one or more client plugins, add their Client Plugin Hub IDs to the server plugin’s
-`plugin.json`. For example, a plugin that needs Summoning can include this field:
+When a plugin includes both server and client code, the Hub requires its own client
+component by default. The wizard records this as `client.mode` set to `"required"`.
+The packager adds the plugin ID to the server ZIP automatically.
+
+For a dependency on a different client plugin, use `server.requiredClientPlugins`
+in the root `plugin.json`. For example, a plugin that needs Bank Tags includes
+this server section alongside its other manifest fields.
 
 ```json
-"requiredClientPlugins": ["summoning"]
+{
+  "server": {
+    "name": "FrostKing",
+    "requiredClientPlugins": ["bank-tags"]
+  }
+}
 ```
 
 At startup the server combines requirements from successfully registered plugins with

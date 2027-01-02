@@ -96,6 +96,12 @@ The cast asks `reanimation:may-cast` (`{ player, npcId, item, refused }`) before
 `reanimation:cast` (`{ player, npcId }`). In between it emits `reanimation:head-consumed` (`{ player, saved }`); the plugin rolls the robes' chance
 and sets `saved`. The pieces and chance are the ones `data/bone-altars.json` holds for the bone altars.
 
+## Kbd heads
+
+`plugins/items/KbdHeads.plugin.js`. A knife on [Kbd heads](https://oldschool.runescape.wiki/w/Kbd_heads), or their Separate option, gives three
+ensouled dragon heads (the plain ones, for the Dark Altar). Separate needs the knife too: "Just get a
+knife and split away" ([21 April 2016 update](https://oldschool.runescape.wiki/w/Update:Deadman_Changes_%26_Implings)). Ours, no recording found: the three lines.
+
 ## Checked and already correct
 
 - Slayer credit: from the cache's task data, imp, unicorn and dragon creatures count for no task, the

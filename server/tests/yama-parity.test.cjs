@@ -709,6 +709,64 @@ test("the last hit on Yama sets his stance: not magic on the void flares, not a 
   assert.deepEqual(stances, ["magic", "melee"]);
 });
 
+test("between a phase threshold and the Judge, Yama takes half damage (Wiki)", () => {
+  const CombatType = { MELEE: "melee", MAGIC: "magic" };
+  Common.core.CombatType = CombatType;
+  Common.core.CombatMethod = class {};
+  let hook;
+  const custom = {};
+  const noop = () => {};
+  require("../plugins/bosses/yama/Fight.Yama").attachFight({
+    persistAttribute: noop, registerNpcCombatMethodProvider: noop, onNpcBeforeDeath: noop,
+    onCustomEvent: (name, fn) => { (custom[name] ??= []).push(fn); },
+    onPlayerLogin: noop, onObjectInteraction: noop, onNpcHitModify: (fn) => { hook = fn; },
+  });
+  const applyThrall = (event) => { for (const fn of custom["combat:damage-apply"] ?? []) fn(event); };
+  const stances = [];
+  const fight = { phase: 1, stance: "melee", state: "fighting", pendingTransition: false, setStance(stance) { stances.push(stance); } };
+  const yama = { __yamaFight: fight };
+  const strike = (damage, accurate = true) => {
+    const parts = [{ damage, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } }];
+    return {
+      parts,
+      hit: {
+        getAttacker: () => ({ isPlayer: () => true }),
+        getCombatType: () => CombatType.MELEE,
+        isAccurate: () => accurate,
+        getHits: () => parts,
+        updateTotalDamage() { this.total = parts.reduce((sum, part) => sum + part.damage, 0); },
+      },
+    };
+  };
+  const before = strike(41);
+  hook({ npc: yama, hit: before.hit });
+  assert.equal(before.parts[0].damage, 41, "full damage before the threshold");
+  fight.pendingTransition = true;
+  const during = strike(41);
+  hook({ npc: yama, hit: during.hit });
+  assert.equal(during.parts[0].damage, 20, "half (floored) in the threshold window");
+  assert.equal(during.hit.total, 20);
+  // A missed Hammer Blow's guaranteed damage is not accurate, but it is still damage in the window.
+  const missed = strike(11, false);
+  hook({ npc: yama, hit: missed.hit });
+  assert.equal(missed.parts[0].damage, 5, "a missed Hammer Blow's guaranteed damage is halved too");
+  assert.deepEqual(stances, [], "but a miss still sets no stance");
+  // A thrall's hit skips onNpcHitModify and lands through combat:damage-apply instead.
+  const thrallHit = { damage: 4, getOrigin: () => "thrall", getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  applyThrall({ target: yama, hit: thrallHit });
+  assert.equal(thrallHit.damage, 2, "a thrall's hit is halved in the window");
+  const directHit = { damage: 4, getOrigin: () => null, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  applyThrall({ target: yama, hit: directHit });
+  assert.equal(directHit.damage, 4, "a non-thrall hit is not halved twice through damage-apply");
+  fight.state = "transition";
+  const after = strike(41);
+  hook({ npc: yama, hit: after.hit });
+  assert.equal(after.parts[0].damage, 41, "full damage once the Judge's teleport has begun");
+  const lateThrall = { damage: 4, getOrigin: () => "thrall", getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+  applyThrall({ target: yama, hit: lateThrall });
+  assert.equal(lateThrall.damage, 4, "a thrall's hit is full again after the window");
+});
+
 test("a glyph absorbed in phase 2 does not light again in phase 3: the floor stays dark", () => {
   const fight = fakeFight([0, 0]);
   fight.phase = 2;

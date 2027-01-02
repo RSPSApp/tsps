@@ -1,4 +1,6 @@
 "use strict";
+const { createQuestions, clickedItem } = require("../combat/TeleportQuestions");
+const questions = createQuestions(() => core);
 
 /**
  * The elven teleport crystals: https://oldschool.runescape.wiki/w/Eternal_teleport_crystal and
@@ -71,30 +73,27 @@ function reachesPrifddinas(player, itemId) {
   return false;
 }
 
-/** Uses one charge of a charged crystal, in its own slot; false if the player no longer has it. */
-function spendCharge(player, itemId, clickedSlot) {
-  const inventory = player.getInventory();
-  const slot = inventory.getItems()[clickedSlot]?.getId() === itemId ? clickedSlot : inventory.getSlotForItemId(itemId);
-  if (slot < 0) return false;
-  inventory.setItem(slot, new core.Item(nextCrystal.get(itemId), 1));
-  inventory.refreshItems();
-  return true;
-}
-
 function teleport(event) {
-  const { player, itemId, clickType, slot } = event;
+  const { player, itemId, clickType } = event;
   const destination = destinationFor(player, clickType);
   if (destination === "prifddinas" && !reachesPrifddinas(player, itemId)) return true;
+  const source = clickedItem(event);
+  if (!source.current()) return true;
   const charged = nextCrystal.has(itemId);
   const tile = tileFor(destination);
   const { TeleportHandler, TeleportType } = core;
   if (!TeleportHandler.checkReqs(player, tile, WILDERNESS_LEVEL_LIMIT)) return true;
   TeleportHandler.confirm(player, tile, () => {
-    if (charged && !spendCharge(player, itemId, slot)) return;
+    if (!source.current()) return;
+    if (charged) {
+      const inventory = player.getInventory();
+      inventory.setItem(source.slotNow(), new core.Item(nextCrystal.get(itemId), 1));
+      inventory.refreshItems();
+    }
     TeleportHandler.teleport(player, tile, TeleportType.NORMAL, false, () => {
       api.emitCustomEvent(TELEPORTED_EVENT, { player, itemId, destination });
     });
-  }, WILDERNESS_LEVEL_LIMIT, { item: itemId });
+  }, WILDERNESS_LEVEL_LIMIT, { item: itemId, guard: questions.guard(player, source) });
   return true;
 }
 
@@ -136,6 +135,7 @@ module.exports = {
     api.persistAttribute(TOGGLE_ATTRIBUTE, false);
     nextCrystal = chargeSteps(core);
     for (const name of [ITEM_NAME, ...CHARGED_NAMES]) api.onItemAction(name, { Lletya: teleport, Prifddinas: teleport, Toggle: toggle });
+    questions.attach(api);
     api.onPlayerLogin(login);
     pluginApi.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   },

@@ -14,6 +14,7 @@ import { loadCache, loadCacheInfos, loadCacheList } from "../scripts/cache/load-
 // PicoGL expects a browser global when SceneRaycaster imports WebGLMapSquare.
 (globalThis as any).self = globalThis;
 const { SceneRaycaster } = require("../game/scene/SceneRaycaster");
+const { animatedLocAt } = require("../render/loc/animatedLocs");
 
 // The Interdimensional rift on Draynor Manor's top floor is a multiloc: the map holds 11355, and varbit
 // 1766 at 1 shows it as 11354, whose swirl (seq 3174, as the house portal's) is shrunk to one point in its
@@ -62,10 +63,10 @@ assert.equal(drawn.locId, RIFT, "under the form it draws, not the map's id");
 // The raycaster asks with the map's id and the drawn form's, and finds that animation.
 const playing = { id: RIFT, x: drawn.x, y: drawn.y, level: drawn.level, seqType, frame: 5 };
 const map = { locsAnimated: [playing] };
-assert.equal(raycaster.animatedLocAt(map, HIDDEN, drawn.level, sceneX, sceneZ), undefined,
+assert.equal(animatedLocAt(map, HIDDEN, drawn.level, sceneX, sceneZ), undefined,
     "the map's id alone does not find it");
-assert.equal(raycaster.animatedLocAt(map, HIDDEN, drawn.level, sceneX, sceneZ, RIFT), playing);
-assert.equal(raycaster.animatedLocAt(map, HIDDEN, drawn.level, sceneX, sceneZ + 128, RIFT), undefined);
+assert.equal(animatedLocAt(map, HIDDEN, drawn.level, sceneX, sceneZ, RIFT), playing);
+assert.equal(animatedLocAt(map, HIDDEN, drawn.level, sceneX, sceneZ + 128, RIFT), undefined);
 
 // Straight through the rift's middle, beside the point the first frame shrinks to.
 const throughCentre = (animation?: { seqType: unknown; frame: number }) =>

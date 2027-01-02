@@ -4,7 +4,11 @@ const S = require("./Shared.Camdozaal");
 const VAULT_RETURN_ATTRIBUTE = "camdozaal:vault-return";
 const DOOR = "camdozaal_vault_door";
 const HUD = 686; // cache camdozaal_vault
+/** The gameframe's overlay_hud, where the other activity HUDs are mounted. No public recording of the Vault found. */
+const OVERLAY_HUD_UID = (161 << 16) | 8;
 const DURATION = 100; // sixty seconds at 600 ms per game tick
+const ENTRY_SHARDS = 750;
+const NEED_SHARDS = "You need 750 barronite shards stored in the Sacred Forge to enter the Vault.";
 const runs = new WeakMap();
 const TIERS = [
   { name: "small", count: 6, minimum: 1, maximum: 5, firstVarbit: 12078, item: "low" },
@@ -36,7 +40,7 @@ function closeRun(player, keep) {
   runs.delete(player);
   clearTemporary(player, keep);
   player.setAttribute(VAULT_RETURN_ATTRIBUTE, 0);
-  player.getPacketSender().sendWalkableInterface(-1);
+  player.getPacketSender().closeSubInterfaceMount(run.hud);
   if (keep) player.setRunEnergy(100);
   S.save(player);
 }
@@ -107,14 +111,24 @@ function door(event) {
   if (S.core().RegionManager.blocked(entry, null) || S.core().RegionManager.blocked(exit, null)) {
     throw new Error("Camdozaal vault door floor geometry is unavailable");
   }
-  if (!S.pay(player, 750, true)) return player.sendMessage("You need 750 barronite shards stored in the Sacred Forge to enter the Vault.");
+  if (S.stored(player) < ENTRY_SHARDS) return player.sendMessage(NEED_SHARDS);
+  // The door asks before it takes the shards (OSRS Wiki, Vault Door, oldid 14853635). The wording is ours.
+  S.pluginApi().sendMultiChatboxPrompt(player, `Spend ${ENTRY_SHARDS} barronite shards to enter the Vault?`,
+    "Yes.", () => enter(player, entry, exit), "No.", () => {});
+}
+function enter(player, entry, exit) {
+  if (runs.has(player) || player.getHitpoints() <= 0 || player.getPrivateArea()) return;
+  if (!S.inRuins(player) || !player.getLocation().isWithinDistance(exit, 3)) return;
+  if (!S.pay(player, ENTRY_SHARDS, true)) return player.sendMessage(NEED_SHARDS);
   const area = createArea();
   player.setAttribute(VAULT_RETURN_ATTRIBUTE, exit.getX() * 16384 + exit.getY());
-  runs.set(player, { area, ticks: 0 });
+  const run = { area, ticks: 0, hud: null };
+  runs.set(player, run);
   layout(player);
   area.enter(player);
   player.moveTo(entry);
-  player.getPacketSender().sendWalkableInterface(HUD).sendString("Time Left: 1:00", (HUD << 16) | 3);
+  run.hud = player.getPacketSender().mountSubInterface(OVERLAY_HUD_UID, HUD);
+  player.getPacketSender().sendString("Time Left: 1:00", (HUD << 16) | 3);
   S.save(player);
 }
 function barrier(event) {

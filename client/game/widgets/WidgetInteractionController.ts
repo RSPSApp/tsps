@@ -53,6 +53,8 @@ export class WidgetInteractionController {
     dragClickX: number = 0;
     dragClickY: number = 0;
     draggedOnWidget: any = null;
+    /** A plugin cancelled the drop: draggedOnWidget is null then, but so it is over an empty slot. */
+    dropCancelled: boolean = false;
 
     /** The coordinates the dragged widget's onDrag script was last given. */
     dragScriptX: number = 0;
@@ -196,6 +198,7 @@ export class WidgetInteractionController {
         this.dragClickY = 0;
         this.dragSourceWidget = null;
         this.draggedOnWidget = null;
+        this.dropCancelled = false;
         this.deferredWidgetAction = null;
         this.dragPassThroughWidget = null;
         this.pickupAction = null;

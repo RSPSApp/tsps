@@ -227,7 +227,10 @@ itself (logs end up in `server.log` and journald):
 [world-admin] world config page: http://localhost:49600/?token=<token from data/definitions/world-admin.token>
 ```
 
-With the root `yarn start` the line starts with `[local-panel]` instead. While the page only opens
+With the root `yarn start` the line starts with `[local-panel]` instead. On a local desktop,
+`yarn start` and `yarn dev:panel` open the loopback panel once with the active token.
+Set `BROWSER=none` to skip this (the default in new worktrees). CI and SSH sessions skip it too.
+While the page only opens
 on the server's own machine, the next line says so and gives the SSH tunnel command.
 
 Open `http://localhost:<port>/?token=<token from that file>` in a browser. The token is

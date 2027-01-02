@@ -2,7 +2,7 @@ import { SeqType } from "../../rs/config/seqtype/SeqType";
 import { SeqFrameLoader } from "../../rs/model/seq/SeqFrameLoader";
 import { AnimationFrames } from "../AnimationFrames";
 
-/** Plays an animated loc's frame sounds, at its tile (fine units) and level. */
+/** Plays an animated loc's frame sounds, at its place in the world (fine units) and level. */
 export type LocFrameSoundHandler = (
     seqType: SeqType,
     frame: number,
@@ -19,6 +19,8 @@ export class LocAnimated {
     frameLength = 1;
     cycleStart: number;
     private lastSoundFrame: number = -1;
+    /** The object id a floor tile with looks (anim.looks) shows now. */
+    look: number;
     // Reusable context object for onFrameSound callback to avoid allocation
     private readonly soundContext: { x: number; y: number; level: number };
 
@@ -40,7 +42,7 @@ export class LocAnimated {
         cycle: number,
         randomStart: boolean,
 
-        // Position and ID for ambient sounds
+        // Position in its map square, in fine units, and ID
         readonly id: number,
         readonly x: number,
         readonly y: number,
@@ -48,8 +50,9 @@ export class LocAnimated {
         readonly rotation: number,
         private readonly preparedOrigin?: { tileX: number; tileY: number; shape: number },
     ) {
+        this.look = id;
         if (preparedOrigin) this.preparedSeqType = seqType;
-        else this.seqType = seqType;
+        else if (!anim.looks) this.seqType = seqType;
         this.cycleStart = cycle - 1;
         // Initialize sound context once with position data
         this.soundContext = { x, y, level };
@@ -124,6 +127,7 @@ export class LocAnimated {
      * through each keyframe; otherwise it is the keyframe itself, as `frame` is.
      */
     drawFrame(): number {
+        if (this.anim.looks) return this.anim.looks.indexOf(this.look);
         if (!this.seqType) return this.anim.baseFrame ?? 0;
         const starts = this.anim.frameStarts;
         const frame = this.frame | 0;
@@ -157,6 +161,8 @@ export class LocAnimated {
         seqFrameLoader: SeqFrameLoader,
         cycle: number,
         onFrameSound?: LocFrameSoundHandler,
+        baseTileX = 0,
+        baseTileY = 0,
     ): number {
         if (!this.seqType) {
             this.lastSoundFrame = -1;
@@ -217,6 +223,8 @@ export class LocAnimated {
                 const effects = this.seqType.frameSounds.get(currentFrame);
                 if (effects && effects.length) {
                     // Use reusable context object to avoid allocation per call
+                    this.soundContext.x = baseTileX * 128 + this.x;
+                    this.soundContext.y = baseTileY * 128 + this.y;
                     onFrameSound(this.seqType, currentFrame, this.soundContext);
                 }
                 this.lastSoundFrame = currentFrame;

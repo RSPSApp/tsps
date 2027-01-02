@@ -169,3 +169,56 @@ test('map settings layers preserve the rest of the local world configuration', (
   assert.deepEqual(readWorldConfig().spawn, { x: 3200, y: 3200, z: 0 });
   assert.equal(JSON.parse(fs.readFileSync(local)).experienceMultiplier, 4);
 });
+
+test('a rejected second square never publishes or streams the first', t => {
+  const c = client(() => true);
+  connected(t, [c.player]);
+  const square = { region: 1, terrain: Uint8Array.of(0), objects: Uint8Array.of(0) };
+  assert.throws(() => owner.registerMapPatch([square,
+    { ...square, region: 2, terrain: require('node:crypto').randomBytes(80000) }]), /large|exceed|size|fit|payload/i);
+  assert.equal(MapRegionReplacementManager.getSource(1), null);
+  assert.equal(MapRegionReplacementManager.getSource(2), null);
+  assert.equal(c.sent.length, 0);
+});
+
+test('only patch objects precede world edits, and the browser host exports the loaded square', t => {
+  const { DefinitionLoader } = require('../dist/game/definition/loader/DefinitionLoader');
+  const { ObjectSpawnDefinitionLoader } = require('../dist/game/definition/loader/impl/ObjectSpawnDefinitionLoader');
+  const { ObjectManager } = require('../dist/game/entity/impl/object/ObjectManager');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'map-patch-'));
+  const cwd = process.cwd();
+  const host = process.env.BROWSER_HOST;
+  t.after(() => {
+    process.chdir(cwd);
+    if (host === undefined) delete process.env.BROWSER_HOST;
+    else process.env.BROWSER_HOST = host;
+    fs.rmSync(tmp, { recursive: true, force: true });
+    MapRegionReplacementManager.removeMapRegion(257);
+  });
+  const row = id => ({ id, position: { x: 64, y: 64, z: 0 } });
+  const calls = [];
+  t.mock.method(ObjectManager, 'register', object => calls.push(object.getId()));
+  t.mock.method(ObjectManager, 'deregister', object => calls.push(-object.getId()));
+  t.mock.method(RegionManager, 'loadMapFiles', () => {});
+  DefinitionLoader.registerSource('object_spawns', 'Other', { load: () => [row(3)] });
+  require('../plugins/world/MapPatch').applyMapPatch(owner, { regions: { 257: { new: true } }, objects: [row(1)] });
+  const loader = new ObjectSpawnDefinitionLoader();
+  loader.file = () => path.join(tmp, 'object-spawns.json');
+  fs.writeFileSync(loader.file(), JSON.stringify([{ ...row(1), remove: true }, row(2)]));
+  loader.load();
+  assert.deepEqual(calls, [1, -1, 2, 3]);
+  const editor = require('../plugins/world/EditModeApi.plugin');
+  process.env.BROWSER_HOST = '1';
+  process.chdir(tmp);
+  let startup;
+  editor.register({ core: owner.core, emitCustomEvent: owner.emitCustomEvent,
+    registerContentEndpoint() {}, onServerStartup(callback) { startup = callback; } });
+  startup();
+  const snapshot = JSON.parse(fs.readFileSync('editor-map.json', 'utf8'));
+  assert.deepEqual(snapshot.regions, [257]);
+  assert.deepEqual(snapshot.packs, [MapRegionReplacementManager.getRegionPack(257).toString('base64')]);
+  assert.deepEqual(snapshot.objects, [row(1)]);
+  assert.deepEqual(snapshot.afterWorldObjects, [row(3)]);
+  RegionManager.init();
+  assert.ok(RegionManager.getRegionid(257), "startup preserves the new square in the collision index");
+});

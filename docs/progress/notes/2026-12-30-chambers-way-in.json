@@ -1,7 +1,0 @@
-{
-  "item": "Raids/Chambers of Xeric",
-  "note": "2026-12-30: A raider let go on the way in was never inside. Real clicks and World ticks with every plugin loaded. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/cox-on-the-way-in.test.cjs"
-  ]
-}

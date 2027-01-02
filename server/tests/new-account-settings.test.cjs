@@ -48,10 +48,10 @@ const VARBITS = {
   11519: 1, // Hiscores - In-world lookup
   14195: 2, // Max hit hitsplats threshold
   11031: 20, // Energy threshold to re-enable running
+  624: 0, 3939: 0, // Plank Make basic and mahogany confirmation: asked
   4702: 1, 4693: 1, 4694: 3, 4697: 31, 4698: 31, // XP drops, and their size, duration, counter and progress bar
   // The same as an older account's.
   4180: 1, // Accept Aid
-  624: 1, 3939: 1, // Plank Make basic and mahogany confirmation: live sends 0, which here still means it doesn't ask
   5411: 1, 5399: 1, 5402: 1, 6092: 1, 15321: 1, 10236: 0, 14196: 0, 9619: 0, 2319: 0, 2320: 0, 14701: 0, 10971: 1,
 };
 const VARPS = {
@@ -60,7 +60,7 @@ const VARPS = {
   168: 20, 169: 45, 872: 25, 3796: 100, // Music, sound effects, area sounds and master volume
 };
 // An account from before: the same rows with nothing chosen (docs/settings.md, "Defaults").
-const OLDER = { 12380: 0, 12384: 0, 5400: 10000, 12454: 1, 13131: 0, 12378: 0, 5697: 0, 13130: 1, 5368: 1, 5412: 150000, 6091: 20000, 14700: 1, 14195: 0, 11031: 0, 4702: 0, 4693: 0 };
+const OLDER = { 12380: 0, 12384: 0, 5400: 10000, 12454: 1, 13131: 0, 12378: 0, 5697: 0, 13130: 1, 5368: 1, 5412: 150000, 6091: 20000, 14700: 1, 14195: 0, 11031: 0, 624: 1, 3939: 1, 4702: 0, 4693: 0 };
 const OLDER_VARPS = { 287: 0, 1107: 0, 1306: 0, 168: 100, 169: 100, 872: 100, 3796: 100 };
 
 before(async () => {
@@ -171,4 +171,33 @@ test("dropping a rune platelegs asks a new account first, not an older one", asy
   assert.equal(await drop(player), false, "asked first");
   assert.equal(player.getDialogueManager().isActive(), true);
   assert.equal(await drop(await loginOlder("Set Six")), true, "an older account's goes down at once");
+});
+
+test("Plank Make on basic logs asks a new account before it takes coins, not an older one", async () => {
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { MagicSpellbook } = require("../dist/game/model/MagicSpellbook");
+  const { Skill } = require("../dist/game/model/Skill");
+  const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
+  const spell = CacheDefinitions.getSpellByName("plank make");
+  PM.createApi("DreamMentorDone").onCustomEvent("quest:is-complete", (q) => { if (q.key === "dream_mentor") q.complete = true; });
+  const cast = async (player) => {
+    PM.emitCustomEvent("account:skip-onboarding", { player }); // the name screen, which makes them busy
+    player.setAttribute("tutorial-island:progress", 1000);
+    for (const skill of [Skill.MAGIC, Skill.DEFENCE]) player.getSkillManager().setMaxLevel(skill, 99).setCurrentLevel(skill, 99);
+    player.setSpellbook(MagicSpellbook.LUNAR);
+    const held = player.getInventory();
+    held.resetItems();
+    for (const [id, amount] of [[I.ASTRAL_RUNE, 2], [I.NATURE_RUNE, 1], [I.EARTH_RUNE, 15], [I.COINS, 1000], [I.LOGS, 1]]) held.adds(id, amount);
+    await ticks(2);
+    send(player, { type: "interface_close" });
+    send(player, { type: "widget_target", sourceWidgetId: spell.widgetId, sourceSlot: -1, sourceItemId: spell.itemId,
+      targetWidgetId: 149 << 16, targetSlot: held.getSlotForItemId(I.LOGS), targetItemId: I.LOGS });
+    await ticks(2);
+    return [held.getAmount(I.COINS), held.getAmount(I.PLANK)];
+  };
+  const player = await login("Set Seven");
+  const after = await cast(player);
+  assert.equal(player.getDialogueManager().getCurrent()?.getTitle(), "Spend 70 coins to make planks?");
+  assert.deepEqual(after, [1000, 0], "nothing is taken before the answer");
+  assert.deepEqual(await cast(await loginOlder("Set Eight")), [930, 1], "an older account's plank is made at once");
 });

@@ -298,6 +298,7 @@ test("the information board refuses before talking to Captain Ginea, then gives 
     assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 0, "no note before talking to her");
     Ginea._test.onDialogueVariant({ player, npcId: Ginea._test.GINEA });
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1), true);
     assert.equal(player.getInventory().getAmount(Ginea._test.GANG_MEETING_INFO), 1);
   } finally {
     Date.now = saved;
@@ -314,6 +315,7 @@ test("a gang meeting note records the meeting it was taken for and reads back af
     const firstSlot = Ginea._test.status(slotStart + 1000).slot;
     Ginea._test.onDialogueVariant({ player, npcId: Ginea._test.GINEA });
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1), true);
     const note = player.getInventory().getItems().find((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
     assert.ok(note, "a note was handed over");
     assert.equal(Ginea._test.noteSlot(note), firstSlot, "the note records the current meeting slot");
@@ -324,12 +326,13 @@ test("a gang meeting note records the meeting it was taken for and reads back af
     Date.now = () => slotStart + Ginea._test.SLOT_MS + 1000;
     const secondSlot = Ginea._test.status(slotStart + Ginea._test.SLOT_MS + 1000).slot;
     assert.notEqual(minutes(secondSlot), minutes(firstSlot), "a different meeting is listed now");
-    Ginea._test.readNote({ player });
+    Ginea._test.readNote({ player, item: note, slot: player.getInventory().getItems().indexOf(note) });
     assert.equal(player.getDialogueManager().getCurrent()?.getText?.(),
       `${Ginea._test.MEETINGS[minutes(firstSlot)].message}<br><br>Information was correct at the time of writing, but will go out of date.`);
 
     // Checking the board again deletes the stale inventory note and hands over the current one.
     assert.equal(Ginea._test.checkBoard({ player, objectId: Ginea._test.INFORMATION, handled: false }), true);
+    assert.equal(player.getDialogueManager().handleResume(core.OptionDialogue.OPTIONS_WIDGET_ID, 1), true);
     const notes = player.getInventory().getItems().filter((item) => item?.getId?.() === Ginea._test.GANG_MEETING_INFO);
     assert.equal(notes.length, 1, "only the current note remains");
     assert.equal(Ginea._test.noteSlot(notes[0]), secondSlot);
@@ -354,23 +357,23 @@ test("reading a training manual offers a skill and grants the Wiki table XP for 
   skills.setCurrentLevels(core.Skill.HITPOINTS, 10, false);
   skills.setExperiences(core.Skill.HITPOINTS, 0);
   player.getInventory().add(new core.Item(Ginea._test.TRAINING_MANUAL, 2), false);
-  const sender = player.getPacketSender();
-  let removals = 0;
-  const originalRemoval = sender.sendInterfaceRemoval.bind(sender);
-  sender.sendInterfaceRemoval = (...args) => { removals++; return originalRemoval(...args); };
   // Drive choices through the real dialogue click entry (handleResume, as the packet path does).
   const click = (choice) => player.getDialogueManager().handleResume((219 << 16) | 1, choice);
-  Ginea._test.readManual({ player });
+  function read() {
+    const slot = player.getInventory().getSlotForItemId(Ginea._test.TRAINING_MANUAL);
+    Ginea._test.readManual({ player, slot, item: player.getInventory().getItems()[slot] });
+  }
+  read();
   const current = player.getDialogueManager().getCurrent();
   assert.ok(current, "the skill choice dialogue opens");
   assert.deepEqual(current.getOptions?.() ?? current.options, ["Attack", "Strength", "Defence", "Hitpoints"]);
   assert.equal(click(1), true, "the Attack click lands");
   assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 1, "one manual used");
   assert.equal(skills.getExperience(core.Skill.ATTACK), Ginea._test.trainingXp(70), "Attack XP for base level 70, not drained 40");
-  assert.ok(removals >= 1, "the menu closes on the choice");
+  assert.equal(player.getDialogueManager().isActive(), false, "the menu closes on the choice");
   assert.equal(click(1), false, "a repeated click is refused once the menu is closed");
   assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 1, "no second manual spent on the repeated click");
-  Ginea._test.readManual({ player });
+  read();
   assert.equal(click(4), true, "the Hitpoints click lands");
   assert.equal(skills.getExperience(core.Skill.HITPOINTS), Ginea._test.trainingXp(99), "Hitpoints XP for base level 99, not the 10 health left");
   assert.equal(player.getInventory().getAmount(Ginea._test.TRAINING_MANUAL), 0, "the second manual is used up");

@@ -187,6 +187,8 @@ export interface LocHighlightTarget {
     plane: number;
     locModelType?: number;
     locRotation?: number;
+    /** The world view it is in, when that may be a boat the player is not on. */
+    worldView?: number;
     /** Set when the outline model was sourced from an overworld visual proxy
      *  rather than the loc's own model.  Suppresses world-entity transforms
      *  and deck-height offsets for the highlight. */

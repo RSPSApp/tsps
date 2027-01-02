@@ -284,7 +284,7 @@ test('ids whose Wiki versions share one value keep it, ids the data has no stats
   doom.setMaxHitpoints(675);
   assert.equal(doom.getCombatXpMultiplier(), 1.625, 'the Doom of Mokhaiotl: 62.5% on every delve, where the formula grows to 70%');
   assert.equal(spawn(t, core.CacheDefinitions.getNpcId('tfa_ocellus_p2_sword_hitbox')).getCombatXpMultiplier(), 1.125,
-    'The Blade (16676), Ocellus\' second phase: the Wiki\'s 12.5%, without stats in the generated data');
+    'The Blade (16676), Ocellus\' second phase: the Wiki\'s 12.5%, from the formula');
   const Monsters = require('../plugins/minigames/cox/Monsters.ChambersOfXeric');
   const demon = spawn(t, 7584); // the frozen Ice demon, which turns into 7585 in both modes
   Monsters.apply(demon, { size: 1, maxCombat: 126, maxHitpoints: 99, challenge: false });

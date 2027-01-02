@@ -7,6 +7,7 @@
  * (Transcript: Competition Judge; the 81-89 score tier is undocumented and reads as "Not bad".)
  */
 
+const Guard = require("./Guard.ArcheryCompetition");
 const Session = require("./Session.ArcheryCompetition");
 
 const RULES_LINES = [
@@ -18,11 +19,14 @@ const COME_BACK_LINE = "Never mind, come back when you've got enough.";
 
 let api;
 let core;
-let judgeId;
+let judgeId, JudgeLine, PlayerLine, Menu;
 
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
+  JudgeLine = Guard.tracked(core.NpcDialogue);
+  PlayerLine = Guard.tracked(core.PlayerDialogue);
+  Menu = Guard.tracked(core.OptionDialogue);
   judgeId = core.NpcIdentifiers.COMPETITION_JUDGE;
 }
 
@@ -31,22 +35,23 @@ function show(player, steps, menu) {
   const chain = new core.DialogueChainBuilder();
   let index = 0;
   for (const [kind, text] of steps) {
-    if (kind === "player") chain.add(new core.PlayerDialogue(index, text));
+    if (kind === "player") chain.add(new PlayerLine(index, text));
     else if (kind === "statement") chain.add(new core.StatementDialogue(index, text));
-    else chain.add(new core.NpcDialogue(index, judgeId, text));
+    else chain.add(new JudgeLine(index, judgeId, text));
     index++;
   }
+  if (!menu) chain.add(new core.ActionDialogue(index, { execute: () => Guard.finish(player) }));
   if (menu) {
-    chain.add(new core.OptionDialogue(index, {
+    chain.add(new Menu(index, {
       executeOption(option) {
-        player.getPacketSender().sendInterfaceRemoval();
+        if (!Guard.finish(player)) return;
         // Native option resumes carry the one-based choice (DialogueManager.handleResume).
         const entry = menu[Number(option) - 1];
         if (entry) entry[1]();
       },
     }, ...menu.map(([text]) => text)));
   }
-  player.getDialogueManager().startDialogues(chain);
+  Guard.play(core, player, chain);
 }
 
 function talkTo({ player }) {
@@ -120,17 +125,18 @@ function buyArrows(player) {
     player.sendMessage("You don't have enough inventory space.");
     return;
   }
+  const offer = Session.offer(player);
   const chain = new core.DialogueChainBuilder();
-  chain.add(new core.PlayerDialogue(0, "Can I buy more arrows?"));
-  chain.add(new core.NpcDialogue(1, judgeId, "That will be 100 coins then please."));
+  chain.add(new PlayerLine(0, "Can I buy more arrows?"));
+  chain.add(new JudgeLine(1, judgeId, "That will be 100 coins then please."));
   chain.add(new core.ActionDialogue(2, { execute: () => {
-    player.getPacketSender().sendInterfaceRemoval();
-    const bought = Session.buyArrows(player);
+    if (!Guard.finish(player)) return;
+    const bought = Session.buyArrows(player, offer);
     if (bought > 0) {
       player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You pay the judge and he gives you ${bought} bronze arrow${bought === 1 ? "" : "s"}.`);
     }
   } }));
-  player.getDialogueManager().startDialogues(chain);
+  Guard.play(core, player, chain);
 }
 
 function recallRules(player) {
@@ -151,7 +157,15 @@ function scoreCheck(player) {
 }
 
 /** Accepting an offer, first time or replay: pay only when the round can actually start. */
-function accept(player) {
+function accept(player, replay = false) {
+  if (replay && Session.coins(player) < Session.ENTRY_FEE) {
+    show(player, [
+      ["player", "Sure, I'll give it a go."],
+      ["npc", "Great! That will be 200 coins then please."],
+      ["player", "I haven't got the money."],
+    ]);
+    return;
+  }
   if (!Session.canStart(player)) {
     if (!Session.hasArrowRoom(player)) {
       player.sendMessage("You don't have enough inventory space.");
@@ -167,15 +181,16 @@ function accept(player) {
   }
   // 1003245 ticks 128-130: the judge's line, then on its continue the chat closes, the arrows and
   // "You pay the judge and he gives you 10 bronze arrows." (spam) arrive and targetcount goes to 1.
+  const offer = Session.offer(player);
   const chain = new core.DialogueChainBuilder();
-  chain.add(new core.PlayerDialogue(0, "Sure, I'll give it a go."));
-  chain.add(new core.NpcDialogue(1, judgeId, "Great! That will be 200 coins then please."));
+  chain.add(new PlayerLine(0, "Sure, I'll give it a go."));
+  chain.add(new JudgeLine(1, judgeId, "Great! That will be 200 coins then please."));
   chain.add(new core.ActionDialogue(2, { execute: () => {
-    player.getPacketSender().sendInterfaceRemoval();
-    if (!Session.startRound(player)) return;
+    if (!Guard.finish(player)) return;
+    if (!Session.startRound(player, offer)) return;
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You pay the judge and he gives you 10 bronze arrows.");
   } }));
-  player.getDialogueManager().startDialogues(chain);
+  Guard.play(core, player, chain);
 }
 
 /** One line from the judge, wherever the player is (1003245: a target click with no bow or the wrong arrows). */
@@ -184,18 +199,20 @@ function say(player, text) {
 }
 
 function finishing(player, session) {
+  if (Guard.unavailable(player)) return;
   Session.claimTickets(player);
   show(player, [[
     "npc",
     `Well done. Your score is: ${session.score}. For that score you will receive ${Session.ticketsFor(session.score)} Archery tickets. Would you like to try again for another 200 coins?`,
   ]], [
-    ["Sure, I'll give it a go.", () => accept(player)],
+    ["Sure, I'll give it a go.", () => accept(player, true)],
     ["No thanks.", () => show(player, [["player", "No thanks."]])],
   ]);
 }
 
 module.exports = function registerJudge(pluginApi) {
   init(pluginApi);
+  api.onCustomEvent("player:input", Guard.reply);
   api.onNpcInteraction("Competition Judge", { "Talk-to": talkTo });
 };
 

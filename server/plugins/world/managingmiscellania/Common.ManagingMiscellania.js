@@ -17,6 +17,7 @@
  * the Wiki calculator's (Module:Miscellania_calculator); see ./data/kingdom.json.
  */
 
+const Display = require("./Display.ManagingMiscellania");
 const DATA = require("./data/kingdom.json");
 
 const KINGDOM_ATTRIBUTE = "managing-miscellania:kingdom";
@@ -24,7 +25,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const HOUR_MS = 60 * 60 * 1000;
 
 /** Jobs as the interface lays them out (varbits misc_points_*). */
-const JOBS = ["mine", "herbs", "wood", "fish", "hardwood", "farm"];
+const JOBS = Display.JOBS;
 /** misc_rarewood_type: 0 mahogany, 1 teak, 2 both. */
 const HARDWOOD = { MAHOGANY: 0, TEAK: 1, BOTH: 2 };
 
@@ -59,9 +60,16 @@ function resolveIds(cache) {
       max,
     }));
   }
-  const varbit = (name) => cache.getVarbitId(name);
+  const varbit = (name) => {
+    const id = cache.getVarbitId(name);
+    if (!Number.isInteger(id)) throw new Error(`[ManagingMiscellania] unknown varbit ${name}`);
+    return id;
+  };
+  const coinsLost = cache.getVarpId("tracking_coins_lost");
+  if (!Number.isInteger(coinsLost)) throw new Error("[ManagingMiscellania] unknown varp tracking_coins_lost");
   state.items = { ...items, tables };
   state.varbits = {
+    coinsLost,
     approval: varbit("misc_approval"),
     coffers: varbit("misc_coffers"),
     workers: {
@@ -131,7 +139,7 @@ function today(nowMs = Date.now()) {
   return Math.floor(nowMs / DAY_MS);
 }
 
-/** Throne of Miscellania's reward: 10,000 coins in the coffers, every subject idle. */
+/** Existing regents and Pocket Kingdom start idle when first accessed without a saved kingdom. */
 function freshKingdom(day) {
   return {
     coffer: 10000,
@@ -168,7 +176,7 @@ function limits(rt) {
 }
 
 function workersBusy(kingdom) {
-  return JOBS.reduce((sum, job) => sum + (kingdom.workers[job] | 0), 0);
+  return JOBS.reduce((sum, job) => sum + (kingdom.workers?.[job] | 0), 0);
 }
 
 // --- The day's work (pure)
@@ -187,7 +195,8 @@ function nextDaysFavour(favourNow, subtraction) {
 /**
  * Pays every day since the last one, up to 30 days after the last visit; or, with `rates.hour`
  * (the current hour, for subjects paid by the hour), every hour since the last, each a full pay
- * and a full day's work. Returns the new kingdom and favour, and the favour after each day (`steps`); the input is not changed.
+ * and a full day's work. Returns the new kingdom and favour, and the balances and favour after each ordinary day.
+ * Hourly work has no recorded sequence. Send its final balances together, without a packet per hour.
  *
  * The days still owed when the pay turns hourly are paid first, as ordinary days (ours: at the ordinary price and the
  * approval as it stood).
@@ -216,7 +225,8 @@ function payDays(kingdom, favourNow, day, rt, rates = {}) {
     next.coffer -= coins;
     const effectiveness = Math.floor((paid * 100) / 8333);
     next.points = Math.min(DATA.resourcePointCap, next.points + Math.floor((effectiveness * currentFavour) / 100));
-    if (!fixedFavour) steps.push(currentFavour = nextDaysFavour(currentFavour, cap.favourSubtraction));
+    if (!fixedFavour) currentFavour = nextDaysFavour(currentFavour, cap.favourSubtraction);
+    if (!hourly) steps.push({ coffer: next.coffer, points: next.points, favour: currentFavour });
   }
   next.lastDay = Math.max(next.lastDay, day);
   if (hourly) next.lastHour = Math.max(next.lastHour ?? rates.hour, rates.hour);
@@ -265,7 +275,7 @@ function gather(kingdom, random = Math.random, outputMultiplier = 1) {
   const i = items();
   const t = i.tables;
   const cost = DATA.inverseCost;
-  const w = kingdom.workers;
+  const w = kingdom.workers ?? {};
   const points = kingdom.points;
 
   const maple = baseQuantity(w.wood, cost.maple, points);
@@ -332,12 +342,15 @@ function catchUp(player, day = today(), nowMs = Date.now()) {
   const rule = rules(player);
   if (rule.ruler !== true) return null;
   const approval = Number.isFinite(rule.approval) ? Math.max(0, Math.min(DATA.favourMax, Math.floor(rule.approval))) : null;
-  const result = payDays(kingdomOf(player, day), favour(player), day, rule.royalTrouble === true,
+  const before = kingdomOf(player, day);
+  const result = payDays(before, favour(player), day, rule.royalTrouble === true,
     { payMultiplier: rule.payMultiplier, approval, hour: rule.periodMs === HOUR_MS ? Math.floor(nowMs / HOUR_MS) : null });
   if (visiting(player, rule)) result.kingdom.lastVisitDay = day;
   save(player, result.kingdom);
-  // Live sends every owed day's approval by itself, all in one tick (rsprox 948: 8, 12, 17, 23, 30, 32).
-  for (const step of [...result.steps, result.favour]) if (step !== favour(player)) setFavour(player, step);
+  // Commit first. Listeners notified by setFavour can read the kingdom again.
+  Display.settle(player, varbits(), before, result, (value) => {
+    if (value !== favour(player)) setFavour(player, value);
+  });
   return result.kingdom;
 }
 

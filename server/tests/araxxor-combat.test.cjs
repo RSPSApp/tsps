@@ -32,11 +32,13 @@ test("Araxxor access requires boosted Slayer 92, Priest in Peril and an araxyte 
       events.push(name);
       if (name === "quest:is-complete") request.complete = request.player.priestInPeril;
       if (name === "slayer:current-task") request.task = request.player.task;
+      if (name === "slayer:task-waived") request.waived = request.player.waived === true;
     },
   });
-  const player = (level, priestInPeril, task) => ({
+  const player = (level, priestInPeril, task, waived = false) => ({
     priestInPeril,
     task,
+    waived,
     getSkillManager: () => ({ getCurrentLevel: skill => skill === core.Skill.SLAYER ? level : 1 }),
   });
   assert.match(Area._test.entryReason(player(91, true, { name: "Araxytes" })), /92/);
@@ -46,7 +48,9 @@ test("Araxxor access requires boosted Slayer 92, Priest in Peril and an araxyte 
   assert.equal(Area._test.entryReason(player(92, true, { name: "Araxytes" })), null);
   // Wiki (Araxxor): Konar's boss task can be specifically Araxxor, named "araxxor" here.
   assert.equal(Area._test.entryReason(player(92, true, { name: "Araxxor" })), null);
-  assert.equal(events.filter(name => name === "slayer:current-task").length, 4,
+  // Slayer Master (relic) waives the task requirement.
+  assert.equal(Area._test.entryReason(player(92, true, null, true)), null);
+  assert.equal(events.filter(name => name === "slayer:current-task").length, 5,
     "the Slayer task is queried only after level and quest checks pass");
 });
 

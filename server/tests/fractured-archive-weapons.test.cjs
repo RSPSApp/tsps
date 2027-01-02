@@ -293,8 +293,8 @@ test('a real PendingHit keeps the best of N rolls, scales it before the hitpoint
     CombatSpecial.activeTraitsFor = () => null;
     PluginManager.emitCombatHitRoll = () => { hooks++; };
     PluginManager.emitCombatHitDamage = () => { hooks++; };
-    const attacker = { isPlayer: () => true, isNpc: () => false, getAsPlayer: () => attacker };
-    const target = (hp) => ({ isPlayer: () => false, isNpc: () => true, getHitpoints: () => hp });
+    const attacker = { isPlayer: () => true, isNpc: () => false, getAsPlayer: () => attacker, getAttribute: () => undefined };
+    const target = (hp) => ({ isPlayer: () => false, isNpc: () => true, getAsNpc() { return this; }, getHitpoints: () => hp });
     const method = { type: () => 0 };
     try {
         const kept = new RealHit(attacker, target(1000), method, { bestOf: 3, damageMultiplier: 1.4 });

@@ -810,8 +810,19 @@ test("roaming density is shared, stable while occupied, and limited by player sl
   process.env.BROWSER_HOST = "0";
   assert.equal(Plans.preview("fixed").rows[0].perRegion, 40);
   assert.equal(control("plan-parameters", { id: "mayhem" })[0].density, "mayhem");
-  run("mayhem");
+  const full = run("mayhem");
   for (let i = 0; i < 45; i++) players.push({ x: i * 64, y: 3600 });
   fill(Date.now());
   assert.equal(positions.size, 2048 - players.length - queue.length - 10, "past 845 with queued logins and ten slots reserved");
+  Plans.stop(full, deps);
+  players.length = 2;
+  // Only a few bots log in each tick: roamers that wait behind another plan's bots are not logged in again.
+  const lining = { ...deps, deployBots: ({ count, location }) => {
+    const names = Array.from({ length: count }, (_, i) => `Waiting ${queue.length + i}`);
+    for (const name of names) queue.push({ getUsername: () => name, getLocation: () => ({ getX: () => location.x, getY: () => location.y, getZ: () => location.z ?? 0 }) });
+    return { spawned: names };
+  } };
+  run("busy");
+  for (let tick = 0; tick < 20; tick++) Plans.keepPlans(S, lining, Date.now());
+  assert.equal(queue.length - 1, 25, "the square's target, and no more");
 });

@@ -113,6 +113,7 @@ import {
     buildLocModelHighlightTriangles as buildLocModelHighlightTrianglesViaHost,
     buildLocModelHighlightParts as buildLocModelHighlightPartsViaHost,
     buildNpcModelHighlightTriangles as buildNpcModelHighlightTrianglesViaHost,
+    buildPlayerModelHighlightTriangles as buildPlayerModelHighlightTrianglesViaHost,
     buildNpcPickTriangles,
     resolveNpcMovementSequenceIds,
     resolveNpcHighlightTargetFromServerId,
@@ -302,8 +303,14 @@ export class OverlayHost {
                 const p = this.worldToScreen(x, height, y);
                 return p ? [p[0], p[1]] : undefined;
             },
+            tileAt: (screenX, screenY) => this.computeTileAt(screenX, screenY),
             npcModelPoints: (ecsId, serverId) => this.sceneRaycaster?.npcTrianglesProvider?.(ecsId, serverId) ?? undefined,
             npcHeight: (npcTypeId) => this.getNpcDefaultHeight(npcTypeId),
+            actorHealth: (type, serverId) => {
+                const bar = (type === "npc" ? this.npcHealthBars : this.playerHealthBars).get(serverId)?.bars[0];
+                return bar && { ratio: this.healthBarGet(bar, getClientCycle())?.health2 ?? -1, scale: bar.def.width };
+            },
+            actorGraphics: (type, serverId) => this.renderer.getActorGfxManager()?.getActorInstances(type, serverId) ?? [],
             locModelPoints: (loc) => buildLocModelHighlightPartsViaHost(this.typedHost, {
                 kind: "loc",
                 locId: loc.id,
@@ -650,7 +657,7 @@ export class OverlayHost {
         return getEffectiveNpcType(this.typedHost, npcTypeId);
     }
 
-    shouldRenderPlayerIndex(pid: number): boolean {
+    shouldRenderPlayerIndex(pid: number, overheads = false): boolean {
         const renderSelf = this.osrsClient.renderSelf !== false;
         const controlledServerId = this.osrsClient.controlledPlayerServerId | 0;
         const controlledPid =
@@ -660,7 +667,7 @@ export class OverlayHost {
         if (!renderSelf && controlledPid !== undefined && (pid | 0) === (controlledPid | 0)) {
             return false;
         }
-        return !this.osrsClient.playerEcs.getIsHidden(pid | 0) && !this.osrsClient.clientPlugins?.hideActor?.("player", pid);
+        return !this.osrsClient.playerEcs.getIsHidden(pid | 0) && !this.osrsClient.clientPlugins?.hideActor?.("player", pid, overheads);
     }
 
     resolveNpcMovementSequenceIds(ecs: unknown, ecsId: number) {
@@ -1086,6 +1093,10 @@ export class OverlayHost {
         return buildNpcModelHighlightTrianglesViaHost(this.typedHost, target);
     }
 
+    buildPlayerModelHighlightTriangles(pid: number): ReadonlyArray<readonly [number, number, number]> | undefined {
+        return buildPlayerModelHighlightTrianglesViaHost(this.typedHost, pid);
+    }
+
     getInteractLocModelLoader(): LocModelLoader | undefined {
         if (!this.interactLocModelLoader) {
             this.interactLocModelLoader = getInteractLocModelLoaderViaHost(this.typedHost);
@@ -1237,7 +1248,7 @@ export class OverlayHost {
                 const controlledId = osrsClient.controlledPlayerServerId | 0;
                 const controlledIdx = peHs.getIndexForServerId(controlledId);
                 playerAnchorIdx = controlledIdx !== undefined ? controlledIdx : 0;
-                if (this.shouldRenderPlayerIndex(playerAnchorIdx)) {
+                if (this.shouldRenderPlayerIndex(playerAnchorIdx, true)) {
                     const px = peHs.getX(playerAnchorIdx) | 0;
                     const py = peHs.getY(playerAnchorIdx) | 0;
                     playerWorldX = px / 128.0;
@@ -1317,7 +1328,7 @@ export class OverlayHost {
         try {
             const ne = osrsClient.npcEcs;
             ne.forEachActive((ecsId: number) => {
-                if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
+                if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId, true)) return;
                 if (overheadTexts.length >= overheadTextMaxEntries) return;
                 const chatState = ne.getOverheadText(ecsId);
                 if (!chatState) return;
@@ -1371,7 +1382,7 @@ export class OverlayHost {
             const ne = osrsClient.npcEcs;
             for (const label of collectTaggedNpcHighlightNames(osrsClient)) {
                 if (overheadTexts.length >= overheadTextMaxEntries) break;
-                if (osrsClient.clientPlugins?.hideActor?.("npc", label.ecsId)) continue;
+                if (osrsClient.clientPlugins?.hideActor?.("npc", label.ecsId, true)) continue;
                 const localX = ne.getX(label.ecsId) | 0;
                 const localY = ne.getY(label.ecsId) | 0;
                 const mid = ne.getMapId(label.ecsId) | 0;
@@ -1437,7 +1448,7 @@ export class OverlayHost {
             if (count > 0) {
                 for (let i = 0; i < count; i++) {
                     if (overheadPrayers.length >= overheadPrayerMaxEntries) break;
-                    if (!this.shouldRenderPlayerIndex(i)) continue;
+                    if (!this.shouldRenderPlayerIndex(i, true)) continue;
                     const headIconPk = pe.getHeadIconPk(i);
                     const headIconPrayer = pe.getHeadIconPrayer(i);
                     const customHeadIcons = osrsClient.clientPlugins.playerHeadIcons(pe.getServerIdForIndex(i) ?? -1);
@@ -1477,7 +1488,7 @@ export class OverlayHost {
         try {
             const ne = osrsClient.npcEcs;
             ne.forEachActive((ecsId: number) => {
-                if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
+                if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId, true)) return;
                 if (overheadPrayers.length >= overheadPrayerMaxEntries) return;
                 if ((ne.getWorldViewId(ecsId) | 0) < 0 && !this.isNpcMapVisible(ecsId)) return;
                 const type = this.getEffectiveNpcType(ne.getNpcTypeId(ecsId) | 0);
@@ -1529,7 +1540,7 @@ export class OverlayHost {
                     ) {
                         break;
                     }
-                    if (!this.shouldRenderPlayerIndex(i)) continue;
+                    if (!this.shouldRenderPlayerIndex(i, true)) continue;
                     const serverId = pe.getServerIdForIndex?.(i);
                     if (!serverId || serverId === controlledId) continue;
                     const state = this.playerHitsplats.get(serverId);
@@ -1588,7 +1599,7 @@ export class OverlayHost {
             try {
                 const npcEcs = osrsClient.npcEcs;
                 npcEcs.forEachActive((ecsId: number) => {
-                    if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId)) return;
+                    if (osrsClient.clientPlugins?.hideActor?.("npc", ecsId, true)) return;
                     if (
                         hitsplats.length >= hitsplatMaxEntries &&
                         healthBars.length >= healthBarMaxEntries

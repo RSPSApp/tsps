@@ -32,6 +32,12 @@ assert.equal(targets[0].alpha, 1);
 assert.equal(targets[0].outlineRadius, 3.8);
 host.osrsClient.clientPlugins.npcOutlines = () => [];
 assert.equal(getInteractHighlightDrawTargets(host).length, 0, "Interact Highlight off and no plugin outlines");
+// Player outlines take the same way.
+host.osrsClient.playerEcs = { getIndexForServerId: (id: number) => id === 50 ? 5 : undefined, getWorldViewId: () => -1 };
+host.buildPlayerModelHighlightTriangles = (pid: number) => pid === 5 ? [[0, 0, 0], [1, 0, 0], [0, 1, 0]] : undefined;
+host.osrsClient.clientPlugins.playerOutlines = () => [50, 51].map((serverId) => ({ serverId, color: 0x00ffff, alpha: 1, width: 2 }));
+assert.deepEqual(getInteractHighlightDrawTargets(host).map(({ color, outlineRadius }) => [color, outlineRadius]), [[0x00ffff, 1.9]], "who has left has no outline");
+host.osrsClient.clientPlugins.playerOutlines = () => [];
 // Cache 242's Agility helper configures its styles before registering obstacle targets.
 const handlers: HandlerMap = new Map();
 registerClientOps(handlers);

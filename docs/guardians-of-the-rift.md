@@ -450,7 +450,8 @@ Ticks from the rift opening:
     it, as on live.
   - No charged cell: objectbox (weak cell) "You will need a charged cell to power any rift
     guardians you create from this essence pile."
-  - No chisel (Wiki: needed): "You need a chisel to carve the essence into a guardian." (ours).
+  - No chisel (Wiki: needed): "You need a chisel to carve the essence into a guardian." (ours). It is
+    asked for at the click only: dropping it during the assembly changes nothing.
   - Guardians: weak air or mind, medium water or chaos, strong earth or death, overcharged fire or
     blood.
   - Live raises a guardian on the pile itself. Here it stands up on the pile's north edge, so the
@@ -605,6 +606,12 @@ amulet's colour:
   (PR 1643) they were a saved balance; a balance left from then (`shop-currency:Abyssal pearls`)
   is given back as pearls once, on login, to the inventory or the bank if it's full.
 - **Rewards Guardian** (captured):
+  - The client loot tracker gets a key per roll (7197, source 6, category 3), then 7198 per
+    item. In [rev 243](https://rsprox.com/recordings/471ab0c38c754d3faef2b619736262c9/)
+    t1925-1929 a Big-search gives mind runes, then Atlax's diary and pearls together.
+    The diary has no quantity prefix. [Rev 242](https://rsprox.com/recordings/05fd6b2600734df79cdd5d99ecaa21a1/)
+    t6551-6555 gives three keys, one each for earth runes, pearls and law runes. Earlier
+    at t6506 the huge remains use the rock's own key (7193/7194, category 8) for four essence.
   - Check: mesbox "You have 3 catalytic energy and 2 elemental energy. You can use them to search
     the rift 2 times. You have searched the rift 4,003 times."
   - Search: `picking_low_shorter` a tick after the click. Then a reward every 3 ticks (the
@@ -613,7 +620,29 @@ amulet's colour:
     on it and records what the update adds.
   - When the searches run out: mesbox "There doesn't seem to be anything else in the rift for
     you." With none at all: "There doesn't seem to be anything in the rift for you."
-  - Big-search: the animation, and three ticks later up to five rewards at once.
+  - Big-search repeats up to five rolls every three ticks until interrupted, refused or out of points.
+    [Normal world 409, revision 243](https://rsprox.com/recordings/6358fd9ecf394b8d9339fe19af6e3a97/)
+    shows one click at t8681, then five rolls at t8686, five at t8689 and three at t8692.
+    Each batch plays sound 2581, and each but the last the animation again (also
+    [rev 242](https://rsprox.com/recordings/5f2ac53c4b5e4fc2baa92c997495f693/) t17826-17831).
+    Only the last opens the exhaustion box. The first batch comes two ticks after the animation
+    (t8684 and t8686; in
+    [rev 243](https://rsprox.com/recordings/e8076e3455774d7484892ae1f71b23d0/?from=7974&to=7993)
+    t7976 and t7978). In rsprox.net 1840 that is so after a walk to the rift. A player already
+    standing there starts the animation a tick sooner and has the loot at the same time, three
+    between them (t4183, t10504); here it is two for both. A single Search keeps three:
+    the few recordings of it show both (1840 t3199-3201 two, after a walk).
+  - Each time the searches left reach or pass a multiple of five turns' worth, 25 for Big-search and
+    5 for Search, "You can find 22 more rewards in the rift." follows the loot lines. Normal worlds
+    show it for Big-search at 21 to 25 left (e8076e34 t7990: 22, after nothing at 42, 37, 32 and 27).
+    The repeats and the single Search are from rsprox.net 1840, a Leagues V world (revision 227): a
+    Big-search from 64 says 49 and 24 (t9529, t9544), a Search from 16 says 15 and 10 (t3201, t3216).
+    The Wiki doesn't mention the line.
+  - A window, a box, a prompt or another animation stops
+    none of the temple's repeated actions; walking, a teleport, death and leaving do. The batches
+    contradict the [Wiki's five-per-click wording](https://oldschool.runescape.wiki/w/Rewards_Guardian?oldid=15431270).
+    Locally, a capped stack sends excess loot to the ground. Only inventory additions count
+    toward the displayed quantity and collection log, with pets handled separately.
   - A search costs an elemental and a catalytic point (Wiki). Search and Big-search spend only
     points. Before issue 2698 they went on to spend 25 pearls a search once the points ran out,
     eating the pearls they had just found.
@@ -642,7 +671,9 @@ amulet's colour:
 - **Atlax's diary** (Wiki): Read opens the book interface from
   `server/plugins/minigames/data/atlax-diary.js`. The text isn't in the cache and isn't
   transcribed yet; until it is, Read says so in the chat.
-- **A needle on the Rewards Guardian** makes an abyssal needle (Wiki). The abyssal needle on a
+- **A needle on the Rewards Guardian** replaces a lost abyssal needle or colossal pouch after
+  a drop or purchase ([Wiki, including the 9 December 2026 fix](https://oldschool.runescape.wiki/w/Abyssal_needle)).
+  The abyssal needle on a
   pouch stitches the four into a colossal pouch (see Essence pouches).
 - **Apprentice Felix:**
   - Trade, and his transcript's shop, open the Omnishop at `gotr_reward_shop_all` (row 7142,

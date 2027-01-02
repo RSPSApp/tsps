@@ -5,6 +5,9 @@
 // a real player, the monster of the server's own spawn list on its own tile, and its death with that player's damage on it.
 // The Grotesque Guardians' roof is in grotesque-guardians-combat-achievements.test.cjs, which plays the fight.
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { before, after, test } = require("node:test");
 const world = require("./helpers/boss-world.cjs");
 const Data = require("../plugins/skills/slayer/Data.Slayer");
@@ -13,6 +16,7 @@ const Tasks = require("../plugins/skills/slayer/Tasks.Slayer");
 
 const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 const AMOXLIATL = require("../plugins/bosses/data/amoxliatl.json");
+const Scoreboard = require("../plugins/bosses/amoxliatl/Scoreboard.Amoxliatl");
 
 const KONAR = 8;
 const COUNT = 20;
@@ -61,10 +65,17 @@ const ELSEWHERE = [
 
 let core;
 let api;
+let own;
 before(async () => {
   ({ core, api } = await world.start());
+  // Amoxliatl's kills go on a scoreboard: not on the one of the developer's own world.
+  own = fs.mkdtempSync(path.join(os.tmpdir(), "konar-areas-"));
+  Scoreboard._useFile(path.join(own, "scoreboard.json"));
 });
-after(world.stop);
+after(async () => {
+  await world.stop();
+  fs.rmSync(own, { recursive: true, force: true });
+});
 
 const nameOf = (id) => core.CacheDefinitions.getNpc(id)?.name;
 const area = (id) => [...Data.get().areas.values()].find((entry) => entry.id === id);

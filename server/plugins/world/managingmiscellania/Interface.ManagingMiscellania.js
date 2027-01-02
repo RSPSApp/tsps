@@ -15,6 +15,7 @@
  * https://oldschool.runescape.wiki/w/Transcript:Advisor_Ghrim
  */
 
+const Display = require("./Display.ManagingMiscellania");
 const Common = require("./Common.ManagingMiscellania");
 const { stillTalking } = require("../../npcs/StillTalking");
 
@@ -86,14 +87,8 @@ function formatCoins(amount) {
 /** Every bar, choice and the coffer text, as the interface's scripts read them. */
 function refresh(player, kingdom) {
   const sender = player.getPacketSender();
-  const v = Common.varbits();
   const rt = Common.royalTrouble(player);
-  for (const job of Common.JOBS) sender.sendVarbit(v.workers[job], kingdom.workers[job] | 0);
-  sender.sendVarbit(v.coffers, Math.min(kingdom.coffer, (1 << 27) - 1));
-  sender.sendVarbit(v.cooked, kingdom.cooked ? 1 : 0);
-  sender.sendVarbit(v.hardwoodType, kingdom.hardwoodType | 0);
-  sender.sendVarbit(v.herbsOrFlax, kingdom.flax ? 1 : 0);
-  sender.sendVarbit(v.resourceTotal, Math.min(Common.DATA.resourcePointCap, kingdom.points | 0));
+  Display.snapshot(player, Common.varbits(), kingdom);
   sender.sendConfig(VARP_IDLE, Common.limits(rt).workers - Common.workersBusy(kingdom));
   sender.sendString(formatCoins(kingdom.coffer), uid(COMPONENT.coffer));
   sender.sendInterfaceDisplayState(uid(COMPONENT.hardwoodPanel), !rt);
@@ -136,6 +131,7 @@ function move(player, job, add) {
   const rt = Common.royalTrouble(player);
   if (ETCETERIAN_JOBS.has(job) && !rt) return;
   const kingdom = Common.kingdomOf(player);
+  kingdom.workers ??= {};
   const on = kingdom.workers[job] | 0;
   if (add) {
     if (on >= Common.DATA.workers.perJob || Common.workersBusy(kingdom) >= Common.limits(rt).workers) return;

@@ -1,0 +1,8 @@
+{
+  "item": "Clues, achievements & collections/Collection log",
+  "note": "2027-01-01, branch feat/my-notes: the My notes category can now be filled. Any table's Ancient page drop is one of the 26 at even chance (every table listed only the first), \"Copy to log\" copies a page into the player's logbook and Read on My notes shows the pages copied. Text, messages and odds are the OSRS Wiki's. Ours: a copied page is kept, and an empty logbook opens as an empty book. Not covered: searching the Ancient Cavern's skeletons. Verified by server/tests/my-notes.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/MyNotes.plugin.js",
+    "server/tests/my-notes.test.cjs"
+  ]
+}

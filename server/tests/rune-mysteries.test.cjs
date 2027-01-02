@@ -374,3 +374,89 @@ test('login restores the quest\'s progress varbits', async (t) => {
   PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   assert.deepEqual(f.varbits(), [1, 1, 1, 1, 0, 1, 1, 1, 0]);
 });
+
+const QUESTS = 'Have you any quests for me?';
+const AGAIN = 'What did you want me to do again?';
+const setQuest = (f, key, stage) => f.player.setAttribute(`quest.${key}.stage`, stage);
+const fill = (f) => { while (!f.player.getInventory().isFull()) f.player.getInventory().add(new core.Item(1265, 1), true); };
+
+/** Quests whose page the Duke plays, at stages where they claim him. */
+const OWNERS = [
+  ['dragon_slayer_i', 1], ['dragon_slayer_i', 3], ['dragon_slayer_i', 9], ['dragon_slayer_i', 10],
+  ['the_lost_tribe', 2], ['the_lost_tribe', 5], ['the_lost_tribe', 10],
+];
+
+for (const [key, at] of OWNERS) {
+  test(`${key} stage ${at}: the Duke starts the quest, hands over the talisman once and replaces a lost one`, async (t) => {
+    const f = harness(t);
+    setQuest(f, key, at);
+    await f.converse(DUKE, QUESTS, 'No.');
+    assert.deepEqual([f.stage(), f.has(AIR_TALISMAN)], [0, 0], 'declined');
+
+    await f.converse(DUKE, QUESTS, 'Yes.');
+    assert.deepEqual([f.stage(), f.has(AIR_TALISMAN)], [1, 1]);
+    assert.equal(f.said("You've started a new quest"), 1);
+
+    await f.converse(DUKE, AGAIN);
+    assert.equal(f.said('Okay, will do.'), 1);
+    assert.equal(f.has(AIR_TALISMAN), 1, 'no second one while it is carried');
+
+    f.player.getInventory().deleteNumber(AIR_TALISMAN, 1);
+    await f.converse(DUKE, AGAIN);
+    assert.equal(f.has(AIR_TALISMAN), 1, 'replaced');
+  });
+}
+
+test('the whole quest can be finished during Dragon Slayer I, and the Duke then has nothing more', async (t) => {
+  const f = harness(t);
+  setQuest(f, 'dragon_slayer_i', 1);
+  await f.converse(DUKE, QUESTS, 'Yes.');
+  await f.converse(SEDRIDOR, 'Okay, here you are.', 'Go ahead.', 'Yes, certainly.');
+  assert.deepEqual([f.stage(), f.has(AIR_TALISMAN), f.has(PACKAGE)], [3, 0, 1]);
+  await f.converse(DUKE, QUESTS);
+  assert.equal(f.said('The only job I had was the delivery of that talisman'), 1);
+  await f.converse(AUBURY, "I've been sent here with a package for you.", 'No, thank you.');
+  assert.deepEqual([f.stage(), f.has(PACKAGE), f.has(NOTES)], [5, 0, 1]);
+  await f.converse(SEDRIDOR);
+  assert.deepEqual([f.stage(), f.has(NOTES), f.has(AIR_TALISMAN)], [6, 0, 1]);
+  await f.converse(DUKE, QUESTS);
+  assert.equal(f.said('No, all is well for me.'), 1);
+  assert.equal(f.has(AIR_TALISMAN), 1);
+});
+
+test('the Dragon Slayer shield is still offered and handed over', async (t) => {
+  const f = harness(t);
+  setQuest(f, 'dragon_slayer_i', 2);
+  await f.converse(DUKE, 'I seek a shield that will protect me from dragonbreath.', 'Elvarg, the dragon of Crandor island!',
+    'Yes', 'So, are you going to give me the shield or not?');
+  assert.equal(f.has(1540), 1);
+});
+
+test('a full inventory: nothing is said to be handed over, and talking again with room gives it', async (t) => {
+  const f = harness(t);
+  fill(f);
+  await f.converse(DUKE, QUESTS, 'Yes.');
+  assert.deepEqual([f.stage(), f.has(AIR_TALISMAN)], [1, 0]);
+  await f.converse(DUKE, AGAIN);
+  assert.equal(f.said('The Duke hands you the talisman.'), 0);
+  assert.equal(f.said('Make some room'), 1);
+  f.player.getInventory().deleteNumber(1265, 1);
+  await f.converse(DUKE, AGAIN);
+  assert.equal(f.has(AIR_TALISMAN), 1);
+
+  await f.converse(SEDRIDOR, 'Okay, here you are.', 'Go ahead.', 'Yes, certainly.');
+  f.player.getInventory().deleteNumber(PACKAGE, 1); fill(f); f.log.length = 0;
+  await f.converse(SEDRIDOR);
+  assert.equal(f.said('hands you a package'), 0);
+  f.player.getInventory().deleteNumber(1265, 1);
+  await f.converse(SEDRIDOR);
+  assert.equal(f.has(PACKAGE), 1);
+
+  await f.converse(AUBURY, "I've been sent here with a package for you.", 'No, thank you.');
+  f.player.getInventory().deleteNumber(NOTES, 1); fill(f); f.log.length = 0;
+  await f.converse(AUBURY);
+  assert.equal(f.said('hands you some research notes'), 0);
+  f.player.getInventory().deleteNumber(1265, 1);
+  await f.converse(AUBURY);
+  assert.equal(f.has(NOTES), 1);
+});

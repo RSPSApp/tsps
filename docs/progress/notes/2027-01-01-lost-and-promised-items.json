@@ -1,10 +1,36 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2027-01-01, branch fix/inventory-space-conditions: four more NPCs hand over what their talk says. Tegdak sells back a lost ancient mace (1,000 coins), Kamen sells a meat pie, bread and stew (75), Golrie replaces Cadarn lineage and Glarial's pebble, and Ned adds a free rope after The Fremennik Isles. Tegdak plays his own talk once Another Slice of H.A.M. is done; he repeated a quest line. Tegdak, Kamen and Ned check for room as the transcript says. Verified by server/tests/dialogue-handouts-talk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "note": "2027-01-01, branch fix/inventory-space-conditions: four more NPCs hand over what their talk says. Tegdak sells back a lost ancient mace (1,000 coins), Kamen sells a meat pie, bread and stew (75), Golrie replaces Cadarn lineage and Glarial's pebble, and Ned adds a free rope after The Fremennik Isles. Each but Ned's shows its item box. Tegdak plays his own talk once Another Slice of H.A.M. is done; he repeated a quest line. Tegdak, Kamen and Ned check for room as the transcript says. Verified by server/tests/dialogue-handouts-talk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/DialogueHandouts.plugin.js",
     "server/plugins/npcs/data/dialogue-common-conditions.json",
     "server/plugins/quests/quests/AnotherSliceOfHAM.Quest.js",
     "server/plugins/quests/quests/PrinceAliRescue.Quest.js"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3193",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-27",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Tegdak's sale t3506: the 1,000 coins, the mace and the item box \"Tegdak hands you the ancient goblin mace.\" on one tick; his refusal \"But I'll have to go and get the money.\""
+            ],
+            "excerptRef": "https://rsprox.net/download/3193"
+          }
+        ],
+        "notes": "Tegdak's sale follows the recording. Kamen's, Golrie's and Ned's follow the Wiki transcripts, item boxes included.",
+        "uncovered": [
+          "No recording shows Kamen's sale, Golrie's two replacements or Ned's free rope."
+        ]
+      }
+    ]
+  }
 }

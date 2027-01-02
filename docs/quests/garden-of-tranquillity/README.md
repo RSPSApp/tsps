@@ -75,11 +75,15 @@ walks the whole quest on a stub. Dialogue wording comes from RSPSApp/osrsreboxed
 - **The finale (7831-8032):** the continue on Roald's "Lead on, peasant" starts it; it ends with the
   Queen's four lines, and the quest completes on the continue of the fourth. Roald's "Oww!!!" with
   the slap (7948) isn't in the dialogue dump.
-  Ours: an item or an answered prompt with a message box of its own does not end the Queen's talk.
-  At the return she speaks over the box; over one of her lines, the line comes back once the box is
-  gone. Another talk or menu in her place, a death or a move away ends it, and so does Zadimus's
-  corpse buried over one of her lines, which closes it as the client's own close does. A called-off server stop
-  changes nothing.
+  The [Wiki guide](https://oldschool.runescape.wiki/w/Garden_of_Tranquillity): "Don't open any interfaces
+  after the end of the cutscene or walk away from the queen, otherwise you will have to fetch the king
+  again." So an item used or a prompt answered once the cutscene is off (+187), with a message box of its
+  own, ends the Queen's talk: the quest stays open, and talking to Roald plays the finale again. That a
+  message box counts as an interface is our reading. Another talk or menu in her place, a death or a
+  move away ends it too. Against the same sentence, All Settings over her lines leaves her talk up.
+  Ours: a box from before +187 does not end it. At the return she speaks over the box; one that comes
+  back over a line of hers only covers it, and the line returns once the box is gone. Something else set
+  off after +187 while that box still comes back ends the talk. A called-off server stop changes nothing.
   A level-up gained during the finale or Place waits until it is over (after the finale: until
   the completion scroll is closed), as live holds the quest's own Farming level-up. A diary tier
   finished then is told with them (ours).

@@ -635,14 +635,14 @@ function openCrate(event) {
   const player = event.player;
   const inventory = player.getInventory();
   // The loot is one stack and takes the crate's slot, so only a stack at its limit has no room for it. Every roll is asked
-  // for, not only the one made, so that a refusal can't be rolled again. The line is the other openable items'.
+  // for, not only the one made, so that a refusal can't be rolled again. The line is the loot containers' in OpenableItems.
   if (CRATE.some(([itemId, amount]) => inventory.getAmount(crateReward(itemId)) + amount > MAX_STACK_AMOUNT)) {
     return player.sendMessage("You don't have enough inventory space to open that."), true;
   }
   const total = CRATE.reduce((sum, [, , weight]) => sum + weight, 0);
   let roll = Math.random() * total;
   const [itemId, amount] = CRATE.find(([, , weight]) => (roll -= weight) < 0) ?? CRATE[0];
-  inventory.delete(event.itemId, 1);
+  inventory.deleteAtSlot(event.slot, 1); // the clicked crate, not the first in the pack
   inventory.adds(crateReward(itemId), amount);
   return true;
 }

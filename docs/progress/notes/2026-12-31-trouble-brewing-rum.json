@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Trouble Brewing",
-  "note": "2026-12-31: Drink on red and blue rum returns a player who has completed Cabin Fever to the lobby, with a warning on PvP worlds: they collapse with the line, the screen goes black, and they wake up there (ticks inferred from the Wiki's animations). Round cleanup keeps purchased bottles and Telekinetic Grab cannot take a conveyor bottle. Checked by server/tests/trouble-brewing-rum.test.cjs, server/tests/trouble-brewing-rum-play-on.test.cjs and server/tests/trouble-brewing-rum-collapse.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-31: Drink on red and blue rum returns a player who has completed Cabin Fever to the lobby, with a warning on PvP worlds: they collapse with the line, the screen goes black, and they wake up there (ticks inferred from the Wiki's animations). A push after the landing gets them up at once (ours: no recording of either rum was found). Round cleanup keeps purchased bottles and Telekinetic Grab cannot take a conveyor bottle. Checked by server/tests/trouble-brewing-rum.test.cjs, server/tests/trouble-brewing-rum-play-on.test.cjs and server/tests/trouble-brewing-rum-collapse.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/minigames/TroubleBrewing.plugin.js",
     "server/plugins/minigames/troublebrewing/Game.TroubleBrewing.js",

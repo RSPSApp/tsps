@@ -22,7 +22,7 @@ OSRS calls the kill count "Essence" in the dungeon, and so does tsps.
 
 | What | How |
 | --- | --- |
-| Overlay | `godwars_overlay` (406) at overlay_atmosphere while in the dungeon or a private chamber. It draws the counters from their varbits itself. |
+| Overlay | `godwars_overlay` (406) at overlay_atmosphere while in the dungeon or a private chamber. It draws the counters from their varbits itself. A tick after a player has left all of these and Nex's prison and chambers it closes, and only it: another feature's fade or overlay in the slot stays. |
 | Counters | `godwars_counter_armadyl` 3973, `_bandos` 3975, `_saradomin` 3972, `_zamorak` 3976. |
 | Earning | One per follower of a god killed; generals and bodyguards count (Wiki). Followers are id ranges in the data file. |
 | Limit | 4,000 (Wiki). |
@@ -31,7 +31,7 @@ OSRS calls the kill count "Essence" in the dungeon, and so does tsps.
 
 ## Aggression
 
-Every monster in the dungeon attacks on sight, whatever the player's combat level, unless the player wears something of its god; one item per god is enough (Wiki). The generals and bodyguards ignore god items and attack anyone who comes into their chamber.
+Every monster in the dungeon attacks on sight, whatever the player's combat level, unless the player wears something of its god; one item per god is enough (Wiki). The generals and bodyguards ignore god items and attack anyone who comes into their chamber, and nobody outside it (`Common.outsideChamber`): in rsprox 234/801 and 234/3282 (Grid Master world 679) a player waits a tile outside each of the four doors, and no general turns to them. Ours: the door's own tile counts as inside.
 
 A chamber is a scripted public arena, so `Combat.engage` gives its general and bodyguards the existing `combat:no-retreat` flag when the area claims them: a player crossing the room cannot outrun the ordinary aggression leash and leave the boss walking home. Followers are not flagged - they still attack on sight through `npcAggression`, but keep the normal leash. The chamber's own reset when it empties (`Dungeon.resetChamber`) and the private instance's arena rules are unchanged.
 

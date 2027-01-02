@@ -136,7 +136,7 @@ async function atObelisk(...worn) {
   const effect = sender.sendSoundEffect;
   sender.sendSoundEffect = function (id, loops, delay, ...rest) { heard.effects.push([id, delay]); return effect.call(this, id, loops, delay, ...rest); };
   const draw = player.performGraphic;
-  player.performGraphic = function (graphic) { heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
+  player.performGraphic = function (graphic) { if (graphic) heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
   const say = player.sendMessage;
   player.sendMessage = function (text, ...rest) { heard.messages.push(text); return say.call(this, text, ...rest); };
   const send = (hex) => connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));

@@ -17,6 +17,14 @@ server/plugins/bots/plans/     what is deployed, as data
 server/plugins/bots/Startup.Bots.js    hands sdk.plan the folder (sdk.plan.configure); the .env's startup plans
 ```
 
+Enabled Hub plugins may ship default plans. Declare `"botPlans": ["my-town"]` inside the
+plugin's `server` object and put the plan in `server/plans/my-town.json`. The Hub puts the JSON
+in the ZIP manifest. On restart the SDK reads it only for loaded plugins. Use a unique plan ID
+(the `_solo` suffix is reserved). Built-in plans take precedence, then the first package in
+file order. A conflict rejects the whole package's set of plans. World edits and deletions win
+over defaults. Installation alone starts nothing. Choose a plan in `::bots` or the panel,
+or configure startup below. The catalogue generator excludes locally installed plugins.
+
 Around it, in `server/plugins/bots/`: `Host.Bots.js` logs bots in and out and runs
 their scripts each tick (sdk.plan's host), and `Control.Bots.js` is the one control surface
 (`bots:control`) that `::bots`, `::bot`, the host panel and the agent MCP go through; it

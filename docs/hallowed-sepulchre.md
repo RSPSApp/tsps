@@ -57,6 +57,8 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - The stairs back up at a floor's start leave the same way, without the energy, the credit, the sounds or the turn north. Ours: no recording uses them.
   - A crystal shard lands at (2399, 5981) after 3 ticks. Ours: clicked again in those ticks, it costs no second shard.
   - Logging out puts the player in the lobby, and so does a server stop, at the next login.
+  - The shard's teleport is the server's own (`TeleportHandler`), outside the Sepulchre and on a floor alike. Recorded (rsprox.net 3299, a Grid Master world, T25323 to T25326): on the click the shard is used up, with animation 714, graphic 111 at height 92 and sound 200 heard 5 tiles round; 3 ticks later the player is in the lobby, the animation ends and its music starts. Ours, as no recording has them: a walk, another item or a death before the landing go as with every other teleport, so a player who dies first stays where they fell; and at sea the boat's warning comes first, if it is on.
+  - Ours: a teleport's landing ends the run at once (`teleport:landed`), and a run that ends also ends the hop under way. So a shard or a tablet used while crossing an obstacle takes the player to where it leads.
 
 ## The Magical Obelisk's Activate
 
@@ -163,3 +165,8 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 - the stairs back up, which answer nothing and are silent;
 - a fade another scene opens, and being moved away on arrival;
 - the floor stairs without the jingle and the silence.
+
+`server/tests/hallowed-shard-hold.test.cjs` clicks a crystal shard with every plugin loaded. It covers:
+- the recorded cast, sound and landing;
+- another shard, a teleport tablet and a walk clicked on each tick before the landing, and a death on each;
+- a death on a floor, a shard clicked while floor 2's stepping stones are being crossed, and a tablet clicked with floor 5's.

@@ -4,6 +4,7 @@ import { MenuAction } from "@runelite/api/MenuAction";
 import { INVENTORY } from "@runelite/api/gameval/InterfaceID";
 import type { Widget } from "@runelite/api/widgets/Widget";
 import { TOPLEVEL_WORLD_VIEW } from "@runelite/api/WorldView";
+import { MenuTargetType } from "../../rs/MenuEntry";
 import { inferMenuAction, MENU_ACTION_DEPRIORITIZE_OFFSET } from "../../ui/menu/MenuAction";
 import { type SimpleMenuEntry, withSubOp } from "../../ui/menu/MenuEngine";
 import { inferMenuOpcode } from "../../ui/menu/MenuState";
@@ -20,6 +21,14 @@ export interface MenuHost {
 const NPC_TYPES: ReadonlySet<number> = new Set([
     MenuAction.ITEM_USE_ON_NPC, MenuAction.WIDGET_TARGET_ON_NPC, MenuAction.NPC_FIRST_OPTION, MenuAction.NPC_SECOND_OPTION,
     MenuAction.NPC_THIRD_OPTION, MenuAction.NPC_FOURTH_OPTION, MenuAction.NPC_FIFTH_OPTION, MenuAction.EXAMINE_NPC,
+]);
+const OBJECT_TYPES: ReadonlySet<number> = new Set([
+    MenuAction.ITEM_USE_ON_GAME_OBJECT, MenuAction.WIDGET_TARGET_ON_GAME_OBJECT, MenuAction.GAME_OBJECT_FIRST_OPTION, MenuAction.GAME_OBJECT_SECOND_OPTION,
+    MenuAction.GAME_OBJECT_THIRD_OPTION, MenuAction.GAME_OBJECT_FOURTH_OPTION, MenuAction.GAME_OBJECT_FIFTH_OPTION, MenuAction.EXAMINE_OBJECT,
+]);
+const GROUND_ITEM_TYPES: ReadonlySet<number> = new Set([
+    MenuAction.ITEM_USE_ON_GROUND_ITEM, MenuAction.WIDGET_TARGET_ON_GROUND_ITEM, MenuAction.GROUND_ITEM_FIRST_OPTION, MenuAction.GROUND_ITEM_SECOND_OPTION,
+    MenuAction.GROUND_ITEM_THIRD_OPTION, MenuAction.GROUND_ITEM_FOURTH_OPTION, MenuAction.GROUND_ITEM_FIFTH_OPTION, MenuAction.EXAMINE_ITEM_GROUND,
 ]);
 const PLAYER_TYPES: ReadonlySet<number> = new Set([
     MenuAction.ITEM_USE_ON_PLAYER, MenuAction.WIDGET_TARGET_ON_PLAYER, MenuAction.PLAYER_FIRST_OPTION, MenuAction.PLAYER_SECOND_OPTION,
@@ -219,6 +228,23 @@ export class MenuEntryImpl implements MenuEntry {
         return this.getNpc() ?? this.getPlayer();
     }
 
+    /** Gives a plugin's own row, or those in its submenu, the target its values name, as the game's rows have: Interact Highlight outlines it. */
+    nameTarget(): void {
+        this.subMenu?.nameTargets();
+        if (!this.created) return;
+        const type = this.getType(), id = this.getIdentifier();
+        const isObject = OBJECT_TYPES.has(type), isTile = isObject || GROUND_ITEM_TYPES.has(type), isNpc = NPC_TYPES.has(type), isPlayer = PLAYER_TYPES.has(type) && !CLIENT_TYPES.has(type);
+        Object.assign(this.row, {
+            targetType: isNpc ? MenuTargetType.NPC : isObject ? MenuTargetType.LOC : isTile ? MenuTargetType.OBJ : isPlayer ? MenuTargetType.PLAYER : undefined,
+            // An object's sub-op is in the top byte.
+            targetId: isObject ? id & 0xffffff : isTile ? id : undefined,
+            npcServerId: isNpc ? id : undefined,
+            playerServerId: isPlayer ? id : undefined,
+            mapX: isTile ? this.getParam0() : undefined,
+            mapY: isTile ? this.getParam1() : undefined,
+        });
+    }
+
     getSubMenu(): Menu | null {
         const rows = this.row.subEntries ?? this.subOptionRows();
         if (!rows) return null;
@@ -233,8 +259,10 @@ export class MenuEntryImpl implements MenuEntry {
         const { opcode, param0, param1, itemId, subOptions, opSubIndex } = this.row;
         // A sub-op's own row, which an older plugin hook copied out with its op's list, has no submenu.
         if (opSubIndex) return undefined;
+        // A plugin may have changed the op to one of its sub-ops.
+        const op = this.getIdentifier() & 0xffff;
         return subOptions
-            ?.map((option, i) => ({ option, target: "", opcode, param0, param1, itemId, identifier: withSubOp(this.getIdentifier(), i + 1), onClick: () => {} }))
+            ?.map((option, i) => ({ option, target: "", opcode, param0, param1, itemId, identifier: withSubOp(op, i + 1), onClick: () => {} }))
             .filter((row) => row.option.length > 0);
     }
 
@@ -265,7 +293,12 @@ export class MenuImpl implements Menu {
 
     /** The rows as our menus list them, top first. */
     rows(): SimpleMenuEntry[] {
+        this.nameTargets();
         return this.entries.map((entry) => entry.row).reverse();
+    }
+
+    nameTargets(): void {
+        for (const entry of this.entries) entry.nameTarget();
     }
 
     /** Adds one of the game's own entries on top. */

@@ -18,8 +18,45 @@ repeat talk and a relog after. The references are an RSProx recording of a full 
 (`HolyGrail+SteelRing.bin`; ticks below are from it), then the OSRS Wiki transcript where the
 recording is silent. Runs are listed newest first.
 
+Compared again on 2027-01-02 with the public recordings of the quest on rsprox.com, all normal worlds of
+revision 243. They agree with each other on every line, chat head and menu that two of them have,
+and on every stage they set.
+
+| Recording | Date, world | What it shows |
+| --- | --- | --- |
+| [A](https://rsprox.com/recordings/da9e4dcf8a2040388b5ddd5f90ba1af8/?from=185&to=310#t185) | 2026-12-21, 452 | King Arthur's start, Merlin, the High Priest and the crone, Galahad's napkin, the two whistles: 185-734 |
+| [B](https://rsprox.com/recordings/0fbd6c2925f642fab47e62900ccd9fae/?from=590&to=770#t593) | 2026-12-23, 313 | the Titan, the fisherman, the bell, the Fisher King, the feather, Percival, the restored realm, the end: 0-1337 |
+| [C](https://rsprox.com/recordings/2868d44e310244c49f1501c15a083ea2/?from=7275&to=7385#t7278) | 2026-12-25, 408 | the whole quest: 5965-8282 |
+| [D](https://rsprox.com/recordings/c051e554137447bc9633ee0510425c1c/?from=1295&to=1322#t1296) | 2026-12-15, 305 | Galahad's tea before the quest: 1295-1321 |
+| [E](https://rsprox.com/recordings/69e77f2e35164ea5bc05ee030bded49a/?from=9&to=20#t12) | 2026-12-21, 452 | the Titan beaten without Excalibur: 10-18 |
+
 ## Findings
 
+- **fixed** (2027-01-02) 51 recorded lines had the default chat head. The 73 recorded lines of the quest's page
+  and the three of Galahad's talk before the quest (D; after it is inferred) have live's.
+- **fixed** (2027-01-02) King Arthur's feather is in the pack as its box shows (B 844, C 7604), not once it is
+  continued. Galahad's tea and its diary task come as the box is continued (D 1317-1321), not as it opens, and
+  before the quest his kettle has its box (D 1300).
+- **fixed** (2027-01-02) The fisherman's bell lay there from the question on. It comes as his last line is continued
+  (B 637, C 7309: the one moment that gives both bells the same lifetime, 500 ticks). Ringing it is heard (sound 3018) and the player turns to the nearest
+  Grail Maiden (B 691, C 7370).
+- **inferred** (2027-01-02) The recordings show finished talks only: the tea (D 1317-1321) and the bell (B 612-637, C 7278-7309) come
+  at the end. A player who breaks the talk off before that gets neither here; asking again gives it, so nothing is lost for good.
+- **fixed** (2027-01-02) The two whistles in Draynor Manor lie there for 35 ticks (A 725, C 6609); they come back on
+  entering the room again (Wiki). They lay for 300.
+- **fixed** (2027-01-02) Sir Percival stood beside the sacks before the box said the sack was opened. He comes out as
+  it is continued, and he and the player turn to each other (B 1008, C 7790).
+- **fixed** (2027-01-02) The Black Knight Titan made no sound when hit, striking and dying (1972, 2566, 512).
+- **fixed** (2027-01-02) Beaten without Excalibur, the Titan showed one message box. He says two lines in red with his own
+  head, "Puny mortal... You cannot defeat me..." and "I... Am... INVINCIBLE!!!", after the game message, and the
+  stage goes from 4 to 7 (E 12-18). The Fisher King takes it on to 8 (B 770).
+- **open** With no Grail Maiden near, the bell brings nobody: in B the first ring (678), the nearest 8 tiles away, closes
+  with no further line; the second (685) is answered at 691, when one has come within 5 tiles. Ours always answers by the bricks. One case does
+  not give the distance.
+- **open** Opened after the quest, the sacks give the game message "I have no reason to do that." (rsprox.net 3243, revision 233,
+  4359-4360). Ours shows the box of Prod, which the same recording has for Prod (4309-4311).
+- **open** The crone's walk differs between recordings: seven steps north to the player in A (453-468), one step north and one
+  back in C (6333-6334), where she then stands still for 38 ticks. Ours walks to the player.
 - **open** The feather's compass readings in the recording don't fit a simple rule around the sacks;
   the transcript's directions are kept.
 - **open** When the crone leaves is not recorded: the recording loses her from view at tick 807,
@@ -44,7 +81,7 @@ recording is silent. Runs are listed newest first.
 - **fixed** Stages were set on dialogue starts and on the Titan's death. They are set as the recording
   sets them, each after continuing past one line: 2 on "I'd enjoy trying that.", 3 on Merlin's holy
   island line, 4 on the crone's six heads, 8 on "I shall go and see if I can find him.", 9 on "Ok, I
-  will see you there then!", 10 on "Wow! Incredible!". The Titan sets none (tick 2388 leaves 4).
+  will see you there then!", 10 on "Wow! Incredible!". Killing the Titan with Excalibur sets none (tick 2388 leaves 4).
 - **fixed** The High Priest asks first, "Ask about the Holy Grail Quest." / "Make polite
   conversation." (tick 725), and the crone opens with "Wait!" once she has spoken (tick 768).
   Her menus drop the option just asked, and "The point of realm crossing?" follows the six heads

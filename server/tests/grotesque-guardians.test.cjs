@@ -245,6 +245,28 @@ test('phase 3 at half Dusk: Dawn comes down, safe until the lightning ends, then
   assert.ok(player.damage.length > 0, 'a vortex always falls on the player');
 });
 
+test('lightning vortices in one batch never share a tile (recordings: no two of 16 ever did)', (t) => {
+  const { fight, player } = newFight();
+  t.mock.method(Common, 'randomInt', () => 1);
+  fight.lightningUntil = fight.tickCount + 10;
+  fight.tickLightning([player]);
+  const tiles = fight.vortices.map((v) => [v.tile.getX(), v.tile.getY()]);
+  assert.equal(new Set(tiles.map((tile) => tile.join(','))).size, tiles.length, 'no tile twice in the batch');
+  assert.deepEqual(tiles, [[1695, 4575], [1696, 4576]], 'the player tile plus the one repeated offset, once');
+});
+
+test('two lightning vortices covering a player deal two hits on the landing tick (rsprox 2228)', () => {
+  const { fight, player } = newFight();
+  const tile = player.getLocation();
+  fight.vortices = [
+    { tile, lands: fight.tickCount },
+    { tile: tile.transform(1, 0), lands: fight.tickCount },
+  ];
+  fight.tickVortices([player]);
+  assert.equal(player.damage.length, 2, 'one damage roll per covering vortex');
+  assert.equal(fight.vortices.length, 0);
+});
+
 test('a sphere left alone heals Dawn 90; one walked into is taken', () => {
   const { fight, dawn, player } = newFight(fakePlayer(1690, 4570));
   fight.phase = 3;

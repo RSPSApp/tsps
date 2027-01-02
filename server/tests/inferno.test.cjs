@@ -2359,6 +2359,34 @@ test('a lost run - the leave prompt, or a death - ends a TzKal-Zuk task, naming 
   assert.equal(run.sessionOf(died.player), null, 'control: the run is over');
 });
 
+test('moved out of the arena mid-run (a command teleport, another plugin\'s move) ends the run and the TzKal-Zuk task, varbit 0', (t) => {
+  const leaves = listen(t, 'slayer:leave-task-area');
+  const { player } = startAt(12);
+  assert.ok(run.sessionOf(player), 'control: a run is under way');
+  player.moveTo(new Location(3222, 3218, 0));
+  tick(player);
+  assert.equal(run.sessionOf(player), null, 'the run ended');
+  assert.deepEqual(leaves.map(({ player: who, npcId, message }) => [who, npcId, message]), [[player, Npcs.TZKAL_ZUK, 'the Inferno']]);
+  assert.equal(player.varbits.get(11878), 0, 'player_in_inferno is 0');
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3222, 3218],
+    'left where they were moved, not pulled back to the cave exit');
+  assert.equal(player.items.get(Items.TOKKUL) ?? 0, 0, 'no exit TokKul for a moved-out lost run');
+  tick(player, 3);
+  assert.equal(leaves.length, 1, 'the task is cleared once, not every tick after');
+});
+
+test('moved out after TzKal-Zuk fell pays the win where they landed', (t) => {
+  const { player, session } = startAt(69);
+  tick(player, 21);
+  kill(session.zuk.zuk);
+  player.moveTo(new Location(3222, 3218, 0));
+  tick(player);
+  assert.equal(run.sessionOf(player), null, 'the run ended');
+  assert.equal(player.items.get(Items.INFERNAL_CAPE), 1, 'the cape is paid');
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3222, 3218],
+    'paid where they landed, not at the cave exit');
+});
+
 test('a death on the tick of his killing hit still credits a TzKal-Zuk task, once, with the pay-out', (t) => {
   const credits = listen(t, 'slayer:credit-kill');
   const leaves = listen(t, 'slayer:leave-task-area');

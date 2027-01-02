@@ -266,12 +266,19 @@ function processCurses() {}
 // ------------------------------------------------------------------ drowsy (her spores)
 
 /** Spores: drowsy for 25 ticks - no running, slower attacks, yawning (Phosani's drain prayer). */
-function makeDrowsy(fight, player) {
+function makeDrowsy(fight, player, source = null) {
   const { spores, varps } = Common.data;
   const previous = fight.drowsy.get(player);
-  fight.drowsy.set(player, { ...previous, until: fight.tick + spores.drowsyTicks, nextYawn: fight.tick + 2 });
-  // A second infection has its own line (rsprox 1764 11483, 1875 16483, 1148 6333 and more).
-  player.sendMessage(previous ? spores.reinfected : spores.infected);
+  fight.drowsy.set(player, { ...previous, since: previous?.since ?? fight.tick, until: fight.tick + spores.drowsyTicks, nextYawn: fight.tick + 2 });
+  if (source) {
+    // Passed on between players (local 1000229 724, 1000345 324; the passer is told at 1000607 7403).
+    player.sendMessage(spores.passedOn);
+    // The passer's line is spam, not a game message (local 1000607 7403).
+    source.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, spores.passed);
+  } else {
+    // A second infection has its own line (rsprox 1764 11483, 1875 16483, 1148 6333 and more).
+    player.sendMessage(previous ? spores.reinfected : spores.infected);
+  }
   // Run goes off with every infection, even when it already is (varp 173 = 0 each time, captured).
   if (player.isRunningReturn?.()) player.setRunning(false);
   player.getPacketSender().sendConfig(varps.run, 0);

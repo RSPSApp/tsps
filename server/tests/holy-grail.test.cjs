@@ -26,6 +26,8 @@ const noop = () => {};
 const I = core.ItemIdentifiers;
 const N = core.NpcIdentifiers;
 const VARP = 5;
+/** The fisherman's last line: the bell lies there once it is continued. */
+const BELL_LINE = "You must be blind then. There's ALWAYS bells there when I go to the castle.";
 
 const transcripts = [];
 runtime.startTranscript = (_api, _player, npcId, page, variant, select, npc) => {
@@ -158,7 +160,7 @@ function harness() {
     spawnNpc(definition) {
       const steps = [];
       const npc = {
-        definition, steps, getId: () => definition.id, isRegistered: () => true,
+        definition, steps, getId: () => definition.id, isRegistered: () => true, setMobileInteraction: noop,
         getLocation: () => new core.Location(definition.x, definition.y, definition.z ?? 0),
         getMovementQueue: () => ({
           reset() { steps.length = 0; return this; },
@@ -411,7 +413,7 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.deepEqual(p.moves.at(-1), [2790, 4722, 0], 'carried past him');
 
   // The fisherman leaves a bell; ringing it by the bricks takes the player in.
-  h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
+  h.line(N.FISHERMAN_2, BELL_LINE);
   const bell = h.ground.lying.find((entry) => entry.getItem().getId() === I.GRAIL_BELL);
   assert.ok(bell, 'a bell by the bricks');
   assert.deepEqual([bell.getPosition().getX(), bell.getPosition().getY()], [2762, 4694]);
@@ -446,6 +448,7 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.equal(h.variant(N.KING_ARTHUR), 'talking-to-king-arthur');
   assert.equal(h.condition(N.KING_ARTHUR, 'If the player has one free inventory space:'), true);
   assert.deepEqual(h.message(N.KING_ARTHUR, 'Vfcrb6').box, { items: [I.MAGIC_GOLD_FEATHER] });
+  assert.equal(p.inventory.getAmount(I.MAGIC_GOLD_FEATHER), 1, 'in the pack as the box shows');
   h.action(N.KING_ARTHUR, 'QFSQAR');
   assert.equal(p.inventory.getAmount(I.MAGIC_GOLD_FEATHER), 1);
   // Asked again with the feather: Arthur says so instead.
@@ -464,11 +467,12 @@ test('stage 0 reaches completion along the wiki route', (ctx) => {
   assert.equal(p.messages.at(-1), 'The feather points at the sacks.');
   const opened = h.object('Sacks', 'Open', 2962, 3506);
   assert.equal(opened.event.handled, true);
-  assert.equal(h.spawned.at(-1).definition.id, N.SIR_PERCIVAL);
+  assert.equal(h.spawned.some((npc) => npc.definition.id === N.SIR_PERCIVAL), false, 'not before the box is continued');
   assert.equal(h.transcript().variant, 'talking-to-sir-percival');
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player prods at the sacks:'), false);
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player attempts to open the sack:'), true);
-  h.message(N.SIR_PERCIVAL, 'VHDHnK');
+  h.message(N.SIR_PERCIVAL, 'VHDHnK').after();
+  assert.equal(h.spawned.at(-1).definition.id, N.SIR_PERCIVAL);
   assert.equal(h.condition(N.SIR_PERCIVAL, 'If the player attempts to open the sack:'), false);
   assert.deepEqual(h.menu(N.SIR_PERCIVAL, ['How did you end up in a sack?', 'Come with me, I shall make you a king.', 'Your father wishes to speak to you.'], 'How did you end up in a sack?').texts,
     ['Come with me, I shall make you a king.', 'Your father wishes to speak to you.']);
@@ -518,10 +522,11 @@ test('a Titan killed without Excalibur regenerates and keeps the bridge', () => 
   const death = t.die();
   assert.equal(death.preventDeath, true);
   assert.equal(t.npc.hitpoints(), 142);
-  assert.equal(p.statements.at(-1).text, 'Puny mortal... You cannot defeat me...');
+  assert.deepEqual(h.transcript().steps.map((step) => [step.speaker, step.text.replace(/<[^>]*>/g, '')]),
+    [['Black Knight Titan', 'Puny mortal... You cannot defeat me...'], ['Black Knight Titan', 'I... Am... INVINCIBLE!!!']]);
   assert.equal(p.messages.at(-1), 'Maybe you need something more to beat the titan?');
   assert.equal(p.moves.length, 0);
-  assert.equal(h.stage(), 4);
+  assert.equal(h.stage(), 7, 'as recorded');
 
   // A Ranged or Magic blow still counts if Excalibur is wielded when it lands.
   h.wield(I.EXCALIBUR);
@@ -543,13 +548,13 @@ test('each ask leaves a bell, and ringing away from the bricks does nothing', ()
   const h = harness();
   const p = h.player;
   h.quest.setStage(p, 4);
-  h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
-  h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
+  h.line(N.FISHERMAN_2, BELL_LINE);
+  h.line(N.FISHERMAN_2, BELL_LINE);
   assert.equal(h.ground.lying.length, 2, 'one per ask, as captured');
   assert.equal(h.ground.lying[0].options.despawnDelay, 500);
   h.add(I.GRAIL_BELL);
   h.ground.lying.length = 0;
-  h.choice(N.FISHERMAN_2, 'Any idea how to get into the castle?');
+  h.line(N.FISHERMAN_2, BELL_LINE);
   assert.equal(h.ground.lying.length, 0, 'not while one is owned');
   p.setLocation(2780, 4700);
   assert.equal(h.condition(N.GRAIL_MAIDEN, 'If the player rings the Grail bell but is not by the dismantled bricks:'), true);
@@ -612,6 +617,8 @@ test('Galahad pours a cup of tea, once per line', () => {
   h.quest.setStage(p, 3);
   const tea = h.message(N.GALAHAD, 'lIuD4R');
   assert.deepEqual(tea.box, { statement: true });
+  assert.equal(p.inventory.getAmount(I.CUP_OF_TEA_2), 0, 'not before the box is continued');
+  tea.after();
   assert.equal(p.inventory.getAmount(I.CUP_OF_TEA_2), 1);
   assert.equal(h.action(N.GALAHAD, '7SPxqF').handled, true);
   assert.equal(p.inventory.getAmount(I.CUP_OF_TEA_2), 1, 'the receive marker does not pour a second');

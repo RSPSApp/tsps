@@ -1,9 +1,62 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2027-01-02, branch fix/aligned-gear-and-lost-items: Malignius Mortifer trades bone seeds for a lidded pot after Swan Song, and that option no longer reads \"If the player has completed Swan Song:\". He and Marwolaeth Dawnsio answer to the god whose gear is worn. Jimmy Dazzler, Smokin' Joe and Hooknosed Jack hand over the rat pits manual, and the Chemist his sieve. Eodan's visitor owns up to Tan Leather when able to cast it, and Morgiana knows a returning visitor and talks tea once Ali the Tea Seller has been met. Ours: Guthix's gear goes by its name. Verified by server/tests/aligned-gear-and-lost-items.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/aligned-gear-and-lost-items: Malignius Mortifer trades bone seeds for a lidded pot after Swan Song, and that option no longer reads \"If the player has completed Swan Song:\". He and Marwolaeth Dawnsio answer to the god whose gear is worn. Jimmy Dazzler, Smokin' Joe and Hooknosed Jack hand over the rat pits manual, and the Chemist his sieve. Eodan's visitor owns up to Tan Leather when able to cast it (the hard Fremennik diary included), and Morgiana knows a returning visitor and talks tea once Ali the Tea Seller has been met. Guthix's gear is the list the Magical Obelisk uses. Ours: with a full pack the ratcatchers don't offer the manual and go on to the questions. Verified by server/tests/aligned-gear-and-lost-items.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/DialogueHandouts.plugin.js",
     "server/plugins/quests/quests/TheFeud.Quest.js",
-    "server/data/definitions/npc-dialogues.json"
-  ]
+    "server/data/definitions/npc-dialogues.json",
+    "server/plugins/minigames/hallowedsepulchre/Lobby.HallowedSepulchre.js"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "466",
+            "visibility": "public",
+            "revision": 233,
+            "captureDate": "2025-09-11",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Malignius's bone seeds arrive, and the pot goes, as \"Yes, yes, have fun with them!\" opens: t2515, t3535, t4332."
+            ],
+            "excerptRef": "https://rsprox.net/download/466"
+          },
+          {
+            "id": "468",
+            "visibility": "public",
+            "revision": 233,
+            "captureDate": "2025-09-12",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The Chemist's sieve arrives as the player continues past \"Fair enough.\": t4555 to t4559."
+            ],
+            "excerptRef": "https://rsprox.net/download/468"
+          },
+          {
+            "id": "3168",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-22",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Morgiana's \"... Yes?\" and oasis_knight_met (14762) on one tick, t3963."
+            ],
+            "excerptRef": "https://rsprox.net/download/3168"
+          }
+        ],
+        "notes": "Both hand-overs follow the recordings' ticks.",
+        "uncovered": [
+          "No recording has a full pack at the ratcatchers or the Chemist.",
+          "No recording shows which worn items Malignius counts; the lists are the Wiki's affiliated items.",
+          "How a player who already owns bone seeds is refused is not recorded."
+        ]
+      }
+    ]
+  }
 }

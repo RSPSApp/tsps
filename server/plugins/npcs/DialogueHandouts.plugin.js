@@ -172,19 +172,22 @@ const coinsBelow = (n) => (player) => coins(player) < n;
 const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
 /** Carried, worn or banked; a bank placeholder is not the item. */
 const owns = (player, ...keys) => core().Bank.owns(player, keys.map((key) => ids()[key]));
+const needsRatPitsManual = (p) => !has(RAT_PITS_MANUAL)(p) && !fullBag(p);
 /** An airtight pot, or the pot and lid it is made of (Malignius's bone seeds). */
 const lidded = (p) => has("AIRTIGHT_POT")(p) || (has("POT")(p) && has("POT_LID")(p));
-/** Guthix has no army in the God Wars Dungeon to keep a list of his gear: it goes by name, and his book and staff "of balance". */
+/** Whether the player wears an item of the god's (Lobby.HallowedSepulchre.js answers for Guthix). */
 function wearsGod(player, god) {
-  if (god === "guthix") {
-    return player.getEquipment().getItems().some((item) => /guthix|of balance$/i.test(item?.getId?.() > 0 ? item.getDefinition()?.getName?.() ?? "" : ""));
-  }
   const query = { player, god, count: 0 };
   pluginApi.emitCustomEvent("godwars:god-items", query);
   return query.count > 0;
 }
-const castsTanLeather = (p) => p.getSpellbook() === core().MagicSpellbook.LUNAR
-  && p.getSkillManager().getCurrentLevel(core().Skill.MAGIC) >= TAN_LEATHER_LEVEL;
+/** The spell also needs the hard Fremennik diary (Wiki: Tan Leather; Lunar.CraftingSpells.js refuses the cast without it). */
+function castsTanLeather(player) {
+  const diary = { player, diary: "fremennik", tier: "hard", complete: false };
+  pluginApi.emitCustomEvent("diary:is-complete", diary);
+  return diary.complete === true && player.getSpellbook() === core().MagicSpellbook.LUNAR
+    && player.getSkillManager().getCurrentLevel(core().Skill.MAGIC) >= TAN_LEATHER_LEVEL;
+}
 /** Whole or decayed. */
 const ownsColossalPouch = (player) => owns(player, "COLOSSAL_POUCH", "COLOSSAL_POUCH_3");
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
@@ -364,14 +367,20 @@ const SCRIPTED = new Map([
   ["Malignius Mortifer", {
     conditions: {
       eDFsOt: (p) => !has("BROWN_APRON")(p) && hasQuest(p, "Swan Song"),
-      HIQ7y9: (p) => hasQuest(p, "Swan Song"),
-      UsrP77: (p) => !lidded(p), dH78Aq: lidded,
+      "WY1P-s": (p) => hasQuest(p, "Swan Song"),
+      dcsM6Y: (p) => !lidded(p), bSe5rk: lidded,
       vru3nc: (p) => !["guthix", "saradomin", "zamorak"].some((god) => wearsGod(p, god)),
       UWJGm6: (p) => wearsGod(p, "guthix"), jryy0n: (p) => wearsGod(p, "saradomin"), MUfg6T: (p) => wearsGod(p, "zamorak"),
     },
     steps: {
       cimSOb: { give: [["BROWN_APRON", 1]] },
-      QIVw0r: { take: (p) => (has("AIRTIGHT_POT")(p) ? [["AIRTIGHT_POT", 1]] : [["POT", 1], ["POT_LID", 1]]), give: [["BONE_SEEDS", 1]] },
+      "7zebjo": {}, // the seeds came with his line
+    },
+    // The seeds come and the pot goes as his line opens (rsprox 233/00466 ticks 2515, 3535 and 4332).
+    lines: {
+      "Yes, yes, have fun with them!": {
+        take: (p) => (has("AIRTIGHT_POT")(p) ? [["AIRTIGHT_POT", 1]] : [["POT", 1], ["POT_LID", 1]]), give: [["BONE_SEEDS", 1]],
+      },
     },
   }],
   // Gwenith's prophecy follows the god whose gear is worn.
@@ -382,15 +391,17 @@ const SCRIPTED = new Map([
     },
     steps: {},
   }],
-  // The ratcatchers' book about the pits, to whoever carries none.
-  ["Jimmy Dazzler", { conditions: { QiZF2E: (p) => !has(RAT_PITS_MANUAL)(p) }, steps: { QbMtVs: RAT_PITS_HANDOUT } }],
-  ["Smokin' Joe", { conditions: { nIZexF: (p) => !has(RAT_PITS_MANUAL)(p) }, steps: { cN_OTi: RAT_PITS_HANDOUT } }],
-  ["Hooknosed Jack", { conditions: { jGEgnd: (p) => !has(RAT_PITS_MANUAL)(p) }, steps: { bLIoXo: RAT_PITS_HANDOUT } }],
-  // Rimmington: a sieve for making imp repellent; his page names no hand-over, only "Here, have this one".
+  // The ratcatchers' book about the pits, to whoever carries none. Ours: a full pack is not offered it, and goes on to
+  // the questions (not recorded).
+  ["Jimmy Dazzler", { conditions: { QiZF2E: needsRatPitsManual }, steps: { QbMtVs: RAT_PITS_HANDOUT } }],
+  ["Smokin' Joe", { conditions: { nIZexF: needsRatPitsManual }, steps: { cN_OTi: RAT_PITS_HANDOUT } }],
+  ["Hooknosed Jack", { conditions: { jGEgnd: needsRatPitsManual }, steps: { bLIoXo: RAT_PITS_HANDOUT } }],
+  // Rimmington: a sieve for making imp repellent. It comes as the player continues past the last line (rsprox 233/00468
+  // ticks 4555 to 4559).
   ["Chemist", {
     conditions: { OFCmPS: (p) => has("IMP_REPELLENT")(p) && has("BUTTERFLY_JAR")(p), "gt-MU-": (p) => owns(p, "SIEVE") },
     steps: {},
-    lines: { "Errm, yes. Here, have this one. It's only been used for sieving dead rats out of sewer water.": { give: [["SIEVE", 1]] } },
+    lines: { "Fair enough.": { after: true, give: [["SIEVE", 1]] } },
   }],
   // Forthos Dungeon's tanner, lost his trade to Tan Leather.
   ["Eodan", { conditions: { k0R9ns: castsTanLeather, OcWIjE: (p) => !castsTanLeather(p) }, steps: {} }],
@@ -839,7 +850,7 @@ function onLine(event) {
   const chat = SCRIPTED.get(pageOf(event))?.chat, text = String(event.text ?? "");
   if (chat && Object.hasOwn(chat, text)) event.expression = chat[text];
   const handed = SCRIPTED.get(pageOf(event))?.lines?.[text];
-  if (handed && event.player) event.before = () => runScripted(event.player, handed);
+  if (handed && event.player) event[handed.after ? "after" : "before"] = () => runScripted(event.player, handed);
   // Fritz quotes 20 gold a piece for every molten glass carried ("... [amount] gold pieces!").
   if (pageOf(event) === FRITZ && event.player && text.includes("[amount]")) {
     event.text = text.replace("[amount]", String(FRITZ_GLASS_PRICE * event.player.getInventory().getAmount(ids().MOLTEN_GLASS)));

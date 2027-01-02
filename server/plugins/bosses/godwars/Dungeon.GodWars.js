@@ -324,7 +324,7 @@ function declareRivalries() {
   Common.api.emitCustomEvent("npc-rivalries:add", { name: "God Wars Dungeon armies", sides: Common.factions.map(followersOf) });
 }
 
-/** "godwars:god-items" { player, god, count }: how many worn items are the god's ("bandos", "armadyl", "saradomin", "zamorak"). */
+/** "godwars:god-items" { player, god, count }: how many worn items are the god's ("bandos", "armadyl", "saradomin", "zamorak"; Lobby.HallowedSepulchre.js answers "guthix"). */
 function godItemsQuery(request) {
   const faction = Common.factionByKey(String(request?.god ?? ""));
   if (request?.player && faction?.protection) request.count = Common.godItemCount(request.player, faction);

@@ -153,6 +153,12 @@ function isOf(god, item) {
   return query.count > 0;
 }
 
+/** "godwars:god-items" for Guthix, who has no table in the God Wars Dungeon: how many worn items are his. */
+function guthixItemsQuery(request) {
+  if (request?.god !== "guthix" || !request.player) return;
+  request.count = request.player.getEquipment().getItems().filter((item) => item?.getId() > 0 && isOf("guthix", item)).length;
+}
+
 /**
  * What the player's worn items are to the obelisk: a rival's penalty, "loyal", or null with no god's item on.
  * A rival's item counts whatever else is worn. Ours: an item of Saradomin's and a rival's too (the Staff of Light) is his.
@@ -439,6 +445,7 @@ function attachLobby(api) {
   api.onObjectClick(Common.data.returnStairs, 1, (event) => exit(event, false));
   api.onObjectClick(Common.data.returnStairs, 2, (event) => quickExit(event, false));
   api.onPlayerLogin(restoreVarbits);
+  api.onCustomEvent("godwars:god-items", guthixItemsQuery);
 }
 
 module.exports = { attachLobby };

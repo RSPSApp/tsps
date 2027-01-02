@@ -150,7 +150,7 @@ module.exports = function registerTheFeudQuest(api) {
   const CASSIM_HEARD_ATTRIBUTE = "the-feud:cassim-heard";
   const TEA_SELLER_HEARD_ATTRIBUTE = "the-feud:ali-tea-seller-heard";
   const MORGIANA_HEARD_ATTRIBUTE = "the-feud:morgiana-heard";
-  const MORGIANA_GREETING = "Afternoon. I'm Morgiana, and by all means, let yourself in...";
+  const MORGIANA_GREETING = "... Yes?"; // live counts her as met here (oasis_knight_met, rsprox 3168 tick 3963)
   const CASSIM_GREETING = "Greetings! I'm Cassim. Welcome to my home.";
   const TEA_SELLER_GREETING = "Welcome! I'm Ali, and this is my tea shop! Is there anything I can do for you today?";
 

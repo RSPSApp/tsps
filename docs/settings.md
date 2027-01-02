@@ -786,6 +786,7 @@ These All Settings rows were in no list: the browser client's toggle script (396
 | Vibrate on drag | 230 | varbit 13832 `option_haptic_on_drag_disabled` |
 | Vibrate when minimenu opens | 231 | varbit 13833 `option_haptic_on_minimenu_open_disabled` |
 | Vibrate when hovering over minimenu entries | 232 | varbit 13834 `option_haptic_on_minimenu_entry_hover_enabled` |
+| Minimenu long-press time (number, mobile only) | 233 | varbit 13835 `option_minimenu_long_press_time`, in ms: 300 until the player chooses. `MinimenuLongPressTime.plugin.js` asks "Set minimenu long-press time in milliseconds (Min: 100, Max: 1000):"; a time outside the limits becomes the nearest one |
 | Tears of Guthix timers | 242 | varbit 14167 `tog_helper_disabled` |
 | Hunter trap timers | 243 | varbit 14165 `hunter_trap_timers_disabled` |
 | Herbiboar helper | 245 | varbit 14172 `herbiboar_helper_disabled` |
@@ -837,7 +838,7 @@ These All Settings rows were in no list: the browser client's toggle script (396
 | Farming compost overlay | 503 | varbit 15913 `farming_patch_overlay_enabled` |
 
 - **Not done:**
-  - Colour rows with no `COLOUR_SETTINGS` entry (322-327) and number rows with no prompt (200, 233, 328-332, 350) still do nothing.
+  - Colour rows with no `COLOUR_SETTINGS` entry (322-327) and number rows with no prompt (200, 328-332, 350) still do nothing.
   - The Group Ironman broadcast rows (200-204) have no All Settings struct.
   - Rows the desktop list doesn't show (191, 303, 304, 320, 396, 397, 399-401, 403, 404) are left out, as is Minimenu reordering (406, see above).
   - The music rows on varp 19 (33, 348, 479-481, 484) are kept by `Music.plugin.js` from the varp the client transmits.

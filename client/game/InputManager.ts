@@ -1046,7 +1046,7 @@ export class InputManager {
         this.idleLogoutMs = afkLogoutMinutes(minutes) * 60_000;
     }
 
-    /** Minimenu long-press. 0 keeps the 600 ms hold. */
+    /** Minimenu long-press. 0 keeps the 300 ms hold. */
     setMinimenuLongPressMs(ms: number): void {
         this.touchAdapter.setConfig({ holdMs: minimenuLongPressMs(ms) });
     }

@@ -34,20 +34,24 @@ function reaches(value, threshold) {
 
 /**
  * Asks for a number row's value as the Alchemy row does ("settings:set" saves and resends it),
- * clamped to 0..max.
+ * clamped to min..max. A prompt closed without an answer clears the chatbox flags and keeps the value.
  */
-function promptSetting(api, player, settingId, prompt, max) {
+function promptSetting(api, player, settingId, prompt, max, min = 0) {
   const sender = player.getPacketSender();
   sender.sendVarbit(FLOATER_CHATBOX_VARBIT, 1);
   sender.sendVarbit(BUSY_VARBIT, 1);
+  const closed = () => {
+    sender.sendVarbit(FLOATER_CHATBOX_VARBIT, 0);
+    sender.sendVarbit(BUSY_VARBIT, 0);
+  };
   player.setEnteredAmountAction({
     acceptsZero: true,
     execute: (amount) => {
-      const value = Math.max(0, Math.min(max, Math.trunc(Number(amount) || 0)));
+      const value = Math.max(min, Math.min(max, Math.trunc(Number(amount) || 0)));
       api.emitCustomEvent("settings:set", { player, settingId, value });
-      sender.sendVarbit(FLOATER_CHATBOX_VARBIT, 0);
-      sender.sendVarbit(BUSY_VARBIT, 0);
+      closed();
     },
+    cancel: closed,
   });
   sender.sendEnterAmountPrompt(prompt);
 }

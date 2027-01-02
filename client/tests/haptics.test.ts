@@ -98,11 +98,11 @@ test("a long-press pulses once as it opens the minimenu", () => {
     });
 });
 
-test("the long-press waits 600 ms unless the player set another time", () => {
-    assert.equal(DEFAULT_LONG_PRESS_MS, 600);
-    assert.equal(DEFAULT_TOUCH_CONTROLS.holdMs, 600);
-    assert.equal(minimenuLongPressMs(0), 600);
-    assert.equal(minimenuLongPressMs(300), 300);
+test("the long-press waits 300 ms unless the player set another time", () => {
+    assert.equal(DEFAULT_LONG_PRESS_MS, 300);
+    assert.equal(DEFAULT_TOUCH_CONTROLS.holdMs, 300);
+    assert.equal(minimenuLongPressMs(0), 300);
+    assert.equal(minimenuLongPressMs(700), 700);
 });
 
 /** Counts navigator.vibrate calls while a finger is the input. */

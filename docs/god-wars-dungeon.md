@@ -89,10 +89,10 @@ The cache's door is a multiloc on varbit `godwars_entrance` (11708): 0 shows Ope
 
 | Option | What happens | Source |
 | --- | --- | --- |
-| Open (normal) | 40 essence is spent: "The door devours the life-force of 40 followers of Bandos that you have slain." Short of essence, an ecumenical key melts into the door: "Your ecumenical key melts into the door." The door swings open for two ticks (26506 and 26507 in place of the door) and the player is moved inside. | key message, door locs and timing: capture; the essence line: OSRS text, no capture |
-| Locked | "This door is locked by the power of Armadyl! You will need to collect the essence of at least 40 of his followers before the door will open." | capture (15 there, the Grandmaster tier's number) |
+| Open (normal) | 40 essence is spent, or 35, 30, 25 or 15 with the Hard, Elite, Master or Grandmaster Combat Achievements tier claimed and its points still held (Wiki, Combat Achievements; `combatTiers` in `godwars.json`): "The door devours the life-force of 40 followers of Bandos that you have slain." Short of essence, an ecumenical key melts into the door: "Your ecumenical key melts into the door." The door swings open for two ticks (26506 and 26507 in place of the door) and the player is moved inside. | key message, door locs and timing: capture; the essence line: OSRS text, no capture |
+| Locked | "This door is locked by the power of Armadyl! You will need to collect the essence of at least 40 of his followers before the door will open." | capture (15 there, the Grandmaster tier's number; each player's own number here) |
 | Ironman | While someone is in the shared chamber: "There appears to be someone fighting in there already. As an Ironman, you'd do better with your own room." | capture |
-| Open (private) | The same essence or key, plus 150,000 coins (the Hard tier's price). `godwars_fader_init` (343) fades the overlay; a tick later the chamber is rebuilt and the player is inside; varbit `godwars_instance` (11709) is 1 there. | capture |
+| Open (private) | The same essence or key, plus 150,000 coins (the Hard tier's price, for everyone below it too), 125,000 with Elite, 100,000 with Master and 75,000 with Grandmaster (Wiki). `godwars_fader_init` (343) fades the overlay; a tick later the chamber is rebuilt and the player is inside; varbit `godwars_instance` (11709) is 1 there. | capture |
 | Peek | "You peek inside the door and see no adventurers in the room." With someone inside, the count (our wording). | capture |
 | From inside | Open lets the player out. | |
 

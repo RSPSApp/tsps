@@ -24,14 +24,8 @@ function inDungeon(npc) {
   return at.getX() >= DUNGEON.minX && at.getX() <= DUNGEON.maxX && at.getY() >= DUNGEON.minY && at.getY() <= DUNGEON.maxY;
 }
 
-function tierClaimed(player, tier) {
-  const request = { player, tier, claimed: false, currentThresholdMet: false };
-  Common.api.emitCustomEvent("combat-achievements:tier", request);
-  return request.claimed === true && request.currentThresholdMet === true;
-}
-
 function dropRate(player) {
-  return CA_RATES.find(([tier]) => tierClaimed(player, tier))?.[1] ?? BASE_RATE;
+  return CA_RATES.find(([tier]) => Common.tierClaimed(player, tier))?.[1] ?? BASE_RATE;
 }
 
 function diaryDone(player, tier) {

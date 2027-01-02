@@ -22,6 +22,12 @@
   "privateDoorVarbit": 11708,
   "essence": { "required": 40, "max": 4000 },
   "instanceCost": 150000,
+  "combatTiers": [
+    { "tier": "Grandmaster", "essence": 15, "instanceCost": 75000 },
+    { "tier": "Master", "essence": 25, "instanceCost": 100000 },
+    { "tier": "Elite", "essence": 30, "instanceCost": 125000 },
+    { "tier": "Hard", "essence": 35, "instanceCost": 150000 }
+  ],
   "respawnTicks": 150,
   "altarCooldownMs": 600000,
   "altarPrayAnim": 645,

@@ -11,7 +11,7 @@
  *   miniquest (plugins/quests/quests/FrozenDoor.Quest.js) is told of both and answers the outer prison door.
  *   Once it is finished the door opens with no key.
  * - The outer prison door asks once, as captured ("Go through the door? It could be dangerous.");
- *   the inner one, into the safe room, takes 40 ancient essence (or an ecumenical key) and refuses
+ *   the inner one, into the safe room, takes the boss doors' essence (or an ecumenical key) and refuses
  *   with the captured message. Both swing open as the God Wars doors do, as captured.
  * - Altar (Wiki): Pray restores Prayer and, wearing something Zarosian, also hitpoints, run and
  *   special attack energy, once every ten minutes; Teleport leads out of the chamber to the safe
@@ -205,7 +205,7 @@ function outerDoor({ player, object }) {
   return true;
 }
 
-/** Into the safe room: 40 ancient essence (or an ecumenical key), spent on the way in. */
+/** Into the safe room: 40 ancient essence, fewer with Combat Achievements tiers (or an ecumenical key), spent on the way in. */
 function innerDoor({ player, object }) {
   const { prison } = Common.data;
   const entering = player.getLocation().getX() < object.getLocation().getX();
@@ -217,7 +217,7 @@ function innerDoor({ player, object }) {
   const result = Rules.canOpenBossDoor({
     killCount: Common.getEssence(player),
     hasKey: player.getInventory().contains(ItemIdentifiers.ECUMENICAL_KEY),
-    required: prison.essenceRequired,
+    required: GodWars.bossPrice(player).essence,
   });
   if (!result.ok) {
     player.sendMessage(`This door is locked by an ancient power!<br>You need to collect at least ${result.required} Ancient essence before it will open.`);

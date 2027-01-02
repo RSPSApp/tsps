@@ -18,6 +18,7 @@ import { state } from "../network/serverConnection/state";
 import { runHiddenPickupAction } from "../game/widgets/input/widgetReleaseInput";
 import { createPrimaryWidgetActionResolver } from "../game/widgets/input/widgetPrimaryAction";
 import { minMenuSnapshot } from "../rs/cs2/minimenu";
+import { resolveInteractHighlightTargetFromEntry } from "../render/render/interact/highlight4";
 import { MenuTargetType, type OsrsMenuEntry } from "../rs/MenuEntry";
 import { MenuEventSource } from "../runelite/impl/MenuEventSource";
 import { widgetEntriesToSimple, worldEntriesToSimple } from "../ui/menu/MenuBridge";
@@ -673,6 +674,40 @@ test("an object op's submenu rows are that op with their number, and a copy of o
     assert.deepEqual(sent.slice(1), [[29495, { x: ClientState.baseX + 4, y: ClientState.baseY + 5 }, undefined, "AJR", 4, 3]]);
     assert.equal(packets.mock.callCount(), 0, "not the op itself too");
     assert.deepEqual(ran, ["handler"]);
+});
+
+test("a plugin's own entry has the target its values name, so that Interact Highlight finds it", () => {
+    const made = (type: MenuAction, identifier: number) => {
+        const top = chooseDefaultMenuEntry(withPlugin({
+            onPostMenuSort: () => void source.getMenu().createMenuEntry(-1).setOption("Mine").setType(type).setIdentifier(identifier).setParam0(4).setParam1(5),
+        }, () => worldEntriesToSimple(world())))!;
+        assert.equal(top.option, "Mine");
+        const asked: unknown[] = [];
+        const ask = (entry: SimpleMenuEntry) => void asked.push([entry.targetId, entry.npcServerId, entry.mapX, entry.mapY]);
+        resolveInteractHighlightTargetFromEntry({ resolveLocHighlightTargetFromEntry: ask, resolveNpcHighlightTargetFromEntry: ask } as any, top);
+        return [top.targetType, ...asked, top.targetId, top.mapX, top.mapY];
+    };
+    const ring = [29495, undefined, 4, 5];
+    assert.deepEqual(made(MenuAction.GAME_OBJECT_FOURTH_OPTION, 29495), [MenuTargetType.LOC, ring, 29495, 4, 5]);
+    assert.deepEqual(made(MenuAction.GAME_OBJECT_FOURTH_OPTION, (3 << 24) | 29495), [MenuTargetType.LOC, ring, 29495, 4, 5], "a fairy ring's favourite");
+    assert.deepEqual(made(MenuAction.NPC_SECOND_OPTION, 77), [MenuTargetType.NPC, [undefined, 77, undefined, undefined], undefined, undefined, undefined]);
+    // The renderer looks a ground item up itself.
+    const logs = withPlugin({
+        onPostMenuSort: () => void source.getMenu().createMenuEntry(-1).setOption("Mine").setType(MenuAction.GROUND_ITEM_THIRD_OPTION).setIdentifier(1511).setParam0(4).setParam1(5),
+    }, () => worldEntriesToSimple(world()))[0];
+    assert.deepEqual([logs.targetType, logs.targetId, logs.mapX, logs.mapY], [MenuTargetType.OBJ, 1511, 4, 5]);
+    assert.deepEqual(made(MenuAction.RUNELITE, 29495), [undefined, undefined, undefined, undefined]);
+});
+
+test("an op changed to one of its sub-ops still lists them by their own number", () => {
+    let numbers: number[] = [];
+    withPlugin({
+        onPostMenuSort() {
+            const rub = source.getMenu().getMenuEntries().find((entry) => entry.getOption() === "Rub")!;
+            numbers = rub.setIdentifier((3 << 16) | 1).getSubMenu()!.getMenuEntries().map((entry) => entry.getIdentifier());
+        },
+    }, () => primary({ ...item, actions: ["Rub"], submenuActions: [["Edgeville", "", "Karamja"]] }));
+    assert.deepEqual(numbers, [(3 << 16) | 1, (1 << 16) | 1]);
 });
 
 test("a renamed op still does what it did, and a changed one does the new op", () => {

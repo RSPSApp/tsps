@@ -47,8 +47,10 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     further than the player's side, and then back to the player: 3 and 2 ticks after the shot for the two guards who were
     still two tiles from the player, 11, 13, 13 and 14 for those already beside them (ours: 3 and 13; what decides the tick
     on live is not known). With the guards dead she walks up to Sigmund by herself and shoots him from three tiles, and he
-    prays on that tick, with area sound 2677. Ours: a death with all three guards dead brings them back too (the recorded
-    ones follow one and two), and the guards stand still until they see the player, where live's wander. After the ladder
+    prays on that tick, with area sound 2677. Ours: she walks after a player who
+    has outrun her (the engine ends a follow past 15 tiles), the others walk through her (the corridor is one tile wide, and
+    she would keep them from a player who ran back past her), a death with all three guards dead brings them back too (the
+    recorded ones follow one and two), and the guards stand still until they see the player, where live's wander. After the ladder
     or a logout the dead guards stay dead and Sigmund confronts the player again: main's fight, kept because no source
     settles that return. Searched on rsprox.com and rsprox.net: NPCs 990, 991, 994, 995 and 4511, varbit 2283. Of the three
     recordings found (the two above and world 512's `a3ea7b13567246248821e3962dc67445`), none goes back that way. Wiki pages

@@ -35,6 +35,12 @@ const ZANIK_SHOOTS = 5;
 const DRAWN_TICKS = { onTheWay: 3, beside: 13 };
 /** Captured on a return: how near Sigmund she shoots him from, once the guards are dead. */
 const ZANIK_RANGE = 3;
+/**
+ * The engine ends an NPC's follow (MovementQueue.processFollowing) once the player is more than this many tiles off, which
+ * they soon are: they run and she walks. It also ends it while they teleport away, when they die, and when they are in
+ * another area. A way that is blocked does not end it, and nor does a move inside the cellar, unless it is this far.
+ */
+const FOLLOW_ENDS = 15;
 const ANIM = { SLASH: 390, DEFEND: 388, ZANIK_SHOT: 5998, ZANIK_BLOCK: 6008 };
 const GFX = { BOLT: 696, VANISH: 691 };
 const SOUND = { PROTECT: 2676, PROTECT_FROM_ZANIK: 2677, GUARD: 2516, ZANIK_HIT: 1087, BOW: 1081, VANISH: 200 };
@@ -83,7 +89,8 @@ function createFight(api, ctx, cellarOf) {
       return;
     }
     Object.assign(state, { returning, fighting: true, prayer: "melee", sinceGuards: 0 });
-    fighters(state).forEach((npc) => stagehand.solid(npc, true));
+    // Ours: not Zanik. She follows, and in the corridor, one tile wide, nobody would get past her to a player who ran back.
+    fighters(state).forEach((npc) => stagehand.solid(npc, npc !== state.cast.zanik));
   }
 
   const fighters = (state) => [state.cast.zanik, state.cast.sigmund, ...GUARDS.map((_, index) => state.cast[`guard${index}`])];
@@ -158,19 +165,24 @@ function createFight(api, ctx, cellarOf) {
       zanik.setFollowing(stands ? null : player);
     }
     if (!stands) {
-      if (!guards.length) goTo(zanik, sigmund);
+      if (!guards.length) goTo(zanik, sigmund, ZANIK_RANGE);
+      else if (apart(here(zanik), at) > FOLLOW_ENDS) goTo(zanik, player, FOLLOW_ENDS);
+      else if (zanik.getFollowing() !== player) zanik.setFollowing(player);
       return;
     }
     zanikFights(player, state, zanik, target, target === state.drawn);
     if (target !== sigmund && !state.drawn && state.beat === 0) Object.assign(state, { drawn: target, drawnTicks: undefined });
   }
 
-  /** Captured on a return: with the guards dead she walks up to Sigmund, whether the player does or not. */
-  function goTo(zanik, sigmund) {
+  /**
+   * Walks her to within `tiles` of `goal`. Captured on a return: with the guards dead she goes up to Sigmund, whether the
+   * player does or not. Ours: so does she after a player who has outrun her, until she can follow them again.
+   */
+  function goTo(zanik, goal, tiles) {
     zanik.setFollowing(null);
     zanik.getMovementQueue().reset();
-    if (apart(here(zanik), here(sigmund)) <= ZANIK_RANGE) return;
-    const at = sigmund.getLocation();
+    if (apart(here(zanik), here(goal)) <= tiles) return;
+    const at = goal.getLocation();
     PathFinder.calculateWalkRoute(zanik, at.getX(), at.getY(), true);
   }
 

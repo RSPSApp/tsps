@@ -230,6 +230,92 @@ test("eight tiles from a guard beside the player she walks on, and shoots him fr
   assert.deepEqual(shots.slice(from), [[f.tick, 5]]);
 });
 
+// She walks and the player runs. The engine ends an NPC's follow once its leader is more than 15 tiles off.
+/** Ticks with the player running through `tiles`, then standing `rest` ticks; the farthest she was from them. */
+async function outrun(f, tiles, rest) {
+  let far = 0;
+  const on = () => {
+    sigmund(f).setHitpoints(200);
+    unhurt(f);
+    far = Math.max(far, apart(at(f, zanik(f)), at(f, f.player)));
+  };
+  for (const [x, y] of tiles) {
+    await walk(f, x, y);
+    for (let i = 0; i < 60 && String(at(f, f.player)) !== String([x, y]); i++) on();
+    assert.deepEqual(at(f, f.player), [x, y], "the run");
+  }
+  for (let i = 0; i < rest; i++) on();
+  return far;
+}
+/** She has come, and shoots from five tiles or less. */
+function helps(f, shots, since) {
+  const late = shots.filter(([tick]) => tick > since);
+  assert.ok(late.length >= 3, `${late.length} shots after ${since}; she stands on ${at(f, zanik(f))}, the player on ${at(f, f.player)}`);
+  assert.deepEqual(shots.filter(([, tiles]) => tiles > 5), [], "shots from farther, as [tick, tiles]");
+}
+/** The cellar's two ends: the west wall past Sigmund, and the far end of the tunnel behind the ladder. */
+const WEST = [1994, 5088], TUNNEL = [2030, 5055];
+
+test("the longest straight run, from the ladder past Sigmund: she comes after the player and shoots", async (t) => {
+  const f = await back(t), shots = bolts(f);
+  const far = await outrun(f, [WEST], 60);
+  assert.ok(far > 15, `she is ${far} tiles off: not farther than she can follow`);
+  helps(f, shots, f.tick - 30);
+});
+
+test("a fight by the ladder and then a run to Sigmund's end: she comes after the player and shoots on", async (t) => {
+  const f = await back(t), shots = bolts(f);
+  await walk(f, 2008, 5088);
+  for (let i = 0; i < 9; i++) unhurt(f);
+  await outrun(f, [[2024, 5088]], 12);
+  await outrun(f, [[2004, 5088]], 60);
+  helps(f, shots, f.tick - 30);
+});
+
+// The guards' own chase (the engine's) sticks at a corner on the way, so only where she gets to is asked.
+test("from the west wall to the tunnel's far end and back: she comes after the player both ways", async (t) => {
+  const f = await back(t);
+  await outrun(f, [WEST], 50);
+  for (const end of [TUNNEL, WEST]) {
+    const far = await outrun(f, [end], 75);
+    assert.ok(far > 15, `she is ${far} tiles off on the way`);
+    assert.ok(apart(at(f, zanik(f)), end) <= 7, `she stands on ${at(f, zanik(f))}, the player on ${end}`);
+  }
+});
+
+test("the player runs back past her: she turns round with them", async (t) => {
+  const f = await back(t), shots = bolts(f);
+  await outrun(f, [[2008, 5088], [2022, 5088], [2006, 5088]], 40);
+  helps(f, shots, f.tick - 30);
+});
+
+test("the player runs back past her to the ladder, where the corridor is one tile wide: a guard still gets to them", async (t) => {
+  const f = await back(t);
+  await outrun(f, [[2008, 5088]], 20);
+  await outrun(f, [[2022, 5088]], 0);
+  assert.ok(at(f, zanik(f))[0] < 2022, "she has not come past the player");
+  let waits = 0;
+  for (let i = 0; i < 60; i++) {
+    unhurt(f);
+    waits = guards(f).some((npc) => apart(at(f, npc), [2022, 5088]) <= 1) ? 0 : waits + 1;
+  }
+  assert.equal(waits, 0, `Zanik stands on ${at(f, zanik(f))}, the guards on ${guards(f).map((npc) => at(f, npc)).join(" and ")}`);
+});
+
+test("a player who leaves by the ladder while she is catching up leaves nobody behind", async (t) => {
+  const f = await back(t);
+  await outrun(f, [WEST], 40);
+  f.player.moveTo(area(f).sourceTile(2024, 5088, 0));
+  unhurt(f);
+  assert.ok(apart(at(f, zanik(f)), at(f, f.player)) > 15, "she has lost them");
+  await up(f);
+  assert.equal(cast(f, N.GUARD, N.ZANIK_10, N.SIGMUND_2).length, 0, "nothing of the cellar is left");
+  assert.ok(!f.player.getMovementQueue().isMovementBlocked?.());
+  await down(f);
+  assert.equal(guards(f).length, 3);
+  assert.deepEqual(at(f, zanik(f)), [2023, 5088]);
+});
+
 test("a guard shot beside the player turns to her, and to the player again thirteen ticks later (B 4809 to 4822)", async (t) => {
   const f = await back(t);
   await runTo(f, 2010);
@@ -266,6 +352,20 @@ test("with the guards dead she comes along, and Sigmund prays as she shoots him 
   sigmund(f).setHitpoints(0);
   sigmund(f).appendDeath();
   until(f, () => h.stage(f) === STAGE.SIGMUND_DEFEATED, "the end of the fight", 5);
+});
+
+test("the guards fall while she is far behind: she goes up to Sigmund and shoots him from three tiles (A 7752, B 4904)", async (t) => {
+  const f = await back(t), shots = bolts(f);
+  await walk(f, ...WEST);
+  const behind = () => apart(at(f, zanik(f)), at(f, f.player));
+  for (let i = 0; i < 20 && behind() <= 15; i++) unhurt(f);
+  assert.ok(behind() > 15, "she is farther behind than she can follow");
+  const three = guards(f);
+  for (const npc of three) { npc.setHitpoints(0); npc.appendDeath(); }
+  until(f, () => three.every((npc) => !npc.isRegistered()), "their end");
+  const first = shots.length;
+  until(f, () => shots.length >= first + 3, "three shots at him");
+  assert.deepEqual(shots.slice(first).map(([, tiles]) => tiles), [3, 3, 3]);
 });
 
 test("a real death in the cellar, and down again: the same fight, twice over", async (t) => {

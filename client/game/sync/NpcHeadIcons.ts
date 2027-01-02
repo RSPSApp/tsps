@@ -10,6 +10,12 @@ export function applyGlobalNpcHeadIcons(icons: NpcHeadIcons, index: number, next
     else icons.delete(index);
 }
 
+/** The icons over an NPC: what the server set, else the ones its type has. Undefined for none of either. */
+export function shownNpcHeadIcons(set: NpcHeadIcon[] | undefined, type: NpcType | undefined): NpcHeadIcon[] | undefined {
+    if (set) return set;
+    return type?.headIconSpriteIds?.map((archiveId, slot) => ({ archiveId, spriteId: type.headIconSpriteIndices?.[slot] ?? -1 }));
+}
+
 /** Specific packets mutate one slot on the currently registered NPC, just like native NPCs. */
 export function applyNpcSpecificHeadIcon(
     ecs: NpcEcs,

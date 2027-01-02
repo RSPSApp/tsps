@@ -365,6 +365,8 @@ export class LoginState {
 
     /** Server list overlay open */
     hideWorldList = false;
+    /** Until the chosen world has said whether its list may be seen, or didn't answer. */
+    worldListPending = true;
     serverListOpen: boolean = false;
 
     /** Currently hovered server index (-1 = none) */

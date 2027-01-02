@@ -570,7 +570,7 @@ function harness(servers = fiveWorlds(), current: any = onNewYork) {
         });
         client.loginState = loginState;
         client.loginRenderer = { refreshClientBackground: async (apply: (profile: unknown, hide: boolean) => void) => apply(undefined, true) };
-        client.worldSwitcher = { close: () => {} };
+        client.worldSwitcher = { close: () => {}, listKnown: () => {} };
         client.updateWorldListButtons = () => {};
         client.runeLite = { pluginManager: { setWorldProfile: () => {} } };
         await client.prepareLoginScreen();

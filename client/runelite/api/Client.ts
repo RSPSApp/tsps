@@ -1,5 +1,7 @@
+import type { HeadIcon } from "./HeadIcon";
 import type { CollisionData } from "./CollisionData";
 import type { OAuthApi } from "./OAuthApi";
+import type { World } from "./World";
 import type { WorldType } from "./WorldType";
 import type { CacheIndex } from "../../rs/cache/CacheIndex";
 import type { SkillId } from "../../rs/skill/skills";
@@ -144,6 +146,10 @@ export interface NPC extends Actor {
     getComposition(): NPCComposition | null;
     /** Null while the player's varbits hide it. */
     getTransformedComposition(): NPCComposition | null;
+    /** The icons over its head: the sprites' archives, -1 for a slot without one. Null for an NPC that has no icons. */
+    getOverheadArchiveIds(): number[] | null;
+    /** The same icons' places in those archives. */
+    getOverheadSpriteIds(): number[] | null;
 }
 
 /** A player (RuneLite's `Player`). */
@@ -157,6 +163,8 @@ export interface Player extends Actor {
     isFriend(): boolean;
     isFriendsChatMember(): boolean;
     isClanMember(): boolean;
+    /** The prayer shown over their head, or null. */
+    getOverheadIcon(): HeadIcon | null;
 }
 
 /**
@@ -178,6 +186,14 @@ export interface Client extends OAuthApi {
     getWorld(): number;
     /** From what the server says about itself; for a WebRTC world that is only whether it is a members one. */
     getWorldType(): Set<WorldType>;
+    /** An empty world to fill in, for the two below. It goes by the number, and by the address when that is given. A plugin can't send the client to a world that isn't listed. */
+    createWorld(): World;
+    /** Choose the world to log in to. Only on the login screen, and only one the list has. */
+    changeWorld(world: World): void;
+    /** Open the World Switcher in the logout tab. */
+    openWorldHopper(): void;
+    /** Hop, as pressing the world's row does: the switcher must be open, and the player may be asked first. */
+    hopToWorld(world: World): void;
     /** Always true: a page has one thread. */
     isClientThread(): boolean;
     /** Always true: the scene is drawn by the graphics card. */

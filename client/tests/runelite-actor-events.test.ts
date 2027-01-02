@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { before, mock, test } from "node:test";
 import { WorldArea } from "@runelite/api/coords/WorldArea";
 import { Point } from "@runelite/api/Point";
+import { HeadIcon } from "@runelite/api/HeadIcon";
 import * as HitsplatID from "@runelite/api/HitsplatID";
 import { KitType } from "@runelite/api/kit/KitType";
 import { MenuAction } from "@runelite/api/MenuAction";
@@ -624,4 +625,40 @@ test("the frame of an animation, the follower, and the actors as an array", () =
     const npcs = api.getTopLevelWorldView().npcs();
     assert.deepEqual(npcs.stream().filter((npc) => npc.getName() === "Guard").map((npc) => npc.getIndex()), [8]);
     assert.equal(npcs.stream().length, [...npcs].length);
+});
+
+test("the icons over an actor's head", () => {
+    reset();
+    serverPlayers({}, { spawns: [spawn(ME), spawn(OTHER)] });
+    source.gameTick();
+    const other = api.getPlayers().find((player) => player.getId() === OTHER)!, slot = client.playerEcs.getIndexForServerId(OTHER);
+    const wearing = (prayer: number) => client.playerEcs.setAppearance(slot, new PlayerAppearance(0, [0, 0, 0, 0, 0], [], undefined, { prayer }));
+    assert.equal(other.getOverheadIcon(), null);
+    assert.deepEqual(Object.values(HeadIcon).filter((value) => typeof value === "string"), ["MELEE", "RANGED", "MAGIC", "RETRIBUTION", "SMITE", "REDEMPTION",
+        "RANGE_MAGE", "RANGE_MELEE", "MAGE_MELEE", "RANGE_MAGE_MELEE", "WRATH", "SOUL_SPLIT", "DEFLECT_MELEE", "DEFLECT_RANGE", "DEFLECT_MAGE"]);
+    wearing(HeadIcon.MELEE);
+    assert.equal(other.getOverheadIcon(), 0);
+    wearing(4);
+    assert.equal(other.getOverheadIcon(), HeadIcon.SMITE);
+    wearing(40);
+    assert.equal(other.getOverheadIcon(), null, "an icon there is no name for");
+    wearing(1);
+    serverPlayers({}, { removals: [{ index: OTHER }] });
+    wearing(2);
+    assert.equal(other.getOverheadIcon(), HeadIcon.RANGED, "the last one they had");
+
+    client.npcHeadIcons = new Map();
+    Object.assign(types[CORP], { headIconSpriteIds: [440, 441], headIconSpriteIndices: [2, 6] });
+    serverNpcs({ index: 7, typeId: GOBLIN }, { index: 8, typeId: CORP });
+    const [goblin, corp] = [api.getNpcByIndex(7)!, api.getNpcByIndex(8)!];
+    const icons = (npc: NPC) => [npc.getOverheadArchiveIds(), npc.getOverheadSpriteIds()];
+    assert.deepEqual(icons(goblin), [null, null]);
+    assert.deepEqual(icons(corp), [[440, 441], [2, 6]], "those of its type");
+    delete types[CORP].headIconSpriteIndices;
+    assert.deepEqual(icons(corp), [[440, 441], [-1, -1]], "a type that doesn't say which");
+    client.npcHeadIcons.set(8, [{ archiveId: -1, spriteId: -1 }, { archiveId: 440, spriteId: 1 }]);
+    assert.deepEqual(icons(corp), [[-1, 440], [-1, 1]], "until the server sets others");
+    serverNpcs({ index: 7, typeId: GOBLIN });
+    client.npcHeadIcons.delete(8);
+    assert.deepEqual(icons(corp), [[-1, 440], [-1, 1]], "a despawned one keeps its own");
 });

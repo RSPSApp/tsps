@@ -1,0 +1,157 @@
+{
+  "item": "Quests/Roving Elves",
+  "note": "2027-01-02, branch fix/roving-elves-rsprox-parity: the talks have their recorded words and heads; Eluned shows the seed in an item box, sings without a sound and puts the enchanted seed in the old one's slot, so a talk broken off no longer loses the seed; planting takes the recorded four ticks with its animations, sound and crystal; the completion scroll and rating box come before Islwyn's last line; Islwyn in the forest offers Trade once the quest is done (varbit 9051). Recordings in parity. Verified by server/tests/roving-elves-recorded.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/rovingelves/Talk.RovingElves.js",
+    "server/plugins/quests/rovingelves/Planting.RovingElves.js",
+    "server/plugins/quests/rovingelves/data/recorded-talks.json",
+    "server/tests/roving-elves-recorded.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:16239b636be34ded8f45b7264502c931",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 503",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The start talk, Eluned's task, the enchanting and the reward talk: words, heads, boxes and stage changes (t5151-5277, t5795-5825, t6547-6630)."
+            ]
+          },
+          {
+            "id": "rsprox.com:8b0b189ed5934cf3a6957801b7901680",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The enchanting and the reward talk: words, heads, boxes and stage changes (t2149-2181, t3031-3099)."
+            ]
+          },
+          {
+            "id": "rsprox.com:3a08f7aa52c641c597e453a8468dd901",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 483",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The start talk from its first line, and Eluned's task (t13-118)."
+            ]
+          },
+          {
+            "id": "rsprox.com:cc85f8366cbe4ddb8112c87238eb0a09",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 346",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Islwyn after the quest, up to Mourning's End Part I's start prompt (t1728-1746)."
+            ]
+          }
+        ],
+        "notes": "Every recorded line of the two elves has its recorded words and head.",
+        "uncovered": [
+          "No public recording found of the talks between the recorded steps (asking again, the seed lost, the player back too early), of refusing the quest, of choosing the shield, of Islwyn's sales or of Ilfeen: they keep the Wiki's words and the default head."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:16239b636be34ded8f45b7264502c931",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 503",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The planting: messages, animations, sound, crystal, busy and stage, tick by tick (t6339-6343); the seed kept in the pack until the enchanted one takes its slot (t5804-5815)."
+            ]
+          },
+          {
+            "id": "rsprox.com:8b0b189ed5934cf3a6957801b7901680",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The planting, with a second click that does nothing (t2366-2370); the seed's hand-over (t2159-2170)."
+            ]
+          }
+        ],
+        "notes": "The planting plays as recorded.",
+        "uncovered": [
+          "Both recordings planted from 2604,9901 with the crystal on 2604,9902; that it is the tile north of the player, another free side when that is taken, and the 22 ticks it stands are ours. Live still had it after 14 (rsprox.com 16239b636be34ded8f45b7264502c931 t6341-6355).",
+          "Neither recording has a walk, a window, a death, a teleport or a logout during the planting: what they do is ours.",
+          "During the quest the recorded Moss Guardians drop the seed without big bones (rsprox.com 16239b636be34ded8f45b7264502c931 t5566, 8b0b189ed5934cf3a6957801b7901680 t1372); here they drop both, as the Wiki's table has it.",
+          "Varbit 3272 (roving_entered_waterfall_to_plant_seed), set once the Waterfall Dungeon's entry message is gone with the enchanted seed carried (8b0b189ed5934cf3a6957801b7901680 t2316), is not sent.",
+          "Live has Islwyn and Eluned in one of two camps; only the western one is here (rsprox.com 16239b636be34ded8f45b7264502c931 t5128-6635 has the other)."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      },
+      {
+        "id": "implement-journal-rewards-and-completion",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:16239b636be34ded8f45b7264502c931",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-23",
+            "worldActivity": "normal world 503",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The completion with the bow: scroll, rating box, varbit 9051, and Islwyn's last line once they are closed (t6627-6630)."
+            ]
+          },
+          {
+            "id": "rsprox.com:8b0b189ed5934cf3a6957801b7901680",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 311",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The same, closed with the scroll's own button, and the menu after the line (t3093-3099)."
+            ]
+          },
+          {
+            "id": "rsprox.com:cc85f8366cbe4ddb8112c87238eb0a09",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-26",
+            "worldActivity": "normal world 346",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Islwyn in the forest is the form with Trade (t1728)."
+            ]
+          }
+        ],
+        "notes": "The scroll and the rating box open before Islwyn's last line, and he offers Trade after the quest.",
+        "uncovered": [
+          "No public recording found of the quest journal or of the shield as the reward.",
+          "After Song of the Elves live sends 2 for varbits 9050 to 9052, with Elven Scouts in the elves' places (rsprox.net 2968 and 2972, revision 230); here Islwyn, Eluned and Ilfeen stay in the forest."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

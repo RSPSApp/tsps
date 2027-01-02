@@ -48,9 +48,12 @@ collected, and the mill has its dwarf, crate, fight, machine and tunnel.
     on live is not known). With the guards dead she walks up to Sigmund by herself and shoots him from three tiles, and he
     prays on that tick, with area sound 2677. Ours: a death with all three guards dead brings them back too (the recorded
     ones follow one and two), and the guards stand still until they see the player, where live's wander. After the ladder
-    or a logout the dead guards stay dead and Sigmund confronts the player again, as before: no recording shows it. The
-    Wiki's transcript (oldid 15399471) has only Zanik's line for going back in, which hints that he is silent then too.
-    Its quest page (oldid 15445042) notes that who leaves at once cannot go back down until a new login; ours lets them.
+    or a logout the dead guards stay dead and Sigmund confronts the player again: main's fight, kept because no source
+    settles that return. Searched on rsprox.com and rsprox.net: NPCs 990, 991, 994, 995 and 4511, varbit 2283. Of the three
+    recordings found (the two above and world 512's `a3ea7b13567246248821e3962dc67445`), none goes back that way. Wiki pages
+    read: the transcript (oldid 15399471), which has only Zanik's line for going back in and so hints that he is silent then
+    too, and the quest page (oldid 15445042) with its Changes, which say nothing of it; there is no Strategies page.
+    The quest page also notes that who leaves at once cannot go back down until a new login; ours lets them.
   - **The Lost Tribe's** varbit 532 goes from 11 to 12 on completion, which opens the mill route from Kazgar and Mistag.
   - **Pace:** one stretch of black screen in the mark's scene is shorter than recorded. The mill workers' loop and the
     distances that no source gives are ours.

@@ -89,17 +89,23 @@ function spawnMeter(event, location) {
   return npc;
 }
 
-/** Headbar 6 runs down to the end, its fill rounded down (rsprox.com aa7538c2f23b4e1da6a0b4ab8d0e7859 t612-677). */
+/**
+ * Headbar 6 runs down to the end: 60 at the start, never under 1 (rsprox.com
+ * aa7538c2f23b4e1da6a0b4ab8d0e7859 t727: 43 at 285 left; 6f2d023600734880a699d8888b341693 t15656: 1 at 5 left).
+ */
 function showTimer(event, npc = event.npc) {
   const { lifeTicks, headbars } = S();
   const left = Math.max(0, lifeTicks - event.elapsed);
-  npc.showHeadbar(headbars.timer, { fill: Math.floor((headbars.width * left) / lifeTicks), endFill: 0, duration: left * 30 });
+  npc.showHeadbar(headbars.timer, { fill: 1 + Math.floor(((headbars.width - 1) * left) / lifeTicks), endFill: 0, duration: left * 30 });
 }
 
-/** Headbar 17, the progress: at least 1, also before the first feed. */
+/**
+ * Headbar 17, the progress: 1 before the first feed. The formula is inferred from the 31 feeds of rsprox.com
+ * 6f2d023600734880a699d8888b341693 t13425-13685 (target 1800).
+ */
 function showProgress(event, npc = event.npc) {
   const { progress, width } = S().headbars;
-  npc.showHeadbar(progress, { fill: Math.max(1, Math.floor((width * event.progress) / event.target)) });
+  npc.showHeadbar(progress, { fill: Math.min(width, 1 + Math.floor((width * event.progress) / event.target)) });
 }
 
 function tick(event) {

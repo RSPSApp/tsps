@@ -1,0 +1,14 @@
+{
+  "item": "Minigames/Inferno",
+  "note": "2027-01-02, branch fix/inferno-tokkul-at-the-cap: with a TokKul stack near 2,147,483,647 the part of the pay-out that the stack could not take was lost, up to all 16,440 of a win. It now goes where a reward with no free slot goes: to the player's feet, or kept for the respawn or the next login. The Wiki (Infernal cape, Trivia) has the cape and the TokKul of a full pack on the ground; its pages Inferno, TokKul and TzHaar Fight Cave, read with their Changes tables, do not mention the limit. That a stack near it follows the rule for a full pack is ours: both public sites were searched for the infernal cape (21295) and TzKal-Zuk (7706), which are in special worlds only, and they cannot be searched by the size of a stack. Verified by server/tests/inferno-tokkul-cap.test.cjs. All four task statuses remain done.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "objectives-scoring-and-rewards",
+        "uncovered": [
+          "A TokKul stack near its limit: no public recording found. What it cannot take goes to the player's feet, our choice."
+        ]
+      }
+    ]
+  }
+}

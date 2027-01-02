@@ -175,17 +175,10 @@ function chanting(player) {
   return !!scene?.chant && current(scene);
 }
 
-/** A prayer is over with its result's box: busy goes off on that tick (1a591ab3 t3007, c52b00cf t2508). */
+/** A prayer is over with its quantity menu or its result's box: busy goes off on that tick (c52b00cf t2513 and t2508, 1a591ab3 t3007). */
 function closed({ player }) {
   const scene = active.get(player);
-  if (scene?.done && player.getPacketSender().getChatboxOwner() !== scene) end(scene);
-}
-
-/** Another click closes the quantity menu: busy goes off on that tick (c52b00cf t2513). An answer closes it too, and goes on. */
-function menuClosed(scene, menu) {
-  if (scene.menu !== menu || scene.answering) return;
-  scene.menu = null;
-  end(scene);
+  if ((scene?.menu || scene?.done) && player.getPacketSender().getChatboxOwner() !== scene) end(scene);
 }
 
 function answer(scene, action) {
@@ -280,9 +273,8 @@ function takeMenu(scene) {
     && !player.getPacketSender().getSubInterfaceAt(CHAT) && stayed(scene) && !absent(player));
   if (!accepted) end(scene);
   else {
-    const { menu } = scene;
+    if (player.getCreationMenu() === scene.menu) player.getPacketSender().closeCreationMenu();
     scene.menu = null;
-    if (player.getCreationMenu() === menu) player.getPacketSender().closeCreationMenu();
   }
   return accepted;
 }
@@ -298,4 +290,4 @@ function register(api) {
   api.onPlayerLogout(cancel);
 }
 
-module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, hold, release, chanting, menuClosed, takeMenu, travel, play, answer, end };
+module.exports = { register, gone, absent, capture, uninterrupted, begin, remember, current, hold, release, chanting, takeMenu, travel, play, answer, end };

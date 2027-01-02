@@ -33,6 +33,7 @@ const CAPE_SOUND = 1930;
 // Normal worlds, rev 243: Saradomin t2503-2552 (c52b00cf), Zamorak t3580 (b6537c63).
 const FIRST_CAPE_LIFETIME = 50;
 const TAKE_MENU_MODE = 23;
+const TAKE_MENU = 270;
 const CHANTED = "You feel a rush of energy charge through your veins.";
 
 let core;
@@ -106,15 +107,18 @@ function askHowMany(player, statue, scene) {
       if (player.getInventory().getFreeSlots() < 1) return Scenes.end(scene);
       finish(scene, () => capesToPack(player, statue, Math.min(free, amount)));
     } },
-    { mode: TAKE_MENU_MODE, maxAmount: free, lastAmount: 1, onClose: () => scene && Scenes.menuClosed(scene, menu) }
+    { mode: TAKE_MENU_MODE, maxAmount: free, lastAmount: 1 }
   );
+  const sender = player.getPacketSender();
   if (scene) {
-    player.getPacketSender().closeChatboxFor(scene);
     scene.chant = null;
     Scenes.release(scene);
     scene.menu = menu;
+    // The menu takes the chant's place as the open chatbox (1a591ab3 t3012), so a click that closes a chat closes it.
+    // sendCreationMenu alone would leave the chant's held box counted, or nothing.
+    sender.withChatboxOwner(scene, () => sender.sendChatboxInterface(TAKE_MENU, true));
   }
-  player.getPacketSender().sendCreationMenu(menu);
+  sender.sendCreationMenu(menu);
   if (scene) Scenes.remember(scene);
 }
 

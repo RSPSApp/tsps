@@ -326,6 +326,7 @@ test("as a Competitive game starts on her tick she calls for High Stakes, and th
   t.mock.method(PluginManager, "getPluginConfig", (key, fallback) => (key === "LastManStanding:minPlayers" ? least : read(key, fallback)));
   await f.visitor();
   await waitIn(f, "competitive", "competitive");
+  f.said.length = 0; // a call heard before this is no start of her 15 ticks
   await f.until(() => /High Stakes/.test(f.said.at(-1)?.[1]), "High Stakes' turn", 40);
   await f.ticks(14);
   least = 2; // on her next tick two are enough

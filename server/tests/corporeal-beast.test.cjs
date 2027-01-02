@@ -62,6 +62,10 @@ function fakeNpc(id, x, y, z = 2) {
     performAnimation(animation) { npc.anims.push(animation.getId?.() ?? animation.id); },
     setFlag(flag) { npc.flags.add(flag); },
     setStatRestoreTicks(ticks) { npc.statRestore = ticks; },
+    levels: new Map(),
+    setCurrentLevels(skill, level) { npc.levels.set(skill, level); },
+    getMaxLevel: () => 310,
+    getCurrentLevel: (skill) => npc.levels.get(skill) ?? 310,
     setHealthBar(bar) { npc.healthBar = bar; },
     isPoisoned: () => npc.poisoned === true,
     getMovementQueue: () => ({ setBlockMovement() {} }),
@@ -521,7 +525,7 @@ test('ironman room: the Beast attacking a second player also invalidates; the no
 });
 
 test('ironman room: a relogged starter is still the starter; an empty room keeps the fight for three minutes without an attack', () => {
-  const { CombatType, HitDamage, HitMask } = PluginManager.getCoreApi();
+  const { CombatType, HitDamage, HitMask, Skill } = PluginManager.getCoreApi();
   const corp = fakeNpc(319, 2994, 4381);
   const starter = fakePlayer({ x: 2990, y: 4383, username: 'corpstarter' });
   const hitBy = (player) => withRolls({ getAttacker: () => player, getCombatType: () => CombatType.MAGIC, getHits: () => [new HitDamage(20, HitMask.RED)], updateTotalDamage() {}, getTotalDamage: () => 20 });
@@ -536,10 +540,12 @@ test('ironman room: a relogged starter is still the starter; an empty room keeps
   assert.equal(state.invalidated, true);
   Beast.regenerate(corp, state, []);
   assert.equal(state.invalidated, true, 'invalidation also survives an empty room');
+  corp.setCurrentLevels(Skill.DEFENCE, 39);
   state.ticks = state.lastAttack + 300;
-  Beast.regenerate(corp, state, []);
-  assert.equal(state.starter, null, 'three minutes without an attack resets the fight');
+  Beast.tickBeast(corp);
+  assert.equal(state.starter, null, 'three minutes without an attack resets the fight, occupied or not');
   assert.equal(state.invalidated, false);
+  assert.equal(corp.levels.get(Skill.DEFENCE), 310, 'and the drained stats are restored with it');
 });
 
 test('::corpkill finishes the Beast in your room, credited to you', () => {

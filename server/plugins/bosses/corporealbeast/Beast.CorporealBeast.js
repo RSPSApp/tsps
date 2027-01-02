@@ -117,22 +117,30 @@ function regenerate(npc, state, players) {
     npc.heal(REGEN.first + state.regen * REGEN.step);
     state.regen++;
     state.damage.clear();
-    // The starter and any invalidation survive an empty room (an alt draining stats and stepping
-    // out must not reset the fight); they reset only after three minutes without an attack.
-    if (state.ticks - state.lastAttack >= FIGHT_RESET_TICKS) {
-      state.starter = null;
-      state.invalidated = false;
-      state.lastAttack = 0;
-    }
     return;
   }
   state.regen = 0;
   if (players.length >= REGEN.crowd) npc.heal(REGEN.perPlayer * players.length);
 }
 
+/** Three minutes without an attack ends the fight: starter/invalidation go and drained stats are
+ * restored, whether or not anyone is in the room. The starter guard keeps the normal room (which
+ * never sets lastAttack) from resetting mid-fight. */
+function resetFightIfStale(npc, state) {
+  if (!state.starter || state.ticks - state.lastAttack < FIGHT_RESET_TICKS) return;
+  const { Skill } = Shared.core();
+  state.starter = null;
+  state.invalidated = false;
+  state.lastAttack = 0;
+  for (const skill of [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC]) {
+    npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
+  }
+}
+
 function tickBeast(npc) {
   if (npc.getHitpoints() <= 0 || !npc.isRegistered()) return;
   const state = stateOf(npc);
+  resetFightIfStale(npc, state);
   if (++state.ticks % TIMER !== 0) return;
   const players = Shared.playersNear(npc);
   stomp(npc, players);

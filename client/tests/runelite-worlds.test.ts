@@ -216,9 +216,10 @@ test("a plugin hops through the switcher, as with a click on the row", () => {
 });
 
 test("a world behind a relay, whose number moved up, is not its neighbour", () => {
-    servers = ["Alpha", "Bravo", "Charlie"].map((name) => ({ ...world(name, 1, "nl"), address: "relay.example" }));
+    // As they are without a name of their own.
+    servers = ["a", "b", "c"].map((worldId) => ({ ...world("Old School RuneScape", 1, "nl"), address: "relay.example", transport: "webrtc", worldId }));
     client.loginState.serverAddress = "elsewhere.example";
-    const bravo = service().getWorlds()!.getWorlds().find((one) => one.getActivity() === "Bravo")!;
+    const bravo = service().getWorlds()!.getWorlds()[1];
     const target = api.createWorld();
     target.setId(bravo.getId());
     target.setAddress(bravo.getAddress());
@@ -234,6 +235,11 @@ test("a world behind a relay, whose number moved up, is not its neighbour", () =
     assert.deepEqual(go(), ["sound 2266", "hop 1 false", "select_server 1"]);
     servers = servers.slice(1);
     assert.deepEqual(go(), []);
+
+    // On one that the list lacks.
+    Object.assign(client.loginState, { serverAddress: "relay.example", serverTransport: "webrtc", serverWorldId: "d" });
+    assert.deepEqual(service().getWorlds()!.getWorlds().map((one) => one.getAddress()), ["relay.example/b", "relay.example/c", "relay.example/d"]);
+    assert.deepEqual(client.worldSwitcher.listed().map((one: any) => one.host), Array(3).fill("relay.example"), "the game's scripts read the relay's");
 });
 
 test("on the login screen a plugin chooses a listed world", () => {

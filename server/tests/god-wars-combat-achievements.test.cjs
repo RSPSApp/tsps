@@ -516,6 +516,22 @@ test("a wind knockback slides the player and keeps their attack on Kree'arra (th
     attacks.slice(attacksFrom).some(([attacker, target]) => attacker === player && target === general), 40);
 });
 
+test("a knock leaves a player who is held in place, as by a teleport, where they are and still held", (t) => {
+  const f = rent(t, "armadyl");
+  const { player, general } = f;
+  wear(player, ...BOW());
+  player.setAutoRetaliate(false);
+  dice.attack[4] = 0; // every wind attack knocks
+  attacks.length = 0;
+  player.getCombat().attack(general);
+  player.getMovementQueue().setBlockMovement(true);
+  const start = [player.getLocation().getX(), player.getLocation().getY()];
+  until("two of his attacks", () => attacks.filter(([attacker]) => attacker === general).length >= 2, 40);
+  core.World.process();
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], start, "not knocked off their tile");
+  assert.ok(player.getMovementQueue().isMovementBlocked(), "the hold they already had is still on");
+});
+
 test("a knock that moves the player keeps Kree'arra on his 3-tick interval (bodyguards dead)", (t) => {
   const f = rent(t, "armadyl");
   wear(f.player, ...BOW());

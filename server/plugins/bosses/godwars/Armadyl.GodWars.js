@@ -80,7 +80,8 @@ function knockback(npc, player) {
   Common.core.Sounds?.playAreaSound?.({
     soundId: KNOCKBACK_SOUND, x: to.getX(), y: to.getY(), level: to.getZ(), radius: 10, source: player,
   });
-  if (!dest || (player.getAttribute && ObstacleRunner.isBusy(player))) {
+  // A player already held (teleporting away) stays put: the runner's own hold would release theirs when it ends.
+  if (!dest || player.getMovementQueue?.()?.isMovementBlocked?.() || (player.getAttribute && ObstacleRunner.isBusy(player))) {
     player.performAnimation(new Common.core.Animation(KNOCKBACK_ANIM));
     return;
   }

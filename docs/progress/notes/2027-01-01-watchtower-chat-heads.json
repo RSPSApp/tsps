@@ -1,0 +1,92 @@
+{
+  "item": "Quests/Watchtower",
+  "note": "2027-01-01: Chat heads. 188 lines of the quest's talks have the head six normal-world recordings of revision 243 show; the recordings agree on every line they share. Main sent another head for 171 of them. A line no recording shows keeps the default. Verified by server/tests/watchtower-chat-heads.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/watchtower/ChatHeads.Watchtower.js",
+    "server/tests/watchtower-chat-heads.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:c526cb2390354bd5854b3d1e4a3718ce",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 329",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t5115-8625: the head of every line of the quest's talks, start to finish."
+            ]
+          },
+          {
+            "id": "rsprox.com:950ecc9a156649e2a304a68641c635e9",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 407",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t15980-18956: the same talks with the same heads."
+            ]
+          },
+          {
+            "id": "rsprox.com:34f6e1d09bac451abee0e0fa56a32c06",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 358",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t400-2751: the same heads, start to mad skavid.",
+              "t1494-1504: the wizard on the way into Gu'Tanoth."
+            ]
+          },
+          {
+            "id": "rsprox.com:ff8c0d43d434436d80cd6e16bd4dec33",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-16",
+            "worldActivity": "normal world 457",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t410-2141: the same heads, from the start of the quest to the city guard's riddle."
+            ]
+          },
+          {
+            "id": "rsprox.com:4949afde480443119f8ff0991f42f31e",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-21",
+            "worldActivity": "normal world 404",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t455-2425: the same heads, from the city guard's riddle to the lever, and the mad skavid's \"Gor nod...\" (t1101)."
+            ]
+          },
+          {
+            "id": "rsprox.com:6b87f4f9a07440109b34a2a519bc0eb6",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-14",
+            "worldActivity": "normal world 661",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t364, t692-775: the same heads for the enclave guard, the last talk and the lever."
+            ]
+          }
+        ],
+        "notes": "Heads follow the recordings by speaker and exact words.",
+        "uncovered": [
+          "The heads of the lines no public recording shows: refusals, the menus' other answers, the other wizards, Gorad and the talks after the quest."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  }
+}

@@ -117,6 +117,7 @@ function travel(player, tile, ticks, onArrival = null, {
 /** Invalidates both arrival and fade cleanup without releasing the death's movement block. */
 function cancelTravel({ player }) {
   if (!player.__eagleTravelling) return;
+  if (player.__eagleTravelling.cancel) return player.__eagleTravelling.cancel();
   player.__eagleTravelling = null;
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
   if (player.isDyingReturn?.() !== true && player.getHitpoints?.() > 0) player.getMovementQueue()?.setBlockMovement?.(false);
@@ -130,12 +131,12 @@ function attach(api) {
 }
 
 /** A message box, as the transcript's {{tbox}} lines are. */
-function box(player, text) {
+function box(player, text, owner) {
   const { DialogueChainBuilder, StatementDialogue, EndDialogue } = core;
   const chain = new DialogueChainBuilder();
   chain.add(new StatementDialogue(0, text));
   chain.add(new EndDialogue(1));
-  player.getDialogueManager().startDialogues(chain);
+  player.getDialogueManager().startDialogues(chain, owner);
 }
 
 function message(key, values = {}) {
@@ -143,6 +144,7 @@ function message(key, values = {}) {
 }
 
 module.exports = {
+  FADE_OVERLAY, FADE_SCRIPT,
   init, attach, later, toLocation, questComplete, inBox, fade, travel, cancelTravel, box, message,
   get api() { return api; },
   get core() { return core; },

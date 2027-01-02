@@ -29,7 +29,7 @@ before(async () => {
     ...PluginManager.createApi('EagleTransportTest'),
     core: {
       ...core,
-      TaskManager: { submit: (task) => { task.at = now; tasks.push(task); } },
+      TaskManager: { submit: (task) => { task.setRunning(true); task.at = now; tasks.push(task); } },
       World: { ...core.World, getProcessCycle: () => cycle, isPlayerSessionConnected: core.World.isPlayerSessionConnected, getPlayers: () => online },
       RegionManager: {
         ...core.RegionManager, BLOCKED_TILE: core.RegionManager.BLOCKED_TILE,
@@ -69,7 +69,10 @@ function advance(ticks) {
     now++;
     const due = tasks.filter((task) => now - task.at >= Math.max(1, task.delay));
     tasks = tasks.filter((task) => !due.includes(task));
-    for (const task of due) task.execute();
+    for (const task of due) {
+      task.execute();
+      if (task.isRunning()) tasks.push(task);
+    }
   }
 }
 
@@ -77,7 +80,10 @@ function flush() {
   for (let i = 0; i < 5 && tasks.length; i++) {
     const due = tasks;
     tasks = [];
-    for (const task of due) task.execute();
+    for (const task of due) {
+      task.execute();
+      if (task.isRunning()) tasks.push(task);
+    }
   }
 }
 
@@ -86,12 +92,15 @@ const loc = (x, y, z = 0) => new core.Location(x, y, z);
 function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = {}) {
   let tile = loc(x, y, z);
   const items = new Map(rope ? [[954, 1]] : []);
+  const ropes = rope ? [new core.Item(954, 1)] : [];
+  const session = { getChannel: () => ({ readyState: 1 }) };
+  let mount;
   const player = {
     messages: [], spam: [], boxes: [], attributes: {}, varbits: {}, anims: [], animDelays: [], blocked: false, overlays: 0, forced: null, fades: [], closes: [], sounds: [],
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => true,
-    getSession: () => ({ getChannel: () => ({ readyState: 1 }) }),
+    getSession: () => session,
     sendMessage: (m) => player.messages.push(m),
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
@@ -105,12 +114,25 @@ function fakePlayer(x = 2022, y = 4960, z = 3, { rope = true, strength = 99 } = 
     getDialogueManager: () => ({ startDialogues: (chain) => player.boxes.push(chain) }),
     getPacketSender: () => ({
       sendVarbit: (id, v) => { player.varbits[id] = v; },
+      getSubInterfaceAt: () => mount,
+      mountSubInterface: (uid, groupId, type, opts) => {
+        player.getPacketSender().sendSubInterface(uid, groupId, type, opts);
+        return mount = { uid, groupId };
+      },
+      closeSubInterfaceMount: (own) => {
+        assert.equal(own, mount);
+        mount = undefined;
+        player.getPacketSender().closeSubInterface();
+      },
       sendSubInterface: (uid, id, type, opts) => { player.overlays++; player.fades.push([now, opts?.postScripts?.[0]?.args]); },
       sendSoundEffect: (id, loops, delay) => player.sounds.push([id, loops, delay]),
       sendTypedMessage: (type, text) => player.spam.push([type, text]),
       closeSubInterface: () => { player.closes.push(now); },
     }),
     getInventory: () => ({
+      getItems: () => ropes,
+      getSlotForItemId: (id) => ropes.findIndex(item => item?.getId() === id),
+      isSlotOccupied: slot => ropes[slot]?.getAmount() > 0,
       contains: (id) => (items.get(id) ?? 0) > 0,
       delete: (id, n) => items.set(id, (items.get(id) ?? 0) - n),
     }),
@@ -133,7 +155,7 @@ test('every id resolves from the cache', () => {
   assert.equal(varbits.quest, 2780);
   assert.equal(seqs.lasso, 5210, 'swing_lasso, as every recorded flight');
   assert.deepEqual([seqs.push, seqs.dropChat], [5311, 576]);
-  // The far eyries' own eagles show only at eaglepeak_quest 40, which the quest plugin never sends.
+  // The far eagles appear at the quest's completion stage, 40.
   for (const id of [1491, 1492, 1493]) {
     const def = core.CacheDefinitions.getNpc(id);
     assert.equal(def.transformVarbit, 2780);
@@ -308,15 +330,24 @@ test('the quest must be complete, and a rope carried', () => {
   questDone = false;
   Flight.fly(player, npc(1488, 2023, 4961, 3));
   assert.equal(player.boxes.length, 1, 'the transcript\'s message box');
-  assert.equal(Common.message('questIncomplete'), "You must have completed the Eagles' Peak quest before you can try to lasso a giant eagle.");
+  assert.equal(Common.message('questIncomplete'), "You must have completed the <col=000080>Eagles' Peak</col> quest before you can try to lasso a giant eagle.");
   questDone = true;
   const noRope = fakePlayer(2022, 4960, 3, { rope: false });
   Flight.fly(noRope, npc(1488, 2023, 4961, 3));
-  assert.equal(noRope.messages.at(-1), Common.message('noRope'));
+  assert.equal(noRope.messages.at(-1), "You'd need a rope to hang onto the bird.");
+  // The rope is asked for before the quest.
+  questDone = false;
+  Flight.fly(noRope, npc(1488, 2023, 4961, 3));
+  assert.deepEqual([noRope.messages.length, noRope.boxes.length], [2, 0]);
+  questDone = true;
   assert.equal(tasks.length, 0);
 
   const used = { player: fakePlayer(), itemId: 954, target: npc(1489, 2026, 4963, 3), handled: false };
+  used.slot = 0;
+  used.item = used.player.getInventory().getItems()[0];
   Flight.ropeOnEagle(used);
+  advance(8);
+  assert.deepEqual(at(used.player), [2728, 10204, 0]);
   assert.equal(used.handled, true, 'a rope used on the eagle works too');
   const elsewhere = { player: fakePlayer(), itemId: 954, target: npc(1, 0, 0), handled: false };
   Flight.ropeOnEagle(elsewhere);
@@ -590,4 +621,449 @@ test('eagle arrival preserves the shared event and credits Desert only after arr
     assert.deepEqual(events[0].payload.to, to);
     if (desert) assert.equal(events[1].payload.task, 'travel-to-the-desert-via-eagle');
   }
+});
+
+const eagle = npc(1487, 2019, 4957, 3);
+const atmosphere = (161 << 16) | 1;
+
+function rider(t) {
+  const channel = new HeadlessBinaryChannel();
+  const client = new ClientConnection(channel);
+  const player = new Player(new PlayerSession(channel));
+  client.player = player;
+  player.setUsername("eagle-test");
+  player.setRegistered(true);
+  player.moveTo(loc(2022, 4960, 3));
+  player.getInventory().setItem(0, new core.Item(954, 1));
+  const sender = player.getPacketSender();
+  t.after(() => {
+    Common.cancelTravel({ player });
+    player.getDialogueManager().reset();
+    player.setRegistered(false);
+    client.player = null;
+    channel.close();
+    advance(10);
+    assert.equal(tasks.length, 0);
+  });
+  return { player, sender, client, movement: player.getMovementQueue() };
+}
+
+test('item use rejects a stale slot even with another rope in the pack', (t) => {
+  const { player } = rider(t);
+  const item = player.getInventory().getItems()[0];
+  for (const [slot, clicked] of [[1, item], [0, new core.Item(954, 1)], [0, null], ['0', item]]) {
+    Flight.ropeOnEagle({ player, item: clicked, itemId: 954, slot, target: eagle });
+    assert.ok(!player.__eagleTravelling);
+  }
+  Flight.ropeOnEagle({ player, item, itemId: 954, slot: 0, target: eagle });
+  advance(8);
+  assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+  assert.equal(player.getInventory().getItems()[0], item);
+});
+
+test('a swapped or depleted rope and lost completion abort before diary credit', (t) => {
+  const { player, sender, movement } = rider(t);
+  const inventory = player.getInventory();
+  const said = t.mock.method(player, 'sendMessage', () => {});
+  t.mock.method(Common.api, 'emitCustomEvent', () => assert.fail('no arrival'));
+  for (const interrupt of [
+    () => inventory.setItem(0, new core.Item(954, 1)),
+    () => inventory.getItems()[0].setAmount(0),
+    () => { questDone = false; },
+  ]) {
+    inventory.setItem(0, new core.Item(954, 1));
+    Flight.fly(player, eagle);
+    advance(3);
+    assert.equal(sender.getSubInterfaceAt(atmosphere)?.groupId, 174);
+    interrupt();
+    advance(5);
+    assert.deepEqual(at(player), [2022, 4960, 3]);
+    assert.ok(!movement.isMovementBlocked());
+    assert.equal(sender.getVarbit(12393), 0);
+    assert.ok(!sender.getSubInterfaceAt(atmosphere));
+    assert.equal(said.mock.callCount(), questDone ? 1 : 0, 'a lost rope is told once');
+    if (questDone) assert.equal(said.mock.calls[0].arguments[0], Common.message('ropeLost'));
+    said.mock.resetCalls();
+  }
+});
+
+test('Play cannot erase a move, transient force or leaving interruption', (t) => {
+  for (const interrupt of [
+    ({ player }) => player.moveTo(player.getLocation().clone()),
+    ({ player }) => {
+      player.setForceMovement(new core.ForceMovement(player.getLocation(), loc(1, 0), 1, 10, 0, -1));
+      player.setForceMovement(null);
+    },
+    ({ player }) => {
+      const replacement = new PlayerSession(player.getSession().getChannel());
+      t.mock.method(player, 'getSession', () => replacement);
+    },
+    ({ player }) => t.mock.method(player, 'isLeavingWorld', () => true),
+    ({ player }) => player.moveTo(loc(3200, 3200)),
+  ]) {
+    const f = rider(t);
+    Flight.fly(f.player, eagle);
+    advance(3);
+    assert.ok(f.sender.getSubInterfaceAt(atmosphere));
+    interrupt(f);
+    const here = at(f.player);
+    f.sender.forgetClosedSubInterfaces();
+    f.player.getDialogueManager().refreshCurrent();
+    PluginManager.emitCustomEvent('gameframe:ready', { player: f.player });
+    advance(8);
+    assert.deepEqual(at(f.player), here);
+    assert.ok(!f.movement.isMovementBlocked());
+    assert.ok(!f.sender.getSubInterfaceAt(atmosphere));
+  }
+});
+
+test('replacement fades survive lift and release on both sides of landing', (t) => {
+  for (const tick of [0, 3, 4, 5]) {
+    const { player, sender } = rider(t);
+    Flight.fly(player, eagle);
+    advance(tick);
+    const replacement = sender.mountSubInterface(atmosphere, 174, 1);
+    advance(8);
+    assert.equal(sender.getSubInterfaceAt(atmosphere), replacement);
+    assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+  }
+});
+
+test('a newer hold, busy write, animation and modal belong to their writer', (t) => {
+  const { player, sender, movement } = rider(t);
+  Flight.fly(player, eagle);
+  advance(3);
+  movement.setBlockMovement(true);
+  sender.sendVarbit(12393, 1);
+  const animation = new core.Animation(5311);
+  player.performAnimation(animation, true);
+  sender.sendInterface(12);
+  advance(8);
+  assert.equal(player.getInterfaceId(), 12);
+  assert.ok(movement.isMovementBlocked());
+  assert.equal(sender.getVarbit(12393), 1);
+  assert.ok(player.isLastAppliedAnimation(animation));
+  assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+});
+
+test('stopping the flight task immediately retires its fade and hold', (t) => {
+  const { player, sender, movement } = rider(t);
+  Flight.fly(player, eagle);
+  advance(3);
+  tasks[0].stop();
+  assert.ok(!player.__eagleTravelling);
+  assert.ok(!movement.isMovementBlocked());
+  assert.ok(!sender.getSubInterfaceAt(atmosphere));
+  advance(8);
+  assert.deepEqual(at(player), [2022, 4960, 3]);
+});
+
+function refusedRider(t) {
+  const riderState = rider(t);
+  const { player, sender } = riderState;
+  const chat = () => sender.getSubInterfaceAt((162 << 16) | 568);
+  questDone = false;
+  Flight.fly(player, eagle);
+  assert.equal(chat()?.groupId, 229);
+  function play() {
+    const before = chat();
+    sender.forgetClosedSubInterfaces();
+    player.getDialogueManager().refreshCurrent();
+    PluginManager.emitCustomEvent('gameframe:ready', { player });
+    assert.notEqual(chat(), before);
+    assert.equal(chat()?.groupId, 229);
+  }
+  return { ...riderState, chat, play };
+}
+
+function refusalClick(childId = 4, slot = -1) {
+  return { type: 'widget_action', groupId: 229, childId, widgetId: (229 << 16) | childId, buttonNum: 1, slot };
+}
+
+for (const packet of [
+  { type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 },
+  refusalClick(),
+  { type: 'widget_action', groupId: 229, childId: 4, buttonNum: 1, slot: -1 },
+]) {
+  const label = packet.type + (packet.widgetId == null ? ' without widgetId' : '');
+  for (const redraw of [false, true]) {
+    test(label + ' leaves a newer bank usable' + (redraw ? ' after Play' : ''), async (t) => {
+      const { player, client, play } = refusedRider(t);
+      if (redraw) play();
+      await client.dispatch([packet]);
+      const bank = player.getBank(0);
+      bank.open();
+      assert.equal(player.getInterfaceId(), 12);
+      advance(1);
+      client.processTurnPackets();
+      assert.equal(player.getInterfaceId(), 12);
+      bank.constructor.deposit(player, 954, 0, 1, false);
+      assert.equal(bank.getAmount(954), 1);
+    });
+  }
+
+  test(label + ' leaves an input prompt intact', async (t) => {
+    const { player, sender, client, chat } = refusedRider(t);
+    await client.dispatch([packet]);
+    const action = { execute() {} };
+    player.setEnteredAmountAction(action);
+    sender.sendEnterAmountPrompt('Amount');
+    client.processTurnPackets();
+    assert.equal(player.getEnteredAmountAction(), action);
+    assert.ok(!chat());
+  });
+
+  test(label + ' continues an unobstructed refusal', async (t) => {
+    const { client, chat } = refusedRider(t);
+    await client.dispatch([packet]);
+    client.processTurnPackets();
+    assert.ok(!chat());
+  });
+}
+
+for (const [group, line] of [
+  [217, () => new core.PlayerDialogue(0, 'Other')],
+  [231, () => new core.NpcDialogue(0, 1488, 'Other')],
+  [193, () => new core.ItemStatementDialogue(0, 954, 'Other')],
+]) {
+  for (const reverse of [true, false]) {
+    for (const redraw of [false, true]) {
+      const groupId = reverse ? group : 229;
+      const packed = reverse ? 229 : group;
+      test('declared ' + groupId + ' packed ' + packed + ' preserves ' + group + (redraw ? ' after Play' : ''), async (t) => {
+        const { player, sender, client, chat, play } = refusedRider(t);
+        if (redraw) play();
+        // The connection captures null when the declared replacement group isn't mounted yet.
+        if (reverse) assert.ok(!sender.getOpenSubInterfaces().some(m => m.groupId === groupId));
+        await client.dispatch([{ ...refusalClick(), groupId, widgetId: (packed << 16) | 4 }]);
+        player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(line()));
+        const other = chat();
+        assert.equal(other?.groupId, group);
+        if (redraw) advance(1);
+        client.processTurnPackets();
+        assert.equal(chat(), other);
+      });
+    }
+  }
+}
+
+for (const [child, slot] of [[3, -1], [99, -1], [4, 0], [4, 7], [4, null]]) {
+  test('refusal component ' + child + ' slot ' + slot, async (t) => {
+    const { client, chat } = refusedRider(t);
+    const box = chat();
+    await client.dispatch([refusalClick(child, slot)]);
+    client.processTurnPackets();
+    if (slot === null) assert.ok(!chat());
+    else assert.equal(chat(), box);
+  });
+}
+
+test('a Continue after Play closes the refusal and not the window beside it', async (t) => {
+  const { client, sender, player, chat, play } = refusedRider(t);
+  sender.sendInterface(12);
+  play();
+  await client.dispatch([refusalClick()]);
+  client.processTurnPackets();
+  assert.equal(player.getInterfaceId(), 12);
+  assert.ok(!chat());
+});
+
+test('music and inventory tabs leave the refusal alone', async (t) => {
+  const { client, chat } = refusedRider(t);
+  const box = chat();
+  for (const [groupId, childId] of [[239, 15], [161, 62]]) {
+    await client.dispatch([{ ...refusalClick(childId, 0), groupId, widgetId: (groupId << 16) | childId }]);
+    client.processTurnPackets();
+    assert.equal(chat(), box);
+  }
+});
+
+
+for (const type of ['dialogue_continue', 'widget_action']) {
+  test(type + ' cannot continue a replacement after the quest refusal redraw', async (t) => {
+    const { player, sender, client } = rider(t);
+    questDone = false;
+    const widgetId = (229 << 16) | 4;
+    const packet = { type, widgetId, groupId: 229, childId: 4, childIndex: -1, buttonNum: 1, slot: -1 };
+    const chat = () => sender.getSubInterfaceAt((162 << 16) | 568);
+    Flight.fly(player, eagle);
+    const first = chat();
+    assert.equal(first?.groupId, 229);
+    await client.dispatch([packet]);
+    sender.forgetClosedSubInterfaces();
+    player.getDialogueManager().refreshCurrent();
+    PluginManager.emitCustomEvent('gameframe:ready', { player });
+    const redrawn = chat();
+    assert.notEqual(redrawn, first);
+    client.processTurnPackets();
+    assert.equal(chat(), redrawn);
+    await client.dispatch([packet]);
+    Common.box(player, 'Another message');
+    const other = chat();
+    client.processTurnPackets();
+    assert.equal(chat(), other);
+    for (const groupId of [219, 239, 161]) {
+      const event = { player, packet: { ...packet, groupId, widgetId: groupId << 16 }, clickedMount: first };
+      PluginManager.emitCustomEvent('player:input', event);
+      assert.ok(!event.handled);
+    }
+    if (type === 'widget_action') {
+      for (const bad of [{ childId: 5 }, { widgetId: 217 << 16 }]) {
+        const event = { player, packet: { ...packet, ...bad }, clickedMount: redrawn };
+        PluginManager.emitCustomEvent('player:input', event);
+        assert.ok(event.handled);
+      }
+    }
+    await client.dispatch([{ type: 'dialogue_continue', widgetId, childIndex: -1 }]);
+    client.processTurnPackets();
+    assert.notEqual(chat(), other);
+  });
+}
+
+for (const cancelled of [true, false]) {
+  test((cancelled ? 'cancelled' : 'completed') + ' shutdown saves both sides of the flight move' + (cancelled ? ', and the flights go on' : ''), async (t) => {
+    const { World } = require('../dist/game/World');
+    const { Accounts } = require('../dist/game/entity/impl/player/Accounts');
+    const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+    const { PlayerPunishment } = require('../dist/util/PlayerPunishment');
+    const { GameConstants } = require('../dist/game/GameConstants');
+    const first = rider(t), second = rider(t);
+    const snapshot = f => PlayerSave.fromPlayer(f.player).getPosition();
+    Flight.fly(first.player, eagle);
+    advance(1);
+    Flight.fly(second.player, eagle);
+    advance(3);
+    const tiles = [first, second].map(snapshot);
+    assert.ok(tiles[0].equals(Common.toLocation(Common.data.eyries.desert.arrive)));
+    assert.ok(tiles[1].equals(loc(2022, 4960, 3)));
+    assert.ok(first.player.__eagleTravelling && second.player.__eagleTravelling);
+    let saved, persisted = false;
+    t.mock.method(World, 'savePlayers', () => {
+      saved = [first, second].map(snapshot);
+      return { failed: 0 };
+    });
+    t.mock.method(Accounts, 'flush', () => {});
+    t.mock.method(PlayerPunishment, 'flush', async () => {});
+    t.mock.method(console, 'error', () => {});
+    const exit = t.mock.method(process, 'exit', () => {});
+    const previous = GameConstants.PLAYER_PERSISTENCE;
+    GameConstants.PLAYER_PERSISTENCE = { holdSaves() {}, resumeSaves() {}, flush: async () => {} };
+    try {
+      await Server.gracefulShutdown('flight', 'exit', { afterPersist() {
+        persisted = true;
+        if (cancelled) throw new Error('cancel after saving');
+      } });
+      assert.ok(persisted);
+      assert.equal(exit.mock.callCount(), cancelled ? 0 : 1);
+      assert.deepEqual(saved, tiles);
+      if (!cancelled) return;
+      advance(8);
+      for (const f of [first, second]) {
+        assert.ok(!f.player.__eagleTravelling);
+        assert.ok(!f.movement.isMovementBlocked());
+        assert.ok(!f.sender.getSubInterfaceAt(atmosphere));
+        assert.equal(f.sender.getVarbit(12393), 0);
+        assert.deepEqual(at(f.player), Common.data.eyries.desert.arrive);
+      }
+    } finally {
+      Server.shuttingDown = false;
+      GameConstants.PLAYER_PERSISTENCE = previous;
+    }
+  });
+}
+
+test('death, logout and disconnect retire the flight before any stale landing', (t) => {
+  for (const event of ['emitPlayerBeforeDeath', 'emitPlayerLogout', 'emitPlayerDisconnect']) {
+    const { player, movement, sender } = rider(t);
+    Flight.fly(player, eagle);
+    advance(3);
+    const death = event === 'emitPlayerBeforeDeath';
+    if (death) player.isDying = true;
+    PluginManager[event]({ player, username: player.getUsername(), preventDeath: false });
+    assert.ok(!player.__eagleTravelling, event);
+    assert.equal(movement.isMovementBlocked(), death);
+    assert.ok(!sender.getSubInterfaceAt(atmosphere));
+    advance(8);
+    assert.deepEqual(at(player), [2022, 4960, 3]);
+  }
+});
+
+test('Play redraws only the current flight fade without restarting the trip', (t) => {
+  const { player, sender, movement } = rider(t);
+  Flight.fly(player, eagle);
+  advance(3);
+  const first = sender.getSubInterfaceAt(atmosphere);
+  sender.forgetClosedSubInterfaces();
+  player.getDialogueManager().refreshCurrent();
+  PluginManager.emitCustomEvent('gameframe:ready', { player });
+  const next = sender.getSubInterfaceAt(atmosphere);
+  assert.equal(next?.groupId, 174);
+  assert.notEqual(next, first);
+  advance(1);
+  assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+  const other = sender.mountSubInterface(atmosphere, 174, 1);
+  PluginManager.emitCustomEvent('gameframe:ready', { player });
+  advance(2);
+  assert.equal(sender.getSubInterfaceAt(atmosphere), other);
+  assert.ok(!movement.isMovementBlocked());
+});
+
+test('rope flights match the jungle and polar busy edges, walkable landings and final fades', (t) => {
+  // Normal worlds 344 t841-859 and 471 t1287-1305. The intermediate flyover is still skipped.
+  for (const [target, tile] of [
+    [npc(1488, 2023, 4960, 3), [2521, 9321, 0]],
+    [npc(1489, 2026, 4962, 3), [2728, 10204, 0]],
+  ]) {
+    const { player, sender, movement } = rider(t);
+    core.RegionManager.loadMapFiles(tile[0], tile[1]);
+    assert.equal(core.RegionManager.blocked(loc(...tile), null), false);
+    const item = player.getInventory().getItems()[0];
+    const mounts = t.mock.method(sender, 'mountSubInterface');
+    Flight.ropeOnEagle({ player, target, item, itemId: 954, slot: 0 });
+    assert.equal(sender.getVarbit(12393), 0);
+    advance(1);
+    assert.equal(sender.getVarbit(12393), 1);
+    advance(2);
+    assert.deepEqual(mounts.mock.calls.at(-1).arguments[3].postScripts[0].args, [0, 255, 0, 0, 15]);
+    advance(1);
+    assert.deepEqual(at(player), tile);
+    advance(1);
+    assert.deepEqual(mounts.mock.calls.at(-1).arguments[3].postScripts[0].args, [0, 0, 0, 255, 25]);
+    assert.equal(sender.getVarbit(12393), 1);
+    advance(1);
+    assert.equal(sender.getVarbit(12393), 0);
+    assert.ok(!sender.getSubInterfaceAt(atmosphere));
+    assert.ok(!movement.isMovementBlocked());
+    assert.equal(player.getInventory().getItems()[0], item);
+  }
+});
+
+test('busy acquired after boarding stays with its writer, including a repeated write of one', (t) => {
+  for (const tick of [0, 1, 3, 4]) {
+    const { player, sender, movement } = rider(t);
+    Flight.fly(player, eagle);
+    advance(tick);
+    sender.sendVarbit(12393, 1);
+    const writes = sender.getBusyWrites();
+    advance(8);
+    assert.equal(sender.getBusyWrites(), writes);
+    assert.equal(sender.getVarbit(12393), 1);
+    assert.ok(!movement.isMovementBlocked());
+    assert.ok(!player.__eagleTravelling);
+    assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+  }
+});
+
+test('an interrupted flight clears its own busy flag before a new departure', (t) => {
+  const { player, sender } = rider(t);
+  Flight.fly(player, eagle);
+  advance(1);
+  assert.equal(sender.getVarbit(12393), 1);
+  player.moveTo(player.getLocation().clone());
+  advance(1);
+  assert.equal(sender.getVarbit(12393), 0);
+  Flight.fly(player, eagle);
+  advance(6);
+  assert.deepEqual(at(player), Common.data.eyries.desert.arrive);
+  assert.equal(sender.getVarbit(12393), 0);
 });

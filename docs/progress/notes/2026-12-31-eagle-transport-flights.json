@@ -1,0 +1,187 @@
+{
+  "item": "World, NPCs & transport/Eagle transport",
+  "note": "2026-12-31: Eagle flights recheck the same reusable rope and quest completion until landing. Busy begins with the lasso on Quick-travel, and one tick later on Quick-travel to the jungle and when a rope is used on the eagle. Without a rope the eagle refuses with the recorded line, before the quest is checked. Rope on Jungle and Polar uses the recorded landing tiles and final fades, still skipping the flyover. Interrupted trips release their own busy flag, fade and movement hold. The quest refusal highlights the quest name and rejects stale replies. All four task statuses remain done.",
+  "implementedIn": [
+    "server/plugins/world/eagletransport/Flight.EagleTransport.js",
+    "server/plugins/world/eagletransport/Common.EagleTransport.js",
+    "server/plugins/world/data/eagle-transport.json",
+    "server/tests/eagle-transport.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "unlock",
+        "state": "wiki-verified",
+        "audit": {
+          "ref": "https://oldschool.runescape.wiki/w/Eagle_transport_system?oldid=15442934",
+          "date": "2026-12-31"
+        },
+        "notes": "Eagles' Peak completion unlocks the network. Rechecking completion up to the move is a local safeguard."
+      },
+      {
+        "id": "rope",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "https://oldschool.runescape.wiki/w/Desert_eagle?oldid=15381167",
+          "date": "2026-12-31"
+        },
+        "notes": "The eagle requires a rope. The clicked slot is checked on boarding and the same rope object until landing, so a rope dragged to another slot still counts. Both are local safeguards. Reuse is preserved, with no new packet evidence for consumption. A maintainer's private recording (local 1002312, revision 243, normal world 346) tries Quick-travel without a rope at t1972.",
+        "uncovered": [
+          "Verify rope retention with inventory before and after travel."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:888beb96ea6949b4b459fade9565a747",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/888beb96ea6949b4b459fade9565a747/?from=829&to=874",
+            "covered": [
+              "Rope 954 used on Jungle eagle 1488 at t841, lasso at t841."
+            ]
+          },
+          {
+            "id": "rsprox.com:a1fdb92f8c2844ee8f8a8271eb6a9b68",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 471",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/a1fdb92f8c2844ee8f8a8271eb6a9b68/?from=1275&to=1320",
+            "covered": [
+              "Rope 954 used on Polar eagle 1489 at t1286, lasso at t1287."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "messages",
+        "audit": {
+          "ref": "https://oldschool.runescape.wiki/w/Transcript:Eagles%27_Peak?oldid=15263366",
+          "date": "2026-12-31"
+        },
+        "notes": "The transcript's giant eagle refusal highlights the quest name in navy. The existing grown-vine line was previously compared. Without a rope the line is \"You'd need a rope to hang onto the bird.\", also before the quest is complete (local 1002312 t1972, private), so the rope is checked first.",
+        "removeUncovered": [
+          "Only the vine line was compared with the Wiki."
+        ],
+        "uncovered": [
+          "Verify cave entry and the other cave messages."
+        ],
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:888beb96ea6949b4b459fade9565a747",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/888beb96ea6949b4b459fade9565a747/?from=829&to=874",
+            "covered": [
+              "Jungle t864 sends \"You exit the cave.\" with the move to (2514,2927,0)."
+            ]
+          },
+          {
+            "id": "rsprox.com:a1fdb92f8c2844ee8f8a8271eb6a9b68",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 471",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/a1fdb92f8c2844ee8f8a8271eb6a9b68/?from=1275&to=1320",
+            "covered": [
+              "Polar t1318 sends \"You exit the cave.\" with the move to (2744,3830,1)."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ids",
+        "state": "cache-verified",
+        "audit": {
+          "ref": "server/tests/eagle-transport.test.cjs",
+          "date": "2026-12-31"
+        },
+        "notes": "Cache lookup tests resolve the six eagle IDs, boulder, cave and vine objects, rope 954, quest varbit 2780 and sequences 5210, 5311 and 576."
+      },
+      {
+        "id": "leaving",
+        "notes": "Local interruption tests cover death, disconnect, logout, moves, replacement actions and both shutdown outcomes. A server stop that is called off leaves the flight going. Windows, prompts and chatbox notices opened on the way do not stop a flight. Live behaviour remains unverified."
+      },
+      {
+        "id": "flight-presentation",
+        "removeUncovered": [
+          "Built from an unpublished capture that was not read."
+        ],
+        "notes": "Rope on Jungle and Polar has an intermediate flight scene. The direct trip matches the lasso, initial busy and fade offsets, observed landing tiles and release relative to landing. Quick-travel keeps its earlier direct schedule. Its busy flag follows local 1002312 (private): on the lasso's tick to Polar (t2828), to the Desert (t2920) and back from both (t2905, t2955), one tick later to Jungle (t2965-2966). Jungle to the Peak is not recorded and follows the other two return flights.",
+        "uncovered": [
+          "The twelve-tick flyover, hanging animation, flying eagle, camera, flyaway sound and music timing remain open. Verify landing variation, and Quick-travel from Jungle to the Peak. No public recording has a Quick-travel flight."
+        ],
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:888beb96ea6949b4b459fade9565a747",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/888beb96ea6949b4b459fade9565a747/?from=829&to=874",
+            "covered": [
+              "Jungle t841 lasso 5210 delay 5 and sound 2629, busy 12393 on t842, fade 174 over 15 cycles t844.",
+              "Flight scene t845-856, landing (2521,9321,0) t857, fade back over 25 cycles t858, busy off and overlay closed t859."
+            ]
+          },
+          {
+            "id": "rsprox.com:a1fdb92f8c2844ee8f8a8271eb6a9b68",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 471",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/a1fdb92f8c2844ee8f8a8271eb6a9b68/?from=1275&to=1320",
+            "covered": [
+              "Polar t1287 lasso 5210 delay 5 and sound 2629, busy 12393 on t1288, fade 174 over 15 cycles t1290.",
+              "Flight scene t1291-1302, landing (2728,10204,0) t1303, fade back over 25 cycles t1304, busy off and overlay closed t1305."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "network",
+        "uncovered": [
+          "Capture the Desert leg and all three return journeys in a public recording."
+        ],
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:888beb96ea6949b4b459fade9565a747",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 344",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/888beb96ea6949b4b459fade9565a747/?from=829&to=874",
+            "covered": [
+              "From Eagles' Peak via Jungle eagle 1488 at t841 to (2521,9321,0) at t857."
+            ]
+          },
+          {
+            "id": "rsprox.com:a1fdb92f8c2844ee8f8a8271eb6a9b68",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 471",
+            "qualifiesForTargetMode": true,
+            "excerptRef": "https://rsprox.com/recordings/a1fdb92f8c2844ee8f8a8271eb6a9b68/?from=1275&to=1320",
+            "covered": [
+              "From Eagles' Peak via Polar eagle 1489 at t1286 to (2728,10204,0) at t1303."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1741,23 +1741,19 @@ test('Theatre books: separate drops for eligible players, including a jailed pla
   assertBookDrop(drops[1], raid, bob, 22504, [3168, 4447, 0]);
 });
 
-test('Theatre books: a book read and then lost drops again (local 1000283)', (t) => {
+test('Theatre books: a book the player has read is no longer dropped, even once lost (Poll 83 QoL Changes)', (t) => {
   const Books = require('../plugins/minigames/tob/Books.TheatreOfBlood');
-  const { raid, players: [reader, owner] } = startRaid(['BookReader', 'BookOwner']);
+  const { raid, players: [reader, other] } = startRaid(['BookReader', 'BookOther']);
   t.after(() => raid.dispose());
   const drops = captureBookDrops(t);
-  // The recording's player takes The Wild Hunt, reads it, then drops it; Xarpus drops it again.
-  // Ownership, not reading, is the gate: having read it does not stop the drop once it is lost.
-  reader.inventory.setItem(0, new Item(22504, 1));
-  Books.readBook({ player: reader });
-  reader.inventory.setItem(0, new Item(-1, 0));
-  const bank = fakeContainer(10);
-  bank.setItem(0, new Item(22504, 1));
-  owner.getBanks = () => [bank];
+  // The reader has no copy left, carried or banked: only the Read stops the drop.
+  Books.readBook({ player: reader, itemId: 22504 });
+  assert.equal(Books.hasRead(reader, 22504), true);
+  assert.equal(Books.hasRead(reader, 22506), false, 'reading one book does not stop another');
   raid.room.start();
   raid.room.complete();
   assert.equal(drops.length, 1);
-  assertBookDrop(drops[0], raid, reader, 22504, [3168, 4447, 0]);
+  assertBookDrop(drops[0], raid, other, 22504, [3168, 4447, 0]);
 });
 
 for (const [x, y] of [[3299, 4448], [3288, 4441]]) {

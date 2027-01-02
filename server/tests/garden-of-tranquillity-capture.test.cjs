@@ -3031,6 +3031,64 @@ test('a Continue sent for the Queen line under a message box answers neither', a
 
 const queenReply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
 
+/** A box nothing the player did has brought up. */
+const openBox = f => f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, 'A box')));
+const closeBox = async f => {
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+  await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+  f.step();
+};
+for (const line of [1, 2, 3, 4]) {
+  const finish = async (f, from) => {
+    for (let i = from; i <= 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+  };
+  test('two Continues queued on Queen line ' + line + ', then a box: neither answers, and the line comes back', async t => {
+    const f = await queenTail(t, line), said = f.read()[2];
+    await f.c.dispatch([queenReply(), queenReply()]);
+    openBox(f);
+    f.c.processTurnPackets();
+    await closeBox(f);
+    assert.equal(f.read()?.[2], said);
+    await finish(f, line);
+  });
+  test('a box between two answers from Queen line ' + line + ': the second passes nothing', async t => {
+    const f = await queenTail(t, line);
+    await f.cont();
+    const next = f.read()?.[2];
+    if (line < 4) openBox(f);
+    await f.c.dispatch([queenReply()]);
+    f.c.processTurnPackets();
+    if (line < 4) {
+      await closeBox(f);
+      assert.equal(f.read()?.[2], next);
+    }
+    await finish(f, line + 1);
+  });
+  test('a doubled Continue on Queen line ' + line + ' come back from under a box: the quest completes once', async t => {
+    const f = await queenTail(t, line);
+    openBox(f);
+    f.step();
+    await closeBox(f);
+    await f.c.dispatch([queenReply(), queenReply()]);
+    f.c.processTurnPackets();
+    for (let i = 0; i < 4 && quest.getStage(f.p) !== 60; i++) await f.cont();
+    await finish(f, 5);
+  });
+  test('a called-off stop and two boxes over Queen line ' + line + ': every line is heard, and the quest completes once', async t => {
+    const f = await queenTail(t, line), said = f.read()[2];
+    PM.emitServerShutdown({});
+    for (let i = 0; i < 2; i++) {
+      openBox(f);
+      f.step();
+      await closeBox(f);
+      assert.equal(f.read()?.[2], said);
+    }
+    await finish(f, line);
+  });
+}
+
 test('the fourth live Queen reply completes once and opens the scroll', async t => {
   const f = await queenTail(t);
   assert.equal(f.varbit(12393), 1);

@@ -39,6 +39,7 @@
  *
  * Ours: a logout while a chest opens keeps the key and gives no loot, as the save is written before the loot; the
  * locker and the quartz chest, which take the key first, give it back, or drop it under the player when it no longer fits.
+ * The same goes for a player at 0 Hitpoints.
  */
 const Data = require("./Data.KeyChests");
 const Loot = require("./Loot.KeyChests");
@@ -131,9 +132,14 @@ function showOpen(chest, player, object) {
   };
 }
 
-/** False when the key is gone, or the player is: a logged-out player's save already holds the key. */
+/** Whether the player is dead, or dying: a chest gives them nothing. */
+function isDead(player) {
+  return player.isDyingReturn?.() === true || (player.getHitpoints?.() ?? 1) <= 0;
+}
+
+/** False when the key is gone, or the player is: a logged-out player's save already holds the key, and a dead one keeps it. */
 function holdsKey(chest, player) {
-  return player.isRegistered?.() !== false && player.getInventory().contains(chest.keyId);
+  return player.isRegistered?.() !== false && !isDead(player) && player.getInventory().contains(chest.keyId);
 }
 
 /** Takes one key, unless the chest leaves it (`keepsKey`); false when it is gone. */
@@ -338,7 +344,7 @@ function openSlayerChest(chest, player, object) {
     player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.unlock, 1, 0);
     const close = showOpen(chest, player, object);
     later(1, () => {
-      player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.loot, 1, 0);
+      if (holdsKey(chest, player)) player.getPacketSender().sendSound(SLAYER_CHEST_SOUNDS.loot, 1, 0);
       unlock(chest, player, (drops) => {
         if (chest.announceWithin) announce(chest, player, object, drops);
         player.sendMessage(countMessage(chest, player));
@@ -369,7 +375,7 @@ function openLocker(chest, player, object) {
       animate(player, "human_openchest");
       later(1, () => {
         // The key went back to the player: the locker only closes.
-        if (!takenKeys.delete(player)) {
+        if (!usesTakenKey(player)) {
           close?.();
           return finish(player);
         }
@@ -394,7 +400,7 @@ function openGemChest(chest, player, object) {
   playSound(player, GEM_CHEST.unlock);
   later(1, () => {
     // The quartz went back to the player: the chest stays shut.
-    if (!takenKeys.delete(player)) return finish(player);
+    if (!usesTakenKey(player)) return finish(player);
     const drops = reward(chest, player);
     const [{ itemId, amount }] = drops;
     // Without a wording of its own (a league's finished item) it is named as the locker names its loot.
@@ -413,12 +419,18 @@ function openGemChest(chest, player, object) {
   });
 }
 
-/** Gives back a key whose loot is still to come, before the player is saved. */
+/** Gives back a key whose loot is still to come: before the player is saved, or when they are dead. */
 function returnTakenKey(player) {
   const chest = takenKeys.get(player);
   if (!chest) return;
   takenKeys.delete(player);
   Loot.give(player, [{ itemId: chest.keyId, amount: 1 }]);
+}
+
+/** Uses up the key the chest has taken; false when it has gone back to the player, as it does here to a dead one. */
+function usesTakenKey(player) {
+  if (isDead(player)) returnTakenKey(player);
+  return takenKeys.delete(player);
 }
 
 function returnKeyOnLogout({ player }) {

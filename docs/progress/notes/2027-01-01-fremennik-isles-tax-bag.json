@@ -1,0 +1,61 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2027-01-01, branch review/fremennik-isles-r4: the tax bag and its talks follow rsprox.com 41540016e140460593ad99f3313e1091 (revision 243, normal world 473). Each of the nine payments (t4962, 5012, 5064, 5112, 5255, 5301, 5361, 5428, 5462) plays sound 3406, and the bag changes in its own slot and only when it gets heavier (t4962, 5112, 5255). The empty bag is shown in a box and comes once that is continued (t4904-4908); the Chancellor's looks into the bag are boxes too (t5141, 5494), and each round is handed in at the recorded line (t5178, 5506). Chat heads of t4745-5529. The King tells a banked bag from a lost one in both rounds and gives a lost one back with what was paid, and a merchant says that there is no room for a new bag (Transcript:The Fremennik Isles oldid 15314068). Paying for Vanligga with exactly 5,000 coins no longer plays her refusal. With a full pack and no bag, paying for her with coins that leave no free slot puts the bag in the bank and she can be paid for again, up to the bulging bag (Wiki, Bulging taxbag); a bag made by a payment comes with \"Something odd has happened to your tax bag.\", and no tax bag can be banked (Wiki, Empty tax bag). Tested in server/tests/fremennik-isles-tax-bag.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:41540016e140460593ad99f3313e1091",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Window Tax t4904-5188 and Beard Tax t5210-5533: the bag's box and slot, sound 3406 with each payment, the two visits to the King and the line at which each hands in"
+            ]
+          }
+        ],
+        "notes": "Each payment plays sound 3406; the bag changes in its slot and only for another weight; the empty bag comes after its box; each round is handed in at the recorded line.",
+        "uncovered": [
+          "No public recording found of a lost or banked tax bag, a full pack at a merchant, or a payment by Raum, Flosi (Window Tax) or the player for Vanligga. What a replaced bag holds is inferred from who has paid. Ours: that nothing more is taken for Vanligga once the banked bag is bulging or where the bank cannot take the bag, that the banked bag also holds what others paid before and stays in the bank when a later payment makes another, that exactly 5,000 coins leave a slot for the bag, that a whole-inventory deposit names the refused bag once, that the bag turns normal at 20,000, and the payment sound for Raum and Flosi's Window Tax."
+        ],
+        "removeUncovered": [
+          "Only Hring's payment of the Window Tax was read again here. The other payers, the Beard Tax and the tax bag's names were not."
+        ]
+      },
+      {
+        "id": "implement-dialogue-branches",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:41540016e140460593ad99f3313e1091",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 473",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The tax talks t4745-5529 line by line with their chat heads: the appointment, four Window Tax payers, five Beard Tax payers and the King's two visits"
+            ]
+          }
+        ],
+        "notes": "Vanligga and Skuli have the recorded comma in \"But, rules are rules. Pay up!\", Flosi is told what he owes, and two messages and the bag's are boxes.",
+        "uncovered": [
+          "Wrong amounts, \"I'll think about it a bit.\" and the talks outside t4745-5529 have no recorded chat heads here. Live keeps varbit 12393 at 1 during every talk; the dialogue engine does not send it, nor varbit 10670 with the boxes of the appointment and of the King's two looks.",
+          "In the King's appointment live moves varbit 3311 from 160 to 190 at t4769, with \"Your majesty.\", and to 200 at t4904. Here it stays 160 until the 200. What the King says to a player who leaves in between is not recorded."
+        ],
+        "removeUncovered": [
+          "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/fremennik-isles-tax-bag.test.cjs",
+    "server/plugins/quests/data/chathead-animations.json"
+  ]
+}

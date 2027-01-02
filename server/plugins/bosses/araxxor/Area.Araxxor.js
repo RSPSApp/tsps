@@ -46,6 +46,13 @@ function insideLair(location) {
   return x >= Shared.LAIR.minX && x <= Shared.LAIR.maxX && y >= Shared.LAIR.minY && y <= Shared.LAIR.maxY;
 }
 
+/** A boss door's Slayer-task requirement waived for this player (`slayer:task-waived`: Slayer Master relic). */
+function taskWaived(player) {
+  const request = { player, waived: false };
+  api.emitCustomEvent("slayer:task-waived", request);
+  return request.waived === true;
+}
+
 function entryReason(player) {
   const slayer = core.Skill.SLAYER;
   const slayerLevel = Number(player.getSkillManager?.().getCurrentLevel?.(slayer) ?? 1);
@@ -57,8 +64,10 @@ function entryReason(player) {
   api.emitCustomEvent("slayer:current-task", task);
   const name = String(task.task?.name ?? "").toLowerCase();
   // Wiki (Araxxor): killed only on a spider or araxyte task, or Konar's Araxxor boss task,
-  // whose name in `slayer:current-task` is "araxxor".
-  if (!name.includes("araxyte") && !name.includes("spider") && !name.includes("araxxor")) return ACCESS_MESSAGES.task;
+  // whose name in `slayer:current-task` is "araxxor". A relic that makes every Slayer monster
+  // always on task (Slayer Master) waives the requirement.
+  const allowed = name.includes("araxyte") || name.includes("spider") || name.includes("araxxor");
+  if (!allowed && !taskWaived(player)) return ACCESS_MESSAGES.task;
   return null;
 }
 

@@ -31,8 +31,8 @@ const PARTNER_SCRIPT = 209;
 const BUILD_CHANGED_SCRIPT = 6213;
 const BUILD_CHANGED_HOLD = 5;
 const LOADOUTS_SHOWN_SCRIPT = 6200;
-const TARGET_UNAVAILABLE = "That player is currently busy.";
-const TRADING_YOURSELF = "You cannot do that right now.";
+const { TARGET_UNAVAILABLE } = Common;
+const OCCUPIED_YOURSELF = "You cannot do that right now.";
 
 /** Unranked challenges made: challenger -> { target, expires }. */
 const invites = new Map();
@@ -73,11 +73,22 @@ function invitedBy(player, target) {
 
 // ---------------------------------------------------------------- the challenge
 
+/**
+ * Whether the target can't be asked for a duel now, said where there is a line for it. Whoever is in a fight is on an
+ * arena of its own: that is being busy, not having walked away.
+ */
+function unavailable(player, target) {
+  if (!inFight(target) && !nearby(player, target)) return true;
+  if (!busy(target)) return false;
+  player.sendMessage(TARGET_UNAVAILABLE);
+  return true;
+}
+
 /** Challenge (player option 1 in the Emir's Arena), once the player has walked up. */
 function challenge(player, target) {
-  if (busy(player) || !nearby(player, target)) return;
-  // Dueling already, or the arena is shut to them (Deadman): they have no Challenge to answer with.
-  if (busy(target) || Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (busy(player) || unavailable(player, target)) return;
+  // The arena is shut to them (Deadman): they have no Challenge to answer with.
+  if (Common.arenaClosed(target)) return player.sendMessage(TARGET_UNAVAILABLE);
   if (invitedBy(player, target)) return answer(player, target);
   if (onPvpArenaWorld()) return invite(player, target);
   // Their Legacy Duel request to this player: Challenge back answers it.
@@ -88,18 +99,20 @@ function challenge(player, target) {
 }
 
 function invite(player, target) {
-  if (busy(player) || !nearby(player, target)) return;
-  if (busy(target)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (busy(player) || unavailable(player, target)) return;
   if (invitedBy(player, target)) return answer(player, target);
   invites.set(player, { target, expires: Date.now() + Common.data.inviteTicks * 600 });
   Common.chat(player, Common.CHAT.TRADE, Common.message("challenging", { name: target.getDisplayName() }));
   Common.chat(target, Common.CHAT.CHALREQ_TRADE, Common.message("invited", { name: player.getDisplayName() }), player);
 }
 
-/** Challenge back. The duel's screen would end a trade either of them has up: the trade stays, and so does the invitation. */
+/**
+ * Challenge back. The duel's screen would end a trade or the shared load-outs either of them has up, for the other one
+ * too: those stay, and so does the invitation.
+ */
 function answer(player, challenger) {
-  if (trading(player)) return player.sendMessage(TRADING_YOURSELF);
-  if (trading(challenger)) return player.sendMessage(TARGET_UNAVAILABLE);
+  if (trading(player) || Loadouts.sharing(player)) return player.sendMessage(OCCUPIED_YOURSELF);
+  if (trading(challenger) || Loadouts.sharing(challenger)) return player.sendMessage(TARGET_UNAVAILABLE);
   accept(player, challenger);
 }
 

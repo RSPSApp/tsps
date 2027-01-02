@@ -101,7 +101,8 @@ frame of the drink; where the two differ ours follows the red one, which is newe
 - Ours: the landing, unseen in the black, is on tick 8, three ticks after the fade starts, as at a Magic Mushtree.
 - Ours: the fades are the Magic Mushtrees' (`fade_overlay` 174, 50 client cycles). Whatever lay over the screen gives way.
 - Ours: the player can't walk or be attacked until they stand. A death or another move ends the collapse, and its black, at once.
-  After a push on the way they still land in the lobby, standing.
+  After a push on the way they still land in the lobby, standing. A push after the landing gets them up at once, unless it has an
+  animation the client shows over the fall.
 - Ours: a logout, a lost connection or a server stop on the way leaves the player in the lobby.
 - Ours: the landing tile, 3816,3024, is the grouping teleport's.
 - Ours: the sound is the standard teleport's.

@@ -159,3 +159,43 @@ test('Observatory professor: "~ previous ~" goes back a page, all the way to the
   await f.menu();
   assert.ok(f.said.includes("That's exactly it!"), JSON.stringify(f.said));
 });
+
+// "Same as above" on an option stands for the nearest option above it with the same text, not the page's first one.
+test('Kamen: "Okay then." to his meal, after turning the brew down, is the food sale', async (t) => {
+  const f = harness(t);
+  f.play(core.NpcIdentifiers.KAMEN, 'Kamen', 'standard-dialogue-during-or-after-completing-underground-pass');
+  await f.choose('No thanks.');
+  await f.choose('Okay then.');
+  await f.menu();
+  assert.ok(f.said.includes('75 coins pleashe.'), JSON.stringify(f.said));
+  assert.ok(!f.said.includes('Here you go... Hic!'), JSON.stringify(f.said));
+});
+
+test('Mercenary: "Okay, thanks." after "What are you guarding?" gets his answer', async (t) => {
+  const f = harness(t);
+  f.play(core.NpcIdentifiers.MERCENARY, 'The Tourist Trap', 'getting-into-the-camp-talking-to-a-mercenary');
+  await f.choose('What are you guarding?');
+  await f.choose('Okay, thanks.');
+  await f.menu();
+  assert.equal(f.said.at(-1), 'Yeah, whatever!', JSON.stringify(f.said));
+});
+
+test('"Same as above" takes the nearest answer in its variant, not one under another condition or its own parent', () => {
+  const { collectPageOptions } = require('../plugins/npcs/NpcDialogues.plugin.js');
+  const option = (text, ...steps) => ({ text, steps });
+  const menu = (...options) => ({ type: 'choice', options });
+  const jump = (id) => option('Who?', { type: 'jump', reference: 'above', id });
+  const nearest = [{ player: 'Who?' }, { npc: 'Nearest.' }];
+  const { sameAsAbove } = collectPageOptions({ variants: {
+    other: [menu(option('Who?', { npc: 'Another variant.' }))],
+    mine: [
+      menu(option('Who?', { npc: 'First.' })), menu(option('Who?', ...nearest)), menu(jump('plain')),
+      menu(option('Who?', { npc: 'Parent.' }, menu(jump('nested')))),
+    ],
+    gated: [menu(option('Who?', { npc: 'Members.' }),
+      { text: 'Shop', condition: 'If free-to-play:', steps: [menu(option('Who?', { npc: 'Free.' }))] }), menu(jump('gated'))],
+  } });
+  assert.deepEqual(sameAsAbove.get('plain'), nearest);
+  assert.deepEqual(sameAsAbove.get('nested'), nearest);
+  assert.equal(sameAsAbove.has('gated'), false, 'left to the other rules');
+});

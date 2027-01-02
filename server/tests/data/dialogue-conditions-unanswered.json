@@ -1506,10 +1506,6 @@
   "Dwarven Boatman": {
    "scene": {
     "If the player does not have the skills to complete The Giant Dwarf:": 1
-   },
-   "quest": {
-    "After The Giant Dwarf:": 1,
-    "During The Giant Dwarf:": 1
    }
   },
   "Dwarven Ferryman": {

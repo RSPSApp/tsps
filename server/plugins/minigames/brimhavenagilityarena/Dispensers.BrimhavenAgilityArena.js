@@ -14,6 +14,7 @@ const Obstacles = require("./Obstacles.BrimhavenAgilityArena");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { died } = require("../../world/Landing");
 const { tileOf } = require("../../world/LastClick");
+const { onNextLine } = require("../../world/NextLine");
 const HiddenPets = require("../../npcs/pets/Hidden.Pets");
 
 /**
@@ -88,22 +89,22 @@ function takeFee(player) {
   return true;
 }
 
-function izzySays(player, text) {
+function izzySays(player, text, talk) {
   const { DialogueChainBuilder, NpcIdentifiers } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    arenaLine(0, NpcIdentifiers.CAPN_IZZY_NO_BEARD, text),
+    arenaLine(0, NpcIdentifiers.CAPN_IZZY_NO_BEARD, text, talk),
   ));
 }
 
-/** Pay (op3): the coins item box, or Izzy's refusal. */
-function payIzzy({ player }) {
+/** Pay (op3): the coins item box, or Izzy's refusal. `talk`: what this answers, if anything. */
+function payIzzy({ player }, talk = {}) {
   // Paying during the cooldown is accepted (227/01738.txt:2509-2514); the ladder refuses.
   if (hasPaid(player)) {
-    izzySays(player, IZZY_PAID);
+    izzySays(player, IZZY_PAID, talk);
     return;
   }
   if (!takeFee(player)) {
-    izzySays(player, IZZY_NO_COINS);
+    izzySays(player, IZZY_NO_COINS, talk);
     return;
   }
   const { DialogueChainBuilder, ItemStatementDialogue, ItemIdentifiers } = Shared.core();
@@ -115,7 +116,16 @@ function payIzzy({ player }) {
 /** The transcript's "You hand Cap'n Izzy 200 coins." takes the fee, shown with the coins. */
 function transcriptPayment(event) {
   if (event.kind !== "message" || event.stepId !== TRANSCRIPT_PAY_STEP) return;
-  if (!Transitions.stillTalking(event) || !takeFee(event.player)) {
+  if (!Transitions.stillTalking(event)) {
+    event.end = true;
+    return;
+  }
+  // A fee already paid is not taken again: no coins change hands and Izzy's next line, IZZY_PAID's words, follows (inferred).
+  if (hasPaid(event.player)) {
+    event.handled = true;
+    return;
+  }
+  if (!takeFee(event.player)) {
     event.end = true;
     return;
   }
@@ -132,16 +142,17 @@ function answerCondition({ definition, text, player }) {
 }
 
 const CHATBOX = (162 << 16) | 568;
-const arenaMounts = new WeakSet();
+/** Mount -> the talk it is a line of: an object of its own, as these chains have no owner. */
+const arenaMounts = new WeakMap();
 
-function arenaLine(index, npc, text) {
+function arenaLine(index, npc, text, talk) {
   const { NpcDialogue } = Shared.core();
   return new (class extends NpcDialogue {
     // Play redraws the same line on a new mount. A queued click can still name the old one.
     send(player) {
       super.send(player);
       const mount = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-      if (mount?.groupId === 231) arenaMounts.add(mount);
+      if (mount?.groupId === 231) arenaMounts.set(mount, talk);
     }
   })(index, npc, text);
 }
@@ -152,7 +163,7 @@ function guardArenaReply(input) {
   const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
   if (group !== 231) return;
   const current = player.getPacketSender().getSubInterfaceAt(CHATBOX);
-  if (clickedMount !== current && (arenaMounts.has(clickedMount) || arenaMounts.has(current))) input.handled = true;
+  if (!onNextLine(input, arenaMounts.get(current)) && clickedMount !== current && (arenaMounts.has(clickedMount) || arenaMounts.has(current))) input.handled = true;
 }
 
 /** A random tile of the 3x3 beside the exit ladder (captures land on all of 2804-2806, 9589-9591). */
@@ -196,12 +207,13 @@ function resetOnLeaving(player) {
 }
 
 function climbDown(player) {
+  const talk = {};
   // Before the fee, which "Clap 'em in irons!" takes.
   if (HiddenPets.refuses(Shared.api(), player)) {
     const { DialogueChainBuilder, NpcIdentifiers } = Shared.core();
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-      arenaLine(0, PARROT, PARROT_SQUAWK),
-      arenaLine(1, NpcIdentifiers.CAPN_IZZY_NO_BEARD, IZZY_NO_FOLLOWERS),
+      arenaLine(0, PARROT, PARROT_SQUAWK, talk),
+      arenaLine(1, NpcIdentifiers.CAPN_IZZY_NO_BEARD, IZZY_NO_FOLLOWERS, talk),
     ));
     return;
   }
@@ -214,9 +226,9 @@ function climbDown(player) {
   const { DialogueChainBuilder, ActionDialogue } = Shared.core();
   const startedOn = tileOf(player);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
-    arenaLine(0, PARROT, "Clap 'em in irons!"),
+    arenaLine(0, PARROT, "Clap 'em in irons!", talk),
     new ActionDialogue(1, { execute: () => {
-      if (Transitions.stillTalking({ player, startedOn })) payIzzy({ player });
+      if (Transitions.stillTalking({ player, startedOn })) payIzzy({ player }, talk);
     } }),
   ));
 }

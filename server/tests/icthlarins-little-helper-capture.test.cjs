@@ -1441,18 +1441,12 @@ for (const [name, interrupt] of Object.entries(interrupts)) {
   });
 }
 
-test('ILH hypnosis starts over the fade a gemstone crab cave leaves up', async t => {
-  const { RegionManager } = require('../dist/game/collision/RegionManager');
-  const caves = [[1278, 3167, 1277, 3168], [1350, 3123, 1352, 3122]]; // the crab is at one of its mines, so one of two caves moves the player
+// A finished fade that something else left mounted. The gemstone crab's caves were such a trip until they closed theirs, so the
+// test mounts it as they did: the same overlay, target and fade in.
+test('ILH hypnosis starts over a finished fade that is still mounted', async t => {
   const f = fixture(t), out = f.p.getPacketSender();
-  for (const [x, y, fromX, fromY] of caves) {
-    if (out.getSubInterfaceAt(atmosphere)) break;
-    RegionManager.loadMapFiles(x, y, true);
-    f.p.moveTo(new core.Location(fromX, fromY, 0));
-    f.step();
-    await f.clickLoc(57631, x, y);
-    f.step(20);
-  }
+  out.sendSubInterface(atmosphere, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 0, 0, 255, 50] }] });
+  f.step(3);
   const left = out.getSubInterfaceAt(atmosphere);
   assert.equal(left?.groupId, 174);
   f.p.moveTo(new core.Location(3315, 2849, 0));
@@ -1661,7 +1655,7 @@ for (const kind of ['amount', 'input']) {
   });
 }
 
-test('ILH hypnosis preserves occupied Inventory and rejects a batched blink', async t => {
+test('ILH hypnosis: two Continues pass "Don\'t blink..." too, and it starts once', async t => {
   const f = fixture(t);
   setStage(f, 1);
   f.give(I().TINDERBOX);
@@ -1670,6 +1664,21 @@ test('ILH hypnosis preserves occupied Inventory and rejects a batched blink', as
   await f.talk([], { stop: l => l[2] === 'Look deeply into them...' });
   const packet = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
   await f.c.dispatch([packet, { ...packet }]);
+  f.c.processTurnPackets();
+  assert.notEqual(f.read()?.[2], "Don't blink...");
+  f.step(5);
+  assert.equal(stage(f), 3);
+});
+
+test('ILH hypnosis preserves occupied Inventory', async t => {
+  const f = fixture(t);
+  setStage(f, 1);
+  f.give(I().TINDERBOX);
+  f.give(I().WATERSKIN_4_);
+  await f.clickNpc(f.npc(4194, [3315, 2850, 0]));
+  await f.talk([], { stop: l => l[2] === 'Look deeply into them...' });
+  const packet = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
+  await f.c.dispatch([packet]);
   f.c.processTurnPackets();
   f.step();
   assert.equal(f.read()?.[2], "Don't blink...");

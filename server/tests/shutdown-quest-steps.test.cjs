@@ -715,3 +715,117 @@ test("Gnome Ball releases its shot camera when a shutdown is called off", async 
   assert.equal(sender.getVarbit(8387), 0);
   assert.ok(GnomeBall.beginGame(player));
 });
+
+/** The Path of Glouphrie's scenes, from the window each is started from. */
+const GLOUPHRIE = "the_path_of_glouphrie", DIARY_AT = [2776, 4253, 0], MACHINE_AT = [2775, 4256, 0], DIARY_VARBITS = [15291, 15292, 15293];
+const press = ({ connection }, groupId, childId, slot = -1, itemId = -1) =>
+  connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, slot, itemId }]);
+const open = ({ connection }, id, [x, y]) => connection.dispatch([{ type: "object_option", id, x, y, clickType: 1 }]);
+const MACHINE_DISCS = [9622, 9597, 9608];
+const GLOUPHRIE_SCENES = {
+  ...Object.fromEntries([1, 2, 3].map((chapter) => [`Bolrie's diary, chapter ${chapter}`, {
+    actor: { key: GLOUPHRIE, stage: 14, at: DIARY_AT, attributes: { "the-path-of-glouphrie:migration": 2, "quest.the_path_of_glouphrie.bits": [2, 2 | 1 << 8, 2 | 3 << 8][chapter - 1] } },
+    at: DIARY_AT,
+    ready: (client) => open(client, 49673, [2776, 4252]),
+    start: (client) => press(client, 854, [5, 9, 13][chapter - 1]),
+    progress: (player) => [quest(GLOUPHRIE).getStage(player), player.getPacketSender().getVarbit(DIARY_VARBITS[chapter - 1])],
+  }])),
+  "Dumpling's reveal": {
+    actor: { key: GLOUPHRIE, stage: 16, at: MACHINE_AT, items: Object.fromEntries(MACHINE_DISCS.map((id) => [id, 1])),
+      attributes: { "the-path-of-glouphrie:migration": 2, "the-path-of-glouphrie:machine-discs": [9611, 9613, 9611] } },
+    at: MACHINE_AT,
+    ready: async (client) => {
+      await open(client, 49662, [2774, 4256]);
+      await ticks(3);
+      for (const [index, id] of MACHINE_DISCS.entries()) {
+        await press(client, 852, 0, client.player.getInventory().getSlotForItemId(id), id);
+        await ticks(1);
+        await press(client, 848, 19 + index);
+        await ticks(1);
+      }
+    },
+    start: (client) => press(client, 848, 26),
+    progress: (player) => [quest(GLOUPHRIE).getStage(player), count(player, MACHINE_DISCS[0])],
+    saved: (player) => assert.equal(player.getPacketSender().getVarbit(15294), 2, "she is found out"),
+  },
+};
+
+/** What the scene has the player in this tick, in the map's own tiles. */
+function look(scene, player) {
+  const sender = player.getPacketSender(), area = player.getPrivateArea(), at = area ? area.toSource(player.getLocation()) : player.getLocation();
+  return [at.getX(), at.getY(), at.getZ(), area !== null, sender.getChatboxGroupId(), player.getInterfaceId(), player.getMovementQueue().isMovementBlocked(),
+    ...[542, 6719, 12393, 4606, 17775].map((id) => sender.getVarbit(id)), sender.getCameraState().mode, ...scene.progress(player)].join();
+}
+
+/**
+ * As many players as the scene has ticks, each one tick behind the one before, so that one stop meets every tick of it. Everybody
+ * continues each line at once. `stop` runs when the first player's scene has just ended. Returns the players and what each saw by tick.
+ */
+async function atEveryTick(scene, stop) {
+  const playing = [], waiting = [], seen = new Map();
+  const step = async () => {
+    for (const client of playing) if ([231, 217].includes(client.player.getPacketSender().getChatboxGroupId())) await proceed(client);
+    await ticks(1);
+    for (const client of playing) seen.get(client).push(look(scene, client.player));
+  };
+  const ready = async () => {
+    const client = await enter(scene.actor);
+    PM.emitCustomEvent("account:skip-onboarding", { player: client.player });
+    await new Promise((resolve) => setImmediate(resolve));
+    client.player.getPacketSender().sendInterfaceRemoval();
+    await ticks(2);
+    await scene.ready(client);
+    await ticks(3);
+    return client;
+  };
+  const start = async (client) => { await scene.start(client); playing.push(client); seen.set(client, []); await step(); };
+  const first = await ready();
+  await start(first);
+  assert.ok(first.player.getMovementQueue().isMovementBlocked(), "the scene has begun");
+  while (first.player.getMovementQueue().isMovementBlocked()) await step();
+  const whole = seen.get(first), length = whole.length;
+  playing.length = 0;
+  for (let i = 0; i < length; i++) waiting.push(await ready());
+  for (const client of waiting) await start(client);
+  await stop(waiting);
+  return { clients: waiting, seen, whole, step };
+}
+
+for (const [name, scene] of Object.entries(GLOUPHRIE_SCENES)) {
+  test(`${name}: a stop that is called off at any tick leaves it playing as it was`, async (t) => {
+    const { clients, seen, whole, step } = await atEveryTick(scene, () => stopCalledOff(t));
+    for (let i = 0; i < whole.length; i++) await step();
+    for (const [index, client] of clients.entries()) {
+      assert.deepEqual(seen.get(client).slice(0, whole.length), whole, `stopped at tick ${clients.length - index}`);
+    }
+  });
+
+  for (const way of ["stop", "logout"]) test(`${name}: a ${way} at any tick brings the player back free where it began`, async () => {
+    const had = new Map();
+    const { clients } = await atEveryTick(scene, async (all) => {
+      for (const { name: who, player } of all) had.set(who, scene.progress(player));
+      if (way === "stop") {
+        await Server.gracefulShutdown("test");
+        assert.equal(exit.mock.callCount(), 1);
+        return;
+      }
+      for (const { player } of all) player.getSession().getChannel().close();
+      for (let i = 0; i < 5 && all.some(({ player }) => player.isRegistered()); i++) await ticks(1);
+      await saves().flush();
+    });
+    const stored = clients.map((client) => saves().load(client.name));
+    goOn();
+    for (const client of clients) await leave(client.player);
+    const back = clients.map((client, index) => connect(client.name, stored[index]).player);
+    for (const player of back) player.needsPlacement = false;
+    await ticks(3);
+    for (const [index, player] of back.entries()) {
+      const sender = player.getPacketSender(), tick = `${way} at tick ${clients.length - index}`;
+      outOfScene(player, scene.at);
+      assert.deepEqual(scene.progress(player), had.get(clients[index].name), tick);
+      assert.deepEqual([player.getMovementQueue().isMovementBlocked(), sender.getCameraState().mode, sender.getVarbit(542), sender.getVarbit(6719), sender.getVarbit(12393)],
+        [false, "follow", 0, 0, 0], tick);
+      scene.saved?.(player);
+    }
+  });
+}

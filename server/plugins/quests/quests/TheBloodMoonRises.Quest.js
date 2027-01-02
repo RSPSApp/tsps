@@ -23,6 +23,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   const { createQuestScenes } = require("../QuestScenes");
 const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 const { reachableTiles } = require("../../bosses/Reachable.Bosses");
+const { rewardSlot } = require("../../interface/RewardItem");
   const { handleDrakanDodgeRoll } = require("../bmr/DrakanDodgeRoll.TheBloodMoonRises");
   const createLowerniel = require("../bmr/Lowerniel.TheBloodMoonRises");
   const createLowernielEarly = require("../bmr/LowernielEarly.TheBloodMoonRises");
@@ -7858,7 +7859,8 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
       minLevel: 70,
       title: "Choose the stat you wish to be advanced!",
       onConfirm: (skill, name) => {
-        if (player.getInventory().get(slot) !== item) return null;
+        const now = rewardSlot(player, item, TOME_ID);
+        if (now < 0) return null;
         // A chapter is only spent when its XP lands (an XP lock or an area's gate keeps the tome as it was).
         const skills = player.getSkillManager();
         const before = skills.getExperience(skill);
@@ -7866,7 +7868,7 @@ const GATHERING_CASTLE_IVAN = Object.freeze({ id: 15852, x: 2845, y: 7387, z: 0 
         if (skills.getExperience(skill) === before) return null;
         const used = (Number(player.getAttribute(ATTRIBUTE)) || 0) + 1;
         player.setAttribute(ATTRIBUTE, used);
-        if (used >= 6) player.getInventory().deleteAtSlot(slot, 1);
+        if (used >= 6) player.getInventory().deleteAtSlot(now, 1);
         return `You have been awarded 30,000 ${name} XP!`;
       },
     });

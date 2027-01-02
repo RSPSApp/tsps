@@ -950,6 +950,7 @@ function slayerEligible(request) {
   if (fightOf(request?.npc)?.awakened) request.eligible = false;
 }
 function attach(api) {
+  OrnamentKit.attach(api);
   api.onCustomEvent('npc-drops:chance', dropChance);
   api.onCustomEvent('npc-drops:quest-item', questItemDrop);
   api.onCustomEvent('slayer:target-eligible', slayerEligible);

@@ -193,8 +193,16 @@ test("a hold somebody else has as they stand up stays theirs", async (t) => {
   await awake(f);
 });
 
+// Animations the client does not show over the fall (forced priority 10): a push's, two emotes, eating, a teleport's. And one it does.
+const WEAKER = [734, 855, 862, 829, 714], STRONGER = 28;
+test("the client keeps the fall over the weaker animations, not over the stronger one", () => {
+  const priority = (id) => core.CacheDefinitions.getSeq(id).forcedPriority;
+  for (const id of WEAKER) assert.ok(priority(id) < priority(LYING), `${id}`);
+  assert.ok(priority(STRONGER) >= priority(LYING));
+});
+
 for (const tick of TICKS) {
-  for (const own of [-1, 734]) {
+  for (const own of [-1, ...WEAKER, STRONGER]) {
     test(`pushed aside ${tick} ticks after the drink (animation ${own}), they end on their feet`, async (t) => {
       const f = await drunk(t), { player } = f;
       go(tick);
@@ -204,18 +212,34 @@ for (const tick of TICKS) {
       if (own >= 0) player.performAnimation(new core.Animation(own));
       player.moveTo(from.clone().add(1, 0));
       go(1);
-      if (own >= 0 && tick + 1 !== LAND) assert.notEqual(f.seen.at(-1)[1], RESET, "the push keeps its own animation");
+      const shown = () => f.seen.filter(([, what]) => typeof what === "number").at(-1)[1];
+      if (own === STRONGER && tick + 1 !== LAND) assert.equal(shown(), own, "the push keeps its own animation");
+      if (own !== STRONGER && tick + 1 >= LAND) assert.equal(shown(), RESET, "up at once");
       player.setForceMovement(null);
       go(STAND - tick);
       assert.equal(f.at(), tick < LAND ? LOBBY : "3817,3024,0");
-      const shown = f.seen.filter(([, what]) => typeof what === "number").at(-1)[1];
-      // One that begins as they land plays on over the landing: it has taken the fall's place.
-      assert.equal(shown, tick + 1 >= LAND && own >= 0 ? own : RESET);
+      // A stronger one that begins as they land plays on over the landing: it has taken the fall's place.
+      assert.equal(shown(), tick + 1 >= LAND && own === STRONGER ? own : RESET);
       assert.equal(f.held(), false);
       assert.equal(f.player.isUntargetable(), false);
       assert.equal(f.over(), undefined);
     });
   }
+}
+
+for (const tick of TICKS) {
+  test(`food eaten ${tick} ticks after the drink leaves nobody lying`, async (t) => {
+    const LOBSTER = 379;
+    const f = await drunk(t, RED, { prepare: ({ player }) => player.getInventory().add(new core.Item(LOBSTER, 1)) });
+    go(tick);
+    const slot = f.player.getInventory().getSlotForItemId(LOBSTER);
+    await click(f, [91, 0, 149, 0, 0, hi(slot), lo(slot), hi(LOBSTER), lo(LOBSTER), 2]);
+    go(STAND - tick);
+    assert.ok(f.seen.some(([at, what]) => at === STAND && what === RESET), "up on the same tick as ever");
+    assert.equal(f.at(), LOBBY);
+    assert.equal(f.held(), false);
+    assert.equal(f.over(), undefined);
+  });
 }
 
 for (const tick of [LAND, BLACK + 4, OPEN, STAND - 1]) {
@@ -252,6 +276,8 @@ test("the God Wars Dungeon's overlay gives way, and leaving the dungeon doesn't 
     go(1);
     assert.equal(f.over(), tick < BLACK ? 406 : 174, `over the screen at ${tick}`);
   }
+  assert.deepEqual(f.seen.filter(([, what]) => String(what).startsWith("174")).map(([tick]) => tick), [BLACK, OPEN],
+    "the dungeon closes only its own overlay, so the black is never mounted again");
   go(1);
   await awake(f);
 });

@@ -17,6 +17,8 @@ const PREVIOUS_ATTRIBUTE = "nightmare-zone:previous-dream";
 const UNLOCKED_ATTRIBUTE = "nightmare-zone:coffer-unlocked";
 const HOST = "nzone_host";
 const LIST_MENU_SCRIPT = 217;
+// A numbered menu takes typing for its number keys; this gives it back to the chat (see Menu.Construction).
+const RESTORE_CHAT_INPUT_SCRIPT = 2158;
 const PAUSE_BUTTON = 1;
 
 /** Each dreamer's dream (Dream.NightmareZone makes and ends them; the other units read them). */
@@ -211,14 +213,14 @@ function choose(player, title, options) {
 }
 
 /** The cache's list menu (interface "menu", script 217), as recorded for the Practice bosses. */
-function listMenu(player, title, labels, picked) {
+function listMenu(player, title, labels, picked, { numbered = false } = {}) {
   const sender = player.getPacketSender();
   const menu = core.CacheDefinitions.getInterfaceId("menu");
   sender.sendInterfaceRemoval();
   sender.sendInterface(menu);
-  sender.sendClientScript(LIST_MENU_SCRIPT, 0, title, labels.join("|"));
+  sender.sendClientScript(LIST_MENU_SCRIPT, numbered ? 1 : 0, title, labels.join("|"));
   sender.sendInterfaceFlagsRange((menu << 16) | 3, 0, labels.length - 1, PAUSE_BUTTON);
-  listMenus.set(player, { count: labels.length, picked });
+  listMenus.set(player, { count: labels.length, picked, numbered });
 }
 
 function listPicked(event) {
@@ -227,14 +229,22 @@ function listPicked(event) {
   const pending = listMenus.get(event.player);
   if (!pending) return;
   event.handled = true;
-  listMenus.delete(event.player);
   const index = event.slot ?? event.action;
   event.player.getPacketSender().sendInterfaceRemoval();
+  listMenus.delete(event.player);
   if (Number.isInteger(index) && index >= 0 && index < pending.count) pending.picked(index);
 }
 
 function forgetList({ player }) {
   listMenus.delete(player);
+}
+
+/** However the menu closes (walking away too), so a later menu's pick, as a spirit tree's, isn't taken for this one. */
+function listClosed({ player, interfaceId }) {
+  if (interfaceId !== core.CacheDefinitions.getInterfaceId("menu")) return;
+  const pending = listMenus.get(player);
+  listMenus.delete(player);
+  if (pending?.numbered) player.getPacketSender().sendInterfaceScript(RESTORE_CHAT_INPUT_SCRIPT);
 }
 
 module.exports = {
@@ -282,5 +292,6 @@ module.exports = {
   choose,
   listMenu,
   listPicked,
+  listClosed,
   forgetList,
 };

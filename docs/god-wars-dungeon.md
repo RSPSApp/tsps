@@ -22,7 +22,7 @@ OSRS calls the kill count "Essence" in the dungeon, and so does tsps.
 
 | What | How |
 | --- | --- |
-| Overlay | `godwars_overlay` (406) at overlay_atmosphere while in the dungeon or a private chamber. It draws the counters from their varbits itself. |
+| Overlay | `godwars_overlay` (406) at overlay_atmosphere while in the dungeon or a private chamber. It draws the counters from their varbits itself. A tick after a player has left all of these and Nex's prison and chambers it closes, and only it: another feature's fade or overlay in the slot stays. |
 | Counters | `godwars_counter_armadyl` 3973, `_bandos` 3975, `_saradomin` 3972, `_zamorak` 3976. |
 | Earning | One per follower of a god killed; generals and bodyguards count (Wiki). Followers are id ranges in the data file. |
 | Limit | 4,000 (Wiki). |
@@ -31,7 +31,7 @@ OSRS calls the kill count "Essence" in the dungeon, and so does tsps.
 
 ## Aggression
 
-Every monster in the dungeon attacks on sight, whatever the player's combat level, unless the player wears something of its god; one item per god is enough (Wiki). The generals and bodyguards ignore god items and attack anyone who comes into their chamber.
+Every monster in the dungeon attacks on sight, whatever the player's combat level, unless the player wears something of its god; one item per god is enough (Wiki). The generals and bodyguards ignore god items and attack anyone who comes into their chamber, and nobody outside it (`Common.outsideChamber`): in rsprox 234/801 and 234/3282 (Grid Master world 679) a player waits a tile outside each of the four doors, and no general turns to them. Ours: the door's own tile counts as inside.
 
 A chamber is a scripted public arena, so `Combat.engage` gives its general and bodyguards the existing `combat:no-retreat` flag when the area claims them: a player crossing the room cannot outrun the ordinary aggression leash and leave the boss walking home. Followers are not flagged - they still attack on sight through `npcAggression`, but keep the normal leash. The chamber's own reset when it empties (`Dungeon.resetChamber`) and the private instance's arena rules are unchanged.
 
@@ -119,11 +119,11 @@ Animations, spot animations, projectiles and sounds are from the captures. Proje
 | --- | --- |
 | General Graardor | 2/3 melee (7018, sound 3871, 60); 1/3 a ground slam (7021, spot 1203, projectile 1202) on everyone in the chamber, 15-35, only in melee range (Wiki). |
 | Sergeants | Strongstack melee (6154, sound 469); Steelwill magic (7071, spot 1216, projectile 1217, sound 3868); Grimspike ranged (7073, spot 1219, projectile 1220, sound 3841). |
-| Kree'arra | One animation (6980, sound 3870) throwing a ranged tornado (1199, 69) or a magic blast (1200, 21, against Ranged defence) at everyone in the chamber; the captures show them equally often. |
+| Kree'arra | One animation (6980, sound 3870) throwing a ranged tornado (1199, 69) or a magic blast (1200, 21, against Ranged defence) at everyone in the chamber; the captures show them equally often. Each wind attack can knock a victim a tile back, away from him: rsprox-801 shows a one-tile move east off the door wall, with the stunned animation (848), spotanim (80) and area sound 2727 (range 10, on the victim's tile) on the attack tick, independent of the damage dealt. Spotanim 80 counts about 38% of wind attacks across four captures (140/313 in 801, 225/743 in local 1000337, 492/1223 in 1000339, 197/462 in 1000492 — 1054/2741), so ours rolls 2 in 5 per victim as the attack starts, tries north/south first then east/west (the captured order in local 1000492), and in a corner both tiles away are blocked so the victim stays put while the animation, spotanim and sound still play. The victim is walked the tile on the attack tick with no placement (live's knock is a teleport, recorded at local 1000337 t5516 → walk click t5517 running that tick): a placement would cancel both sides' combat for a tick in this engine — the victim's attack on him and his own next attack (he would fall off his 3-tick interval), and clicks made on the knock tick or the next would be lost — so, as live, both attacks keep going through a knock and clicks take effect. While nobody in the chamber is targeting him he flies up and claws instead (6981, sound 3892, the cache's `godwars_armadyl_avatar_claw_attack`; max 25, Wiki infobox — the strategies page says 26; "magical melee" per the Wiki, so it rolls against Magic defence), walking into melee range first; the pick is re-evaluated while it is pending, so a player who starts targeting him after it is not clawed. The claw is recorded beside the player at local 1000337 t4544 and local 1000492 t1263, each with its hit on the same tick and sound 3892 (two samples, so the sound is likely rather than proven). |
 | Flock | Skree magic (6955, spot 1194, projectile 1201, impact 1195); Geerin ranged (6956, projectile 1192); Kilisa melee (6957). Melee only reaches them with a halberd or salamander: see "Flying monsters" below. |
 | Commander Zilyana | Melee range only; half melee (6967, sound 2503, 27), half a magic strike (6970, sound 3856, target spot 1221) for 10-20 (Wiki). |
 | Her bodyguards | Starlight melee (6376, sound 3888); Growler magic (7037, spot 1182, projectile 1183); Bree ranged (7026, spot 1185, projectile 1190). |
-| K'ril Tsutsaroth | 2/3 melee (6948, sound 3866, 46), 1/3 magic (6950, spot 1224, projectile 1225, 10-30). Against Protect from Melee, one melee attack in nine is "YARRRRRRR!": 35-49 through the prayer, half the Prayer points drained (Wiki). |
+| K'ril Tsutsaroth | 2/3 melee (6948, sound 3866, 46), 1/3 magic (6950, spot 1224, projectile 1225, 10-30), both only against players in melee range (Wiki, K'ril Tsutsaroth/Strategies: "his magic attack can only be used against players in melee range"; captures a3e3932 and 801 likewise show both at footprint distance 1). Against Protect from Melee, one melee attack in nine is "YARRRRRRR!": 35-49 through the prayer, half the Prayer points drained (Wiki; the drain line itself is recorded in a3e3932). |
 | His demons | Tstanon melee (64, sound 397); Zakl'n ranged (7077, spot 1222, projectile 1223); Balfrug magic (4630, spot 1226, projectile 1227). |
 
 `npc-combat-defs.json` had the human punch and block (422/424) for Kree'arra, Zilyana and K'ril and a generic death sound; they now have their own animations and captured death sounds (Graardor 3838, Kree'arra 3839, Zilyana 3860, K'ril 3864, the sergeants 471). Wingman Skree's attack is the cannon (6955), not Geerin's spear.
@@ -152,4 +152,4 @@ Ours, with nothing to go by: a kill is judged as of the killing hit, so what lan
 
 ## Not done
 
-- Kree'arra's melee (only when nobody attacks him, per the Wiki) and his knock-back.
+- Kree'arra's battle cries ("Skreeeee!", "Kraaaw!"): recorded three times in rsprox-801 while others fought in the room, but neither the trigger nor the rate is known.

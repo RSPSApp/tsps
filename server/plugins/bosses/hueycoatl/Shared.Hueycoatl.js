@@ -171,8 +171,10 @@ const SLOPE_TOP = [1520, 3290];
 const CAMP_LANDING = [1524, 3290];
 /** A private fight is entered by the meeting flag, as captured. */
 const PRIVATE_LANDING = [1524, 3294];
-/** Summit players are knocked back here when she recovers (captured). */
-const KNOCKBACK_TILE = [1530, 3283];
+/** Summit players are knocked back onto these landing tiles when she recovers, as recorded
+ * (3399: (1530, 3283), (1527, 3281), (1531, 3282); 3400: (1529, 3282)) — never all on the
+ * seer's first running tile. */
+const KNOCKBACK_TILES = Object.freeze([[1530, 3283], [1527, 3281], [1531, 3282], [1529, 3282]]);
 /** Loot lands on a tile in front of the head (captured x 1510-1514, y 3287-3289). */
 const LOOT_TILES = Object.freeze({ minX: 1510, maxX: 1514, minY: 3287, maxY: 3289 });
 
@@ -283,7 +285,7 @@ module.exports = {
   TAIL_CAP, TAIL_CAP_CRUSH, BRAZIER_BONUS,
   HEAD_TILE, SEER_TILE, SEER_BODY_POST, SEER_GATE_POST, SEER_PILLAR_POST, SEGMENTS, BARRIER_TILE, SCENERY_SHAPE,
   TAIL_EAST, TAIL_WEST, TAIL_FACE, TAIL_HIDDEN_MODELS, SHOCKWAVES, SYMBOLS, LOBBY_SPAWNS,
-  ARENA_ENTRY, SLOPE_TOP, CAMP_LANDING, PRIVATE_LANDING, KNOCKBACK_TILE, LOOT_TILES,
+  ARENA_ENTRY, SLOPE_TOP, CAMP_LANDING, PRIVATE_LANDING, KNOCKBACK_TILES, LOOT_TILES,
   ARENA_BOUNDS, SUMMIT_BOUNDS, MOUNTAINSIDE_BOUNDS, INSTANCE_SOURCE_CHUNK, INSTANCE_CHUNKS,
   SESSION_ATTRIBUTE, KILLS_ATTRIBUTE, BEST_TICKS_ATTRIBUTE, DEATHS_ATTRIBUTE, STREAK_ATTRIBUTE,
   INSIDE_PRIVATE_ATTRIBUTE, MONSTER,

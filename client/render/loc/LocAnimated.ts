@@ -19,6 +19,8 @@ export class LocAnimated {
     frameLength = 1;
     cycleStart: number;
     private lastSoundFrame: number = -1;
+    /** The object id a floor tile with looks (anim.looks) shows now. */
+    look: number;
     // Reusable context object for onFrameSound callback to avoid allocation
     private readonly soundContext: { x: number; y: number; level: number };
 
@@ -48,8 +50,9 @@ export class LocAnimated {
         readonly rotation: number,
         private readonly preparedOrigin?: { tileX: number; tileY: number; shape: number },
     ) {
+        this.look = id;
         if (preparedOrigin) this.preparedSeqType = seqType;
-        else this.seqType = seqType;
+        else if (!anim.looks) this.seqType = seqType;
         this.cycleStart = cycle - 1;
         // Initialize sound context once with position data
         this.soundContext = { x, y, level };
@@ -124,6 +127,7 @@ export class LocAnimated {
      * through each keyframe; otherwise it is the keyframe itself, as `frame` is.
      */
     drawFrame(): number {
+        if (this.anim.looks) return this.anim.looks.indexOf(this.look);
         if (!this.seqType) return this.anim.baseFrame ?? 0;
         const starts = this.anim.frameStarts;
         const frame = this.frame | 0;

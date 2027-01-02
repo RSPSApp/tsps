@@ -30,11 +30,16 @@ const { createQuestScenes } = require("../QuestScenes");
 const { DATA, PAGE, stepsBetween, createCutscene } = require("./Cutscene.GardenOfTranquillity");
 
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 
 const CHATBOX = (162 << 16) | 568;
 const LINES = new Set([231, 217]);
 /** A message box and an object box: what an item or an answered prompt says. */
 const MESSAGE_BOXES = new Set([229, 193]);
+/** Packets that bring no message box of their own: a Continue, a window closed, a step, a look, chat, and what no hand sends. */
+const PASSIVE = new Set(["dialogue_continue", "interface_close", "interaction_stop", "move", "pathfind", "movement_input", "face",
+  "set_heading", "examine_npc", "examine_object", "examine_world_entity", "chat", "chat_filter", "clan_chat", "private_message",
+  "hello", "ping", "login", "handshake", "logout", "raw", "varp_transmit", "plugin_message", "local_trigger"]);
 const BUSY = 12393;
 const COMPLETION_SCROLL = 153;
 const SCENE = "garden-of-tranquillity:finale";
@@ -149,7 +154,8 @@ module.exports = function createFinaleScene(api, deps = {}) {
     const serial = player.getTeleportSerial(), starts = player.getTeleportStarts();
     const forced = player.getForceMovementGeneration?.();
     Scenes.later(player, T.release - T.back, () => {
-      // An item or an answered prompt may have its message box up: the Queen speaks over that. Another talk or menu stays.
+      // An item used or a prompt answered before now may have its message box up: the Queen speaks over that. Another talk or
+      // menu stays.
       const chat = sender.getSubInterfaceAt(CHATBOX), keepChat = chat !== state.mount && !messageBox(player);
       const keepMinimap = sender.getMinimapStateWrites() !== state.map;
       // A close click empties the chatbox; only another chatbox window took the scene's place.
@@ -197,8 +203,13 @@ module.exports = function createFinaleScene(api, deps = {}) {
       || tail.serial !== player.getTeleportSerial() || tail.starts !== player.getTeleportStarts()
       || tail.forced !== player.getForceMovementGeneration?.()
       || tail.map !== sender.getMinimapStateWrites()) return false;
-    // A window over her line does not end the talk, and a message box only covers it. Another talk or menu in its place does.
+    // A window over her line does not end the talk, and a message box from before the release only covers it. A box from
+    // something the player has done since ends it, as another talk or menu in its place does (the Wiki guide: "Don't open any
+    // interfaces after the end of the cutscene [...] otherwise you will have to fetch the king again").
     if (messageBox(player)) {
+      const box = sender.getSubInterfaceAt(CHATBOX);
+      if (tail.acted && box !== tail.box) return false;
+      tail.box = box;
       if (tail.mount) {
         retired.add(tail.mount);
         tail.covered = true;
@@ -233,9 +244,11 @@ module.exports = function createFinaleScene(api, deps = {}) {
     const { player, packet, clickedMount } = event;
     const state = playing.get(player);
     if (state?.tail && !valid(player, state)) abort(player, false);
-    if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
-    if (LINES.has(group) && retired.has(clickedMount)) event.handled = true;
+    const onBox = packet.type === "widget_action" && (LINES.has(group) || MESSAGE_BOXES.has(group));
+    if (state?.tail && !onBox && !PASSIVE.has(packet.type)) state.tail.acted = true;
+    if (packet.type !== "dialogue_continue" && packet.type !== "widget_action") return;
+    if (LINES.has(group) && !onNextLine(event) && retired.has(clickedMount)) event.handled = true;
   }
 
   function continueTail(event) {
@@ -245,7 +258,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
     if (!valid(player, state)) return abort(player, false);
     event.handled = true;
     if (tail.covered) return;
-    if (groupId !== tail.mount.groupId || (clickedMount !== undefined && clickedMount !== tail.mount)) return;
+    if (groupId !== tail.mount.groupId || (!onNextLine(event) && clickedMount !== undefined && clickedMount !== tail.mount)) return;
     retired.add(tail.mount);
     tail.answering = true;
     try {
@@ -294,7 +307,7 @@ module.exports = function createFinaleScene(api, deps = {}) {
 
   /**
    * From the release on. Lines closed some other way than their last continue (the client's close, another talk or menu): the
-   * Queen's talk stops there. A line that a message box covered comes back once that box is gone. An item that held the
+   * Queen's talk stops there. A line covered by a message box from before comes back once that box is gone. An item that held the
    * player meanwhile lets them go when it is done: they stay held until the Queen is.
    */
   function watchTail(player, state) {

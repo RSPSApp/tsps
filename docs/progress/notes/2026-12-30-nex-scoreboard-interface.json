@@ -1,0 +1,13 @@
+{
+  "item": "Bosses/Nex",
+  "note": "2026-12-30, branch fix/gaps20-gwd: the Ancient Prison scoreboard opens the Nex Statistics interface (cache 732) with personal and world kills, deaths and best times, instead of a message box. Verified by server/tests/nex.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/nex.test.cjs"],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-access-and-encounter-setup",
+        "notes": "The scoreboard interface is built (cache interface nex_scoreboard 732, opened as the other boss boards are); its uncovered line also bundles Ashuelot Reis's barrier check and the outer-door refusal, which this change does not settle."
+      }
+    ]
+  }
+}

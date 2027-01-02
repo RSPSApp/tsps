@@ -4,6 +4,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const AtmosphereOverlay = require("../../world/AtmosphereOverlay");
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 
@@ -56,8 +57,9 @@ function openHud(player) {
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, data.interfaces.hud, 1);
 }
 
+/** Only the mine's own: what took the player out may have its fade over the screen. */
 function closeHud(player) {
-  player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  AtmosphereOverlay.hold(player, null, [data.interfaces.hud]);
 }
 
 function song(player, name) {

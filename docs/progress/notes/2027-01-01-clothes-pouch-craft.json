@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Crafting",
+  "note": "2027-01-01, branch fix/redirection-and-scroll-options: the clothes pouch blueprint's Craft option, which did nothing, makes the pouch as leather used on it does. Ours: the line without leather. Verified by server/tests/redirection-and-scroll-options.test.cjs.",
+  "implementedIn": [
+    "server/plugins/skills/crafting/ClothesPouch.Crafting.js",
+    "server/tests/redirection-and-scroll-options.test.cjs"
+  ]
+}

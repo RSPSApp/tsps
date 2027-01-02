@@ -1,0 +1,9 @@
+{
+  "item": "Weapons & equipment/Dwarf multicannon",
+  "note": "2027-01-01, branch fix/cannon-ruins-of-tapoyauik: the dwarf cannon's prohibited areas cover the whole of the Ruins of Tapoyauik, all three floors (Wiki, Ruins of Tapoyauik: \"A Dwarven multicannon cannot be placed inside the ruins.\"). Verified by server/tests/dwarf-cannon.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/data/cannon-restrictions.json",
+    "server/tests/dwarf-cannon.test.cjs",
+    "server/tests/dwarf-cannon-risen-monsters.test.cjs"
+  ]
+}

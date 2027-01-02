@@ -6,13 +6,15 @@
 // Settings or equipment stats open, a talk and a gamble question still go on.
 // Nor does an item that holds the player for a moment, such as a swung toy.
 const { gone } = require("../../world/ScopedTalks");
+const { onNextLine } = require("../../world/NextLine");
 const { SHOP_INTERFACE } = require("./Data.BarbarianAssault");
 
 const MAIN = (161 << 16) | 16;
 const CHAT = (162 << 16) | 568;
 const PLAYER_LINE = 217, NPC_LINE = 231, ITEM_BOX = 193;
 // Queued packets can still refer to a mount after its chain has ended.
-const owned = new WeakSet();
+/** Mount -> the talk it is a line of. These chains have no owner. */
+const owned = new WeakMap();
 const offers = new WeakSet();
 const visits = new Map();
 let core;
@@ -105,7 +107,7 @@ function tradeLine(request) {
   request.onPresented = mount => {
     onPresented?.(mount);
     if (mount?.groupId !== NPC_LINE && mount?.groupId !== PLAYER_LINE) return;
-    owned.add(mount);
+    owned.set(mount, startedOn);
     if (mount.groupId === PLAYER_LINE) return;
     offers.add(mount);
     if (!visit) {
@@ -120,12 +122,12 @@ function tradeLine(request) {
 }
 
 // Dialogue.redisplay calls send again, so each Play redraw is captured immediately.
-function revealLine(entry) {
+function revealLine(entry, talk) {
   const send = entry.send.bind(entry);
   entry.send = player => {
     send(player);
     const mount = player.getPacketSender().getSubInterfaceAt(CHAT);
-    if (mount?.groupId === NPC_LINE || mount?.groupId === ITEM_BOX) owned.add(mount);
+    if (mount?.groupId === NPC_LINE || mount?.groupId === ITEM_BOX) owned.set(mount, talk);
   };
   return entry;
 }
@@ -171,7 +173,8 @@ function beforeInput(input) {
     const group = packet.type === "widget_action" ? packet.groupId : packet.widgetId >>> 16;
     if (group === NPC_LINE || group === PLAYER_LINE || group === ITEM_BOX) {
       const mount = player.getPacketSender().getSubInterfaceAt(CHAT);
-      if (clickedMount !== undefined && clickedMount !== mount && (owned.has(clickedMount) || owned.has(mount))) {
+      const next = onNextLine(input, owned.get(mount));
+      if (!next && clickedMount !== undefined && clickedMount !== mount && (owned.has(clickedMount) || owned.has(mount))) {
         input.handled = true;
         return;
       }

@@ -223,6 +223,93 @@ test("a lost run's TokKul comes with the recorded line, and the arena's varbit i
   floor(player.getUsername()).forEach(pile => core.ItemOnGroundManager.deregister(pile));
 });
 
+/** The varbit as every client gets it, a login's included: player name -> the last value, or undefined for none. */
+function watchInside(t) {
+  const proto = Object.getPrototypeOf(new core.Player(null).getPacketSender()), real = proto.sendVarbit, last = new Map();
+  t.mock.method(proto, "sendVarbit", function (id, value) {
+    if (id === IN_INFERNO) last.set(this.player.getUsername(), value);
+    return real.call(this, id, value);
+  });
+  return last;
+}
+const LUMBRIDGE = [3222, 3218, 0];
+/** Out without the ways out, as a staff teleport or another plugin's move does it. */
+const moved = player => player.moveTo(new core.Location(...LUMBRIDGE));
+/** Saved, and back in. */
+async function again({ name, player }, last) {
+  if (player.isRegistered()) await leave(player);
+  await saves().flush();
+  last.delete(name);
+  const back = connect(name, saves().load(name)).player;
+  back.needsPlacement = false;
+  await ticks(3);
+  return back;
+}
+
+const ENDS = {
+  "moved out by something else": async ({ player }) => { moved(player); await ticks(2); },
+  "moved out, and out of the game at once": async ({ player }) => { moved(player); await leave(player); },
+  "moved out, and dead at once": async ({ player }) => { moved(player); player.setHitpoints(0); await ticks(12); },
+  "the arena taken down around them": async ({ player }) => { Run.sessionOf(player).area.destroy(); await ticks(2); },
+  "a death": async ({ player }) => { player.setHitpoints(0); await ticks(12); },
+  "Quick-exit": async made => { await send(made, QUICK_EXIT); await ticks(2); },
+  "moved out, and a server stop": async ({ player }) => { moved(player); await Server.gracefulShutdown("test"); goOn(); },
+};
+for (const wave of [5, 69]) {
+  for (const [way, end] of Object.entries(ENDS)) {
+    test(`wave ${wave}, ${way}: player_in_inferno is 0, and 1 after the next login only in a run`, async t => {
+      const last = watchInside(t), made = wave === 69 ? await fighting() : await inRun(wave), { name, player } = made;
+      if (wave !== 69) {
+        player.moveTo(new core.Location(CAVE_EXIT.x, CAVE_EXIT.y + 3, 0));
+        await ticks(1);
+      }
+      assert.equal(last.get(name), 1);
+      await end(made);
+      await ticks(2);
+      assert.equal(last.get(name), 0);
+      assert.equal(playing(player), false);
+      const back = await again(made, last);
+      // One who still stands in the arena has their run back, as after a logout in it.
+      const resumed = way === "the arena taken down around them";
+      assert.equal(playing(back), resumed);
+      assert.equal(last.get(name) === 1, resumed);
+    });
+  }
+}
+
+test("moved out by something else: task and saved wave cleared where they landed, no TokKul or dialogue", async t => {
+  const leaves = [];
+  PM.createApi("inferno-moved-out-test").onCustomEvent("slayer:leave-task-area", event => leaves.push(event));
+  const { player } = await inRun(12);
+  await ticks(2);
+  const tokkulBefore = amount(player, I.TOKKUL);
+  moved(player);
+  await ticks(3);
+  assert.equal(playing(player), false, "the run ended");
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3222, 3218], "still where they were moved");
+  assert.equal(player.getAttribute("inferno:wave"), null, "no saved wave to resume");
+  assert.deepEqual(amount(player, I.TOKKUL), tokkulBefore, "no exit TokKul");
+  assert.ok(!player.getDialogueManager().getCurrent(), "no exit dialogue");
+  assert.equal(leaves.filter(event => event.player === player).length, 1, "the task is cleared once");
+});
+
+test("a logout and a server stop inside keep the run: player_in_inferno is 1 again only with it", async t => {
+  const last = watchInside(t);
+  for (const stop of [false, true]) {
+    const made = await inRun(5), { name, player } = made;
+    await ticks(3);
+    if (stop) { await Server.gracefulShutdown("test"); goOn(); }
+    await leave(player);
+    assert.equal(last.get(name), 0);
+    const back = await again(made, last);
+    assert.equal(last.get(name), 1);
+    assert.equal(playing(back), true);
+    moved(back);
+    await ticks(2);
+    assert.equal(last.get(name), 0);
+  }
+});
+
 test("each support is its own recorded object", async () => {
   const { player } = await inRun(5); // rsprox 3958 tick 233, 3959 to 3961 tick 1
   assert.deepEqual(Run.sessionOf(player).supports.map(({ objectId, x, y }) => [objectId, x, y]),

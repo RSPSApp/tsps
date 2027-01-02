@@ -225,7 +225,9 @@ const ROOMS = {
     music: 582,
     entrance: { x: 3237, y: 4307, z: 0 },
     orator: null,
-    spectate: null,
+    // Inside the blocked ring (x 3230-3238, y 4323-4328) around the war table, so a spectator
+    // placed here can reach it; the entrance is outside the ring and cannot.
+    spectate: { x: 3234, y: 4324, z: 0 },
     entering: () => false,
     jails: [],
   },

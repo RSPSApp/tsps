@@ -32,6 +32,8 @@ module.exports = function registerDruidicRitualQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, getRegisteredQuests, questStartMessage } = require("../QuestRuntime");
 
+  const CHATHEADS = require("../data/druidic-ritual-chatheads.json");
+
   const PAGE = "Druidic Ritual";
   const KAQEMEEX_NPC_ID = NpcIdentifiers.KAQEMEEX; // 5045
   const SANFEW_NPC_ID = NpcIdentifiers.SANFEW; // 5044
@@ -179,12 +181,20 @@ module.exports = function registerDruidicRitualQuest(api) {
     player.sendMessage(questStartMessage(player, quest.name));
   }
 
+  /** The recorded chat heads, by speaker and transcript text; a line not on the recorded route keeps the default. */
+  function recordedHead({ step, definition, playing }) {
+    if (playing?.page !== PAGE) return undefined;
+    const speaker = step.player === undefined ? step.speaker ?? definition?.getName?.() : "player";
+    return CHATHEADS[speaker]?.[step.player ?? step.npc ?? step.text];
+  }
+
   /**
    * Line events fire as the chain is built, so the stage changes go in the line's
    * own callbacks: `after` once the player continues past it, `before` as it shows.
    */
   function handleLine(request) {
     const { npcId, text, pages } = request;
+    request.expression = recordedHead(request) ?? request.expression;
     if (npcId === KAQEMEEX_NPC_ID && text === START_LINE && pages?.some((page) => page.page === PAGE)) {
       request.before = () => startQuest(request.player);
       return;

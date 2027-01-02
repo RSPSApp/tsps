@@ -9,8 +9,8 @@
  * Captured (227/01764): the entrance's "You are not in a party..." with both Observe options (struck
  * through there, on a Leagues world). Estimates (no capture spectates): where they stand (the room's
  * `spectate` tile, its entrance where there is none), the HUD's Exit or teleporting away being how
- * they leave (Exit puts them outside, as the party ending does), and the message when no party is found. Not built: right-clicking the ledges for a better view, the
- * camera's chatbox buttons and the war table.
+ * they leave (Exit puts them outside, as the party ending does), and the message when no party is found. Not built: right-clicking the ledges for a better view and the
+ * camera's chatbox buttons. The vault's war table is the spectators' performance board (InfoBoard.*).
  */
 
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");

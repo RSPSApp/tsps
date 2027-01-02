@@ -31,10 +31,12 @@ const SARADOMIN_CAPE = 2412, INFERNAL_CAPE = 21295, UNHOLY_BOOK = 3842, GUTHIX_B
 const LOYAL = "<col=229628>The obelisk senses your loyalty to Saradomin and fully restores your energy.";
 const FAITHLESS = "The obelisk doesn't respond to your lack of faith.";
 const RIVAL = "<col=e00a19>The obelisk senses your loyalty to another god and steals some of your energy from you.";
-const RIVAL_SOUND = 1659, RIVAL_GRAPHIC = "76 at 128", LOYAL_SOUND = 2655;
+const RIVAL_SOUND = 1659, RIVAL_GRAPHIC = "76 at 128", LOYAL_SOUND = 2655, ARRIVAL_SOUND = 200;
 const EXITED = "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.";
 const MINIMAP = 6719, FADE_SLOT = (161 << 16) | 1;
 let core, engine, exit;
+/** What each player's client is sent of itself: the tile, and the angle it turns to, if any. */
+const views = new Map();
 let next = 0;
 
 before(async () => {
@@ -45,6 +47,10 @@ before(async () => {
   core.ObjectDefinition.init();
   core.RegionManager.init();
   PM.emitServerStartup({});
+  PM.createApi("ObeliskViews").onCustomEvent("network:sync-views", ({ player, players }) => {
+    const own = players.find((view) => view.index === player.getIndex());
+    if (own) views.get(player)?.push({ x: own.x, y: own.y, angle: own.faceDirection });
+  });
   engine = new GameEngine();
   engine.scheduleNextRun = () => {}; // ticks are driven by hand
 });
@@ -121,13 +127,16 @@ async function atObelisk(...worn) {
   worn.forEach((id) => player.getEquipment().setItem(core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new core.Item(id, 1)));
   await ticks(1);
   player.setRunEnergy(40);
-  const heard = { sounds: [], songs: [], jingles: [], messages: [], graphics: [] }, sender = player.getPacketSender();
+  const heard = { sounds: [], effects: [], songs: [], jingles: [], messages: [], graphics: [] }, sender = player.getPacketSender();
   for (const [method, list] of [["sendSound", heard.sounds], ["sendSong", heard.songs], ["sendJingle", heard.jingles]]) {
     const send = sender[method];
     sender[method] = function (...args) { list.push(args[0]); return send.apply(this, args); };
   }
+  // Every sound the client gets, whoever sends it: its id and delay.
+  const effect = sender.sendSoundEffect;
+  sender.sendSoundEffect = function (id, loops, delay, ...rest) { heard.effects.push([id, delay]); return effect.call(this, id, loops, delay, ...rest); };
   const draw = player.performGraphic;
-  player.performGraphic = function (graphic) { heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
+  player.performGraphic = function (graphic) { if (graphic) heard.graphics.push(`${graphic.getId()} at ${graphic.getHeight()}`); return draw.call(this, graphic); };
   const say = player.sendMessage;
   player.sendMessage = function (text, ...rest) { heard.messages.push(text); return say.call(this, text, ...rest); };
   const send = (hex) => connection.dispatch(decodeClientPackets(Buffer.from(hex, "hex")));
@@ -141,6 +150,7 @@ async function atObelisk(...worn) {
   return { player, run, heard, send, click, sender, wield, unshield };
 }
 
+const isHurt = ([id]) => (id >= 518 && id <= 521) || id === 509 || id === 510;
 const energy = (player) => Math.floor(player.getRunEnergy());
 
 test("Activate: an item of Saradomin's restores the energy, a rival's drains it with its own answer, anything else gets only the refusal", async () => {
@@ -232,6 +242,36 @@ test("Activate: what is worn at the answer decides, whenever the item went on or
       assert.ok(held ? energy(player) <= 6 : energy(player) >= (off ? 40 : 100), `${name}: ${energy(player)}%`);
     }
     assert.equal(seen.size, 2, "both before and after the answer");
+  }
+});
+
+test("the rival's hit is heard once, in the player's own voice at delay 20, and only when it takes something", async () => {
+  for (const [name, worn, male, hp, voices] of [
+    ["Guthix's (recorded)", [GUTHIX_BOOK], true, 80, [518, 519, 520, 521]],
+    ["Zamorak's", [UNHOLY_BOOK], true, 80, [518, 519, 520, 521]],
+    ["a hit that kills", [UNHOLY_BOOK], true, 3, [518, 519, 520, 521]],
+    ["body type B", [GUTHIX_BOOK], false, 80, [509, 510]],
+    ["Saradomin's", [SARADOMIN_CAPE], true, 80, null],
+    ["no god's item", [], true, 80, null],
+  ]) {
+    const { player, heard, click } = await atObelisk(...worn);
+    player.getAppearance().isMale = () => male;
+    player.setHitpoints(hp);
+    await click(1);
+    let at = null;
+    for (let i = 0; i < 6; i++) {
+      heard.effects.length = 0;
+      heard.messages.length = 0;
+      await ticks(1);
+      const hurt = heard.effects.filter(isHurt), answered = heard.messages.includes(RIVAL);
+      if (answered) at = i;
+      assert.equal(hurt.length, answered ? 1 : 0, `${name}, tick ${i}: ${JSON.stringify(heard.effects)}`);
+      if (answered) {
+        assert.ok(voices.includes(hurt[0][0]), `${name}: ${hurt[0][0]}`);
+        assert.equal(hurt[0][1], 20, name);
+      }
+    }
+    assert.equal(at !== null, voices !== null, name);
   }
 });
 
@@ -377,6 +417,26 @@ test("Exit: the lobby stays black until the fade in a tick later, and the energy
   assert.ok(!heard.songs.includes(147));
 });
 
+test("Exit and Quick-exit turn the player north as they arrive in the lobby", async () => {
+  const NORTH = 1024, [x, y] = Common.data.lobby.exitTile;
+  for (const quick of [false, true]) {
+    for (const worn of [[SARADOMIN_CAPE], [], [GUTHIX_BOOK]]) {
+      const ctx = await atObelisk(...worn), { player, run } = ctx, name = `${quick ? "Quick-exit" : "Exit"} with ${worn}`;
+      await wayOut(ctx, quick);
+      const sent = [];
+      views.set(player, sent);
+      for (let i = 0; i < 8 && !run.ended; i++) { sent.length = 0; await ticks(1); }
+      assert.ok(run.ended, name);
+      assert.deepEqual(sent, [{ x, y, angle: NORTH }], name);
+      // The turn is sent once: walking on is the player's own.
+      sent.length = 0;
+      await ticks(3);
+      assert.ok(sent.every(({ angle }) => angle === undefined), name);
+      views.delete(player);
+    }
+  }
+});
+
 /** The way out by Exit or Quick-exit: the clicks, up to where the run is leaving. */
 async function wayOut({ click, send }, quick) {
   await click(quick ? 3 : 2);
@@ -385,10 +445,10 @@ async function wayOut({ click, send }, quick) {
   await send(YES);
 }
 
-test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores the energy, a rival's takes it with its sound, and no hit, line or graphic", async () => {
+test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores the energy and a rival's takes it, each with its two sounds, and no hit, line or graphic", async () => {
   for (const quick of [false, true]) {
     for (const [worn, start, left, sound] of [
-      [[SARADOMIN_CAPE], 40, 100, null], [[], 40, 40, null], [[12203], 40, 40, null], [[22296], 40, 100, null],
+      [[SARADOMIN_CAPE], 40, 100, LOYAL_SOUND], [[], 40, 40, LOYAL_SOUND], [[12203], 40, 40, LOYAL_SOUND], [[22296], 40, 100, LOYAL_SOUND],
       [[GUTHIX_BOOK], 40, 15, RIVAL_SOUND], [[11785], 40, 15, RIVAL_SOUND], [[SARADOMIN_CAPE, 11832], 40, 15, RIVAL_SOUND],
       [[SARADOMIN_CAPE, UNHOLY_BOOK], 40, 0, RIVAL_SOUND], [[UNHOLY_BOOK], 100, 0, RIVAL_SOUND], [[GUTHIX_BOOK], 10, 0, RIVAL_SOUND],
     ]) {
@@ -398,7 +458,7 @@ test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores t
       player.setRunEnergy(start);
       let arrival = null;
       for (let i = 0; i < 8; i++) {
-        heard.sounds.length = 0;
+        heard.effects.length = 0;
         const had = player.getRunEnergy();
         await ticks(1);
         const arrived = arrival === null && Run.runOf(player) !== run;
@@ -407,7 +467,7 @@ test("Exit and Quick-exit: on the arrival tick an item of Saradomin's restores t
           // A tick of standing still adds a little.
           assert.ok(player.getRunEnergy() >= left && player.getRunEnergy() <= left + 1.5, `${name}: ${player.getRunEnergy()}%`);
         } else assert.ok(player.getRunEnergy() >= had, `${name}: only the arrival takes`);
-        assert.equal(heard.sounds.includes(RIVAL_SOUND), arrived && sound !== null, `${name}, tick ${i}`);
+        assert.deepEqual(heard.effects, arrived ? [[sound, 0], [ARRIVAL_SOUND, 0]] : [], `${name}, tick ${i}`);
       }
       assert.equal(arrival, quick ? 3 : 2, name);
       assert.equal(player.getHitpoints(), 80, name);
@@ -479,6 +539,61 @@ test("Activate and leaving around each other: each answers at most once, and a p
     }
   }
   assert.deepEqual([...seen].sort(), [0, 1]);
+});
+
+// Exit and Quick-exit ignore a click on the way out; Activate does not, and its late answer then plays 2655 again in the lobby. On live Exit
+// has the player busy from the tick after its question opens until the tick after the arrival (varbit 12393: 1862 T20046-T20050, T20949-T20953,
+// T22379-T22383). Quick-exit in 3299 sends no such varbit, and no recording shows an Activate there.
+test("Activate clicked on the way out does not play the obelisk's sound a second time in the lobby", async () => {
+  for (const quick of [false, true]) {
+    for (let at = quick ? 1 : 0; at <= 2; at++) {
+      const ctx = await atObelisk(SARADOMIN_CAPE), { run, heard, click } = ctx;
+      await wayOut(ctx, quick);
+      await ticks(at);
+      assert.ok(!run.ended, "still on the way out");
+      await click(1);
+      await ticks(10);
+      assert.ok(run.ended);
+      const name = `${quick ? "Quick-exit" : "Exit"}, Activate ${at} ticks later`;
+      assert.deepEqual(heard.effects, [[LOYAL_SOUND, 0], [ARRIVAL_SOUND, 0]], name);
+    }
+  }
+});
+
+test("Activate clicked on the way out, or on the arrival tick, adds nothing to the arrival: no second sound, hit, line or graphic", async () => {
+  for (const quick of [false, true]) {
+    const arrived = quick ? 4 : 3;
+    for (const [worn, sound] of [[[SARADOMIN_CAPE], LOYAL_SOUND], [[GUTHIX_BOOK], RIVAL_SOUND], [[UNHOLY_BOOK], RIVAL_SOUND], [[], LOYAL_SOUND]]) {
+      for (let at = quick ? 1 : 0; at <= arrived; at++) {
+        const ctx = await atObelisk(...worn), { player, run, heard, send } = ctx;
+        // Asked for now: once they have arrived the floor is gone.
+        const obelisk = run.area.at(OBELISK_TILE);
+        await wayOut(ctx, quick);
+        await ticks(at);
+        assert.equal(run.ended, at === arrived);
+        await send(OBJECT[1](OBELISK, obelisk.getX(), obelisk.getY()));
+        await ticks(8);
+        const name = `${quick ? "Quick-exit" : "Exit"} with ${worn}, Activate after ${at}`;
+        assert.deepEqual(heard.effects, [[sound, 0], [ARRIVAL_SOUND, 0]], name);
+        assert.deepEqual(heard.messages.filter((line) => /obelisk/.test(line)), [EXITED], name);
+        assert.deepEqual(heard.graphics, [], name);
+        assert.equal(player.getHitpoints(), 80, name);
+      }
+    }
+  }
+});
+
+test("Activate clicked as the player takes the stairs down still answers", async () => {
+  const { player, run, heard, click } = await atObelisk(SARADOMIN_CAPE);
+  player.moveTo(run.area.at([2276, 5984, 1]));
+  await ticks(1);
+  await click(1, FLOOR_1_STAIRS, FLOOR_1_STAIRS_TILE);
+  for (let i = 0; i < 6 && !run.transitioning; i++) await ticks(1);
+  assert.ok(run.transitioning);
+  await click(1);
+  await ticks(8);
+  assert.ok(heard.messages.includes(LOYAL));
+  assert.equal(energy(player), 100);
 });
 
 test("logging out: the energy is taken if they arrived first, and only then", async () => {
@@ -584,8 +699,41 @@ test("a logout or a server stop during the prayer: the penalty is whole or not t
   }
 });
 
+test("the arrival's sounds are for a player who arrives: a logout, a death and a server stop around that tick", async () => {
+  const ours = ([id]) => [RIVAL_SOUND, LOYAL_SOUND, ARRIVAL_SOUND].includes(id);
+  for (const quick of [false, true]) {
+    // A rival's 1659 around the same acts is in the tests above.
+    const worn = quick ? INFERNAL_CAPE : SARADOMIN_CAPE, arrival = quick ? 3 : 2;
+    for (const end of ["logout", "death", "stop", "called off"]) {
+      const seen = new Set();
+      for (let at = arrival - 1; at <= arrival + 1; at++) {
+        const ctx = await atObelisk(worn), { player, run, heard } = ctx;
+        const name = `${quick ? "Quick-exit" : "Exit"}, ${end} after ${at}`;
+        await wayOut(ctx, quick);
+        await ticks(at);
+        seen.add(run.ended);
+        if (end === "logout") player.getSession().getChannel().close();
+        else if (end === "death") player.setHitpoints(0);
+        else await stop(end === "called off");
+        for (let i = 0; i < 5 && end !== "stop"; i++) {
+          const there = player.isRegistered(), had = heard.effects.filter(ours).length;
+          await ticks(1);
+          if (!there) assert.equal(heard.effects.filter(ours).length, had, `${name}: gone`);
+        }
+        // Dying, they still arrive, as before: the death itself takes longer.
+        const arrived = heard.messages.includes(EXITED);
+        assert.deepEqual(heard.effects.filter(ours), arrived ? [[LOYAL_SOUND, 0], [ARRIVAL_SOUND, 0]] : [], name);
+        if (end === "called off" || end === "death") assert.ok(arrived && run.ended, name);
+        Server.shuttingDown = false;
+        GameConstants.PLAYER_PERSISTENCE.resumeSaves();
+      }
+      assert.equal(seen.size, 2, `${end}: both before and after the arrival`);
+    }
+  }
+});
+
 test("the stairs back up at a floor's start answer nothing that is worn", async () => {
-  for (const worn of [UNHOLY_BOOK, SARADOMIN_CAPE]) {
+  for (const worn of [UNHOLY_BOOK, SARADOMIN_CAPE, INFERNAL_CAPE]) {
     for (const quick of [false, true]) {
       const { player, run, heard, send } = await atObelisk(worn);
       const ids = [Common.data.returnStairs].flat();
@@ -604,10 +752,12 @@ test("the stairs back up at a floor's start answer nothing that is worn", async 
         for (let i = 0; i < 8; i++) await ticks(1);
         await send(YES);
       }
+      heard.effects.length = 0;
       for (let i = 0; i < 12 && !run.ended; i++) await ticks(1);
       assert.ok(run.ended, `left by the stairs, ${quick}`);
       assert.ok(energy(player) >= 40 && energy(player) < 60, `${energy(player)}%`);
-      assert.ok(!heard.sounds.includes(RIVAL_SOUND));
+      await ticks(3);
+      assert.deepEqual(heard.effects, [], "the stairs are silent");
     }
   }
 });

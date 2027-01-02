@@ -24,8 +24,8 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **The way in** is a leap, not a teleport: two force-movement waypoints at client cycles 15 and 255,
   which arcs the player over ~8 ticks. Landing animation 4367 on (2270,5344), the arena's centre;
   leaving puts the player near (2495,5113), within 2 tiles.
-- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30354 at
-  (2274,5351) and 30355 at (2267,5335).
+- **The three rocky supports** are 3x3: `rocky_support_multi` 30353 at (2257,5349), 30355 at
+  (2274,5351) and 30354 at (2267,5335).
 - **Spawning.** A wave's creatures take the recording's nine tiles, one per creature and no tile twice
   in a wave, at random: (2258,5353), (2260,5347), (2262,5335), (2258,5330), (2272,5330), (2280,5333),
   (2280,5346), (2279,5353), (2273,5341). All 189 wave-start spawns of the first run landed on those
@@ -193,7 +193,10 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **Zuk gives 101,890 Slayer XP**, not his 1,200 hitpoints, with "You are granted an extra reward of 100k Slayer XP
   for slaying TzKal-Zuk." (rsprox 199: one drop of 101,890 x16, on the tick of his kill count line, after it). The
   credit comes with the kill count line through `slayer:credit-kill`, and his death event gives no second one.
-- **A lost run ends it** - a death, the leave prompt or the escape crystal - without using points: "You no longer
+- **A lost run ends it** - a death, the leave prompt, the escape crystal, or being moved out of the arena by
+  something else (a command teleport, another plugin's move: the run ends where they landed, with no exit
+  move, TokKul or dialogue, `player_in_inferno` 0 and the task gone, as in the Fight Caves' area hook; a win
+  already earned is paid where they landed) - without using points: "You no longer
   have a slayer task as you left the Inferno." (ours, the Fight Cave's line; no recording loses a task). A win takes
   one kill off a task of 2 or 3.
 
@@ -254,6 +257,11 @@ fit in the pack of a player whose connection is gone wait for the next login, al
 world; those of a player who is dying come back at the respawn. Anybody else finds them at their feet. What is laid on the
 floor is said, with a message of ours. A server stop runs no logout: one that completes before the pay-out saves wave 69 to be fought again.
 
+A TokKul stack near its limit of 2,147,483,647 takes what it can, and the rest goes the same way as a reward with no slot: at
+the player's feet, or kept for the respawn or the next login. That holds for a lost run's TokKul too. The Wiki (Infernal cape, Trivia)
+has the cape and the TokKul of a full pack on the ground. For a stack near its limit it says nothing and no public recording
+shows one, so this is ours, as in the Fight Cave, the Fight Pit and TzHaar-Ket-Rak's challenges.
+
 `player_in_inferno` (11878) is 1 from the landing or the login into a run until the player is put out (rsprox 3958 tick 233,
 3961 ticks 1 and 23). Put out with TokKul, the player hears "Well done in Inferno, you can take this TokKul as reward." (3961
 tick 23).
@@ -313,9 +321,6 @@ ten, which is what the recordings show, and every combat stat drops by one when 
   player covered on 5358 within 2 tiles of the glyph's middle.
 - **One kill.** Every Zuk figure comes from a single kill; the transition, the blast geometry and the
   heal thresholds are one sample each.
-- **A command out mid-run.** Players can't teleport out, but nothing ends the run or a TzKal-Zuk task when a
-  command such as `::tele` moves the player out of the arena. The next login drops the saved run, not the task. The
-  Fight Cave's area hook ends both.
 - **Four accepted differences.** The exit's music: live restarts the Inferno track there and our
   ~501-tick replay brings it back a wave-message later. The boss HUD's varps 1682/1683 are the
   pre-existing `BossHud.plugin.js`. One eat sound (`skeleton_killerwatt` 560) is the engine's. And the

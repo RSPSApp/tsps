@@ -99,12 +99,12 @@ Five ticks later the burrow hole (57285) opens where the Doom was, with loc anim
 | 3 | 575 | 5 | 50 | 175 | 15 | 2 | 2 | any prayer | 60 | 7 |
 | 4 | 600 | 5 | 50 | 175 | 17 | 3 | 2 | coloured | 80 | 7 |
 | 5 | 625 | 5 | 53 | 145 | 18 | 3 | 3 | 2× coloured | 80 | 7 |
-| 6 | 650 | 5 | 53 | 145 | 19 | 3 | 3 | 2× coloured | 99 | 7 |
-| 7 | 650 | 4 | 57 | 145 | 20 | 3 | 4 | 2× coloured | 99 | 6 |
-| 8 | 675 | 4 | 65 | 145 | 21 | 2×3 | 5 | giant | 99 | 6 |
-| 9+ | 625 | 4 | 65 | 145 | 21 | 2×3 | 5 | giant | 99 | 6 |
+| 6 | 650 | 5 | 53 | 145 | 18–21 | 3 | 3 | 2× coloured | 99 | 7 |
+| 7 | 650 | 4 | 57 | 145 | 20–24 | 3 | 4 | 2× coloured | 99 | 6 |
+| 8 | 675 | 4 | 65 | 145 | 22–26 | 2×3 | 5 | giant | 99 | 6 |
+| 9+ | 625 | 4 | 65 | 145 | 21–24 | 2×3 | 5 | giant | 99 | 6 |
 
-The rock-piece column from delve 6 on is a guess; the orb column's 145 from delve 5 is the recordings' (58 orbs at delves 5-8 and 14 at 9+), not the Wiki's 115. The punish delay is the Wiki's, counted from the attack; the captures show the next attack that many ticks less one after the hit lands.
+Rock pieces from delve 6: counted debris projectiles (3388–3395) per split (3386/3387) in recordings 1164 and 1168 (Leagues VI) and 3285, 3342 and 3343 (Grid Master) — 18–21 at delve 6, 20–24 at delve 7, 22–26 for the first rock at delve 8 (the second rock 15–20), and 21–24 for the first rock at delve 9+ (second still 15–20; 3342 reaches delve 49). The count is uniform in the recorded range; the uniform distribution is an assumption (too few throws to measure one). No normal-world recording at these delves exists in the index. The orb column's 145 from delve 5 is the recordings' (58 orbs at delves 5-8 and 14 at 9+), not the Wiki's 115. The punish delay is the Wiki's, counted from the attack; the captures show the next attack that many ticks less one after the hit lands.
 
 ## Attacks
 
@@ -273,7 +273,7 @@ Where the sources leave it open, here:
   - the chest's "The chest is empty.";
   - a unique coming on top of the regular roll;
   - the moon key half (30105).
-- **Delves 6+:** rock pieces (one more a delve; the recordings show 18-21 at delve 6, 20-24 at 7, 22-26 for the first rock at 8, so slightly more).
+- **Delves 6+:** rock pieces are no longer a guess — see the rule under "The Doom by delve" (uniform in the recorded range, second rock 15–20).
 - **Burrowing:**
   - 24–28 rocks at delves 5–7 (24 and 26 seen), 16 from delve 8, never on the player's tile, and 3 ticks of grace;
   - speeds from delve 9 (8, as at delve 8);

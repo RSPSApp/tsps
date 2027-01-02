@@ -2079,13 +2079,24 @@ test('a quiz click queued before question one cannot answer it', async t => {
   assert.equal(onScreen(f).number, '2/7:');
 });
 
-test('two Continues queued on 592 leave 568 awaiting its own click', async t => {
+test('two Continues queued on 592 pass 568 too, and the quest goes on once', async t => {
+  const f = await diplomacy(t, 10, true);
+  await answerAll(f, rightButton);
+  await f.cont();
+  assert.match(f.read()[2], /Mmmm, it was close/);
+  await f.c.dispatch(decodeClientPackets(Buffer.from('3eff7f00e70005'.repeat(2), 'hex')));
+  f.c.processTurnPackets();
+  assert.equal(quest.getStage(f.p), 40);
+  assert.doesNotMatch(f.read()?.[2] ?? '', /Congratulations/);
+});
+
+test('a Continue queued on 568 before it is drawn again leaves it up', async t => {
   const f = await diplomacy(t, 10, true);
   await answerAll(f, rightButton);
   await f.cont();
   assert.match(f.read()[2], /Mmmm, it was close/);
   const click = { type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 };
-  await f.c.dispatch([{ ...click }, { ...click }]);
+  await f.c.dispatch([{ ...click }]);
   f.c.processTurnPackets();
   assert.equal(quest.getStage(f.p), 30);
   assert.match(f.read()[2], /Congratulations/);
@@ -2905,11 +2916,12 @@ const overTheReturn = {
   'a clan search answered': clanSearch,
   'a called-off stop': () => PM.emitServerShutdown({}),
 };
-// Each but the stop has a message box of its own: up before the Queen speaks, she speaks over it; over her line, the line
-// comes back once it is gone. Live is not recorded.
+/** Whether it is done once the cutscene is off (+187). The clan search is answered a tick after it is opened. */
+const afterTheScene = (name, at) => name !== 'a called-off stop' && at + (name === 'a clan search answered' ? 1 : 0) >= 187;
+// Each but the stop has a message box of its own. Done before the cutscene is off (+187), the Queen speaks over it, and a line
+// it covers comes back once it is gone. Live is not recorded.
 for (const [name, act] of Object.entries(overTheReturn)) for (const at of [172, 174, 177, 178, 180, 183, 185, 186, 187, 188, 189, 191]) {
-  // From +189 the corpse's click closes her line, as the client's close does; that ends the talk.
-  if (at > 188 && name === 'a corpse buried') continue;
+  if (afterTheScene(name, at)) continue; // below
   test(name + ' at +' + at + ' of the finale: the Queen speaks and the quest completes once', async t => {
     const f = await startFinale(t);
     const start = f.tick();
@@ -2917,8 +2929,8 @@ for (const [name, act] of Object.entries(overTheReturn)) for (const at of [172, 
     await act(f);
     if (f.tick() - start < 189) {
       playTicks(f, 189 - (f.tick() - start));
-      // The dossier sends its box again at each step of its animation; the corpse's comes two ticks after the click.
-      const again = (name === 'a dossier read' && at >= 183) || (name === 'a corpse buried' && at === 187);
+      // The dossier sends its box again at each step of its animation.
+      const again = name === 'a dossier read' && at >= 183;
       if (again) assert.ok([229, 231].includes(f.sender.getChatboxGroupId()));
       else assert.equal(f.sender.getChatboxGroupId(), 231);
       if (!again) assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
@@ -2950,6 +2962,59 @@ for (const [name, act] of Object.entries(overTheReturn)) for (const at of [172, 
   });
 }
 
+/** Her talk is over without the quest, the player is free, and talking to Roald plays the finale to its end. */
+async function finaleLost(f) {
+  playTicks(f, 12); // the box's own hold and busy
+  assert.notEqual(f.sender.getChatboxGroupId(), 231, 'her line does not come back');
+  assert.equal(quest.getStage(f.p), 50);
+  assert.equal(f.amount(6470), 0);
+  assert.equal(f.p.getMovementQueue().isMovementBlocked(), false);
+  if (f.sender.getChatboxGroupId() >= 0) await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+  assert.equal(f.sender.getChatboxGroupId(), -1);
+  assert.equal(f.varbit(12393), 0);
+  f.place(3223, 3471);
+  await f.clickNpc(f.npc(npcId('king_roald'), [3224, 3471, 0]), 1);
+  playTicks(f, 190);
+  assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+  for (let i = 0; i < 4; i++) await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+  assert.equal(f.amount(6470), 1);
+}
+
+// The Wiki guide: "Don't open any interfaces after the end of the cutscene or walk away from the queen, otherwise you will
+// have to fetch the king again."
+for (const [name, act] of Object.entries(overTheReturn)) for (const at of [186, 187, 188, 189, 191]) {
+  if (!afterTheScene(name, at)) continue;
+  test(name + ' at +' + at + ', after the finale\'s cutscene, costs the Queen\'s talk, and Roald plays the finale again', async t => {
+    const f = await startFinale(t);
+    playTicks(f, at);
+    await act(f);
+    await finaleLost(f);
+  });
+}
+
+for (const line of [1, 2, 3, 4]) for (const [name, act] of [['a dossier read', holdingItems['a dossier read']], ['a clan search answered', clanSearch]]) {
+  test(name + ' over Queen line ' + line + ' ends her talk, also for a Continue sent before it', async t => {
+    const f = await queenTail(t, line);
+    await act(f);
+    await f.c.dispatch([queenReply()]);
+    f.c.processTurnPackets();
+    await finaleLost(f);
+  });
+}
+
+test('a box from before the end of the cutscene stays hers to speak over, whatever tab is clicked after it', async t => {
+  const f = await startFinale(t);
+  playTicks(f, 183);
+  await clanSearch(f);
+  playTicks(f, 4);
+  await f.send({ type: 'widget_action', widgetId: (161 << 16) | 62, groupId: 161, childId: 62, buttonNum: 1 });
+  playTicks(f, 2);
+  assert.match(f.read()?.[2] ?? '', /^Excuse my husband/);
+  for (let i = 0; i < 4; i++) await f.cont();
+  assert.equal(quest.getStage(f.p), 60);
+});
+
 test('a Continue sent for the Queen line under a message box answers neither', async t => {
   const f = await queenTail(t, 3);
   await f.c.dispatch([queenReply()]);
@@ -2965,6 +3030,64 @@ test('a Continue sent for the Queen line under a message box answers neither', a
 });
 
 const queenReply = () => ({ type: 'dialogue_continue', widgetId: (231 << 16) | 5, childIndex: -1 });
+
+/** A box nothing the player did has brought up. */
+const openBox = f => f.p.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, 'A box')));
+const closeBox = async f => {
+  assert.equal(f.sender.getChatboxGroupId(), 229);
+  await f.send({ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 });
+  f.step();
+};
+for (const line of [1, 2, 3, 4]) {
+  const finish = async (f, from) => {
+    for (let i = from; i <= 4; i++) await f.cont();
+    assert.equal(quest.getStage(f.p), 60);
+    assert.equal(f.amount(6470), 1);
+  };
+  test('two Continues queued on Queen line ' + line + ', then a box: neither answers, and the line comes back', async t => {
+    const f = await queenTail(t, line), said = f.read()[2];
+    await f.c.dispatch([queenReply(), queenReply()]);
+    openBox(f);
+    f.c.processTurnPackets();
+    await closeBox(f);
+    assert.equal(f.read()?.[2], said);
+    await finish(f, line);
+  });
+  test('a box between two answers from Queen line ' + line + ': the second passes nothing', async t => {
+    const f = await queenTail(t, line);
+    await f.cont();
+    const next = f.read()?.[2];
+    if (line < 4) openBox(f);
+    await f.c.dispatch([queenReply()]);
+    f.c.processTurnPackets();
+    if (line < 4) {
+      await closeBox(f);
+      assert.equal(f.read()?.[2], next);
+    }
+    await finish(f, line + 1);
+  });
+  test('a doubled Continue on Queen line ' + line + ' come back from under a box: the quest completes once', async t => {
+    const f = await queenTail(t, line);
+    openBox(f);
+    f.step();
+    await closeBox(f);
+    await f.c.dispatch([queenReply(), queenReply()]);
+    f.c.processTurnPackets();
+    for (let i = 0; i < 4 && quest.getStage(f.p) !== 60; i++) await f.cont();
+    await finish(f, 5);
+  });
+  test('a called-off stop and two boxes over Queen line ' + line + ': every line is heard, and the quest completes once', async t => {
+    const f = await queenTail(t, line), said = f.read()[2];
+    PM.emitServerShutdown({});
+    for (let i = 0; i < 2; i++) {
+      openBox(f);
+      f.step();
+      await closeBox(f);
+      assert.equal(f.read()?.[2], said);
+    }
+    await finish(f, line);
+  });
+}
 
 test('the fourth live Queen reply completes once and opens the scroll', async t => {
   const f = await queenTail(t);
@@ -3033,14 +3156,12 @@ for (const line of [1, 2, 3, 4]) for (const wait of [0, 1, 3]) {
   });
 }
 
-test('two Continues queued on the third Queen line only open her last line', async t => {
+test('two Continues queued on the third Queen line pass her last line too, and finish the quest once', async t => {
   const f = await queenTail(t, 3);
-  await f.c.dispatch([queenReply(), queenReply()]);
+  await f.c.dispatch(decodeClientPackets(Buffer.from('3eff7f00e70005'.repeat(2), 'hex')));
   f.c.processTurnPackets();
-  assert.match(f.read()?.[2] ?? '', /proved invaluable/);
-  assert.equal(quest.getStage(f.p), 50);
-  await f.cont();
   assert.equal(quest.getStage(f.p), 60);
+  assert.doesNotMatch(f.read()?.[2] ?? '', /proved invaluable/);
 });
 
 function redrawQueen(f) {

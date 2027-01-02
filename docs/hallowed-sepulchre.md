@@ -52,9 +52,13 @@ The shop ("Mysterious Hallowed Goods", 1455) is generated data, and `Shopkeepers
   - A finished floor is credited as the fade goes out.
   - +1: the minimap goes off. +2: "The obelisk teleports you back to the lobby of the Hallowed Sepulchre.", at (2400, 5982). +3: the minimap and the fade in, with the lobby music. +5: the fade closes. The screen stays black until the fade in. The ticks are inferred for a normal world: only 1862 (Leagues V, T20047-T20052) and 3299 (Grid Master, T28447-T28453) have them.
   - An item of Saradomin's restores the run energy on the way out as well (Wiki, [Strategies](https://oldschool.runescape.wiki/w/Hallowed_Sepulchre/Strategies)). A rival's item takes the energy there that it takes on Activate, with sound 1659 but no hit, line or graphic (recorded in local 1000598, a maintainer's own Leagues V recording that isn't public, at T21897, T23225 and T24703). Only Guthix's items are recorded; the same for the other gods, and all of it for Zamorak's, is inferred. What is worn on the tick of the arrival decides, as the energy changes on that tick; ours: no recording changes items on the way out.
-  - The stairs back up at a floor's start leave the same way, without the energy or the credit. Ours: no recording uses them.
+  - With the arrival by Exit or Quick-exit come two sounds, both at delay 0: 2655 and then 200 with an item of Saradomin's (1862, T20049, T20952 and T22382) and with no god's item (3299, T28450), and 1659 and then 200 with a rival's (local 1000598, at the three ticks above). An item of Zaros' counts as no god's item. The player faces north there (1862 and 3299, the same four ticks). All three recordings are of special worlds (Leagues V and Grid Master), and the Wiki mentions neither the sounds nor the facing.
+  - Ours: Activate clicked after Exit's Yes or Quick-exit is not answered, as the arrival answers what is worn. A walk clicked on the arrival tick clears the turn north. No recording has either click.
+  - The stairs back up at a floor's start leave the same way, without the energy, the credit, the sounds or the turn north. Ours: no recording uses them.
   - A crystal shard lands at (2399, 5981) after 3 ticks. Ours: clicked again in those ticks, it costs no second shard.
   - Logging out puts the player in the lobby, and so does a server stop, at the next login.
+  - The shard's teleport is the server's own (`TeleportHandler`), outside the Sepulchre and on a floor alike. Recorded (rsprox.net 3299, a Grid Master world, T25323 to T25326): on the click the shard is used up, with animation 714, graphic 111 at height 92 and sound 200 heard 5 tiles round; 3 ticks later the player is in the lobby, the animation ends and its music starts. Ours, as no recording has them: a walk, another item or a death before the landing go as with every other teleport, so a player who dies first stays where they fell; and at sea the boat's warning comes first, if it is on.
+  - Ours: a teleport's landing ends the run at once (`teleport:landed`), and a run that ends also ends the hop under way. So a shard or a tablet used while crossing an obstacle takes the player to where it leads.
 
 ## The Magical Obelisk's Activate
 
@@ -64,11 +68,12 @@ The prayer is at +1 and the answer at +3. What the player wears decides it ([Wik
 | --- | --- |
 | An item of Saradomin's | Full run energy, graphic 1237, sound 2655 and "The obelisk senses your loyalty to Saradomin…" (recorded in 1862) |
 | No god's item, or one of Zaros' | Only "The obelisk doesn't respond to your lack of faith." (recorded in 3299, T28397-T28409, without a god's item) |
-| An item of Armadyl's, Bandos' or Guthix's, whatever else is worn | "The obelisk senses your loyalty to another god…", graphic 76 at height 128, sound 1659, and 25% run energy and 1 hitpoint are lost (the answer and the hit recorded in local 1000598, T20705-T20708, with Guthix's) |
+| An item of Armadyl's, Bandos' or Guthix's, whatever else is worn | "The obelisk senses your loyalty to another god…", graphic 76 at height 128, sound 1659, the player's own hurt sound, and 25% run energy and 1 hitpoint are lost (the answer and the hit recorded in local 1000598, T20705-T20708, with Guthix's) |
 | An item of Zamorak's, whatever else is worn | The same answer, and all run energy and 3 hitpoints are lost |
 
 - The gods' items are the God Wars Dungeon's own lists (`godwars:god-items`), and by id (`obeliskItems` in the data file) what the Wiki's "Affiliated items" of Saradomin and Zamorak have beyond them: the unblessed symbol, and the painted banners and steel and adamant helms and kiteshields. Guthix has no list there; his are the ones the [Wiki](https://oldschool.runescape.wiki/w/Guthix) says Juna recognises.
 - Only Guthix's items are recorded, on a league world. That the other gods' get the same line, graphic and sound is inferred.
+- The hurt sound: in local 1000598 each of the ten answers has one of 518 to 521, at delay 20, on the tick of the hit. It is the voice the player's Hit sounds setting chooses, as with any other hit (`playOwnHurtSound`), so 509 or 510 for Type B, which isn't recorded here.
 - The amount: in local 1000598 the obelisk halves the energy that is left, on Activate (10000 to 5000) and on leaving. The Wiki says 25%, which is used here as 25 points, never below none; the recording also suggests a share of what is left rather than points.
 - Ours: Zamorak's penalty goes before the others', the hit can kill, Activate and then leaving are two answers that each take their own, a player who has left before the answer loses nothing and gets no line, and an item that counts for Saradomin and a rival (the Staff of Light) is Saradomin's.
 
@@ -154,8 +159,14 @@ Exchange on the Mysterious Stranger opens Hallowed Sepulchre Equipment Storage. 
 
 `server/tests/hallowed-sepulchre-obelisk.test.cjs` loads every plugin and clicks with the client's own messages. It covers:
 - what the obelisk does for each god's item, tick by tick for a rival's, and two clicks during one prayer or one shard's teleport;
-- Exit and Quick-exit tick by tick, and what each god's item does on arrival;
+- the hurt sound with a rival's hit, once and for each voice;
+- Exit and Quick-exit tick by tick, and on arrival what each god's item does, the two sounds and the turn north;
 - at each tick of the prayer or the way out: an item taken off or put on, a second click, a death, a logout and a server stop, completed and called off;
-- the stairs back up, which answer nothing;
+- the stairs back up, which answer nothing and are silent;
 - a fade another scene opens, and being moved away on arrival;
 - the floor stairs without the jingle and the silence.
+
+`server/tests/hallowed-shard-hold.test.cjs` clicks a crystal shard with every plugin loaded. It covers:
+- the recorded cast, sound and landing;
+- another shard, a teleport tablet and a walk clicked on each tick before the landing, and a death on each;
+- a death on a floor, a shard clicked while floor 2's stepping stones are being crossed, and a tablet clicked with floor 5's.

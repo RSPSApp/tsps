@@ -445,6 +445,39 @@ function similarity(a, b) {
   return union ? inter / union : 0;
 }
 
+/**
+ * Jump id -> the steps it stands for, for options that are only "same as above": the nearest option above with the
+ * same text and an answer, in the same variant. The page's first one can be another question's (Kamen's brew and his
+ * food are both "Okay then."; each wounded soldier has his own "What happened to you?"). Options the jump is under are
+ * passed over. Left to resolveJump's other rules when the nearest is under an option with a condition the jump is not
+ * under: Rick's free-to-play crystal answer is no answer for a member.
+ */
+function collectSameAsAbove(record) {
+  const above = new Map();
+  for (const variant of [record?.steps, ...Object.values(record?.variants ?? {})]) {
+    const seen = new Map();
+    const walk = (steps, under) => (steps || []).forEach((step) => {
+      for (const option of step.type === "random" ? [] : step.options ?? []) {
+        const key = normText(option.text);
+        const body = Array.isArray(option.steps) ? option.steps : [];
+        const jump = typeof body[0]?.player === "string" ? body[1] : body[0];
+        const list = seen.get(key) ?? [];
+        if (jump?.type === "jump" && !Array.isArray(jump.steps) && /^above/i.test(String(jump.reference ?? ""))) {
+          const nearest = list.filter((entry) => !under.includes(entry.option)).at(-1);
+          if (nearest && nearest.under.every((entry) => !entry.condition || under.includes(entry))) above.set(jump.id, nearest.option.steps);
+        } else if (realBody(typeof body[0]?.player === "string" ? body.slice(1) : body)) {
+          seen.set(key, [...list, { option, under }]);
+        }
+        walk(body, [...under, option]);
+      }
+      if (step.type === "random") for (const alternative of step.options ?? []) walk(alternative.steps, under);
+      walk(step.steps, under);
+    });
+    walk(variant, []);
+  }
+  return above;
+}
+
 /** Option text -> steps across every variant of a transcript page; real bodies win. */
 function collectPageOptions(record) {
   const byText = new Map();
@@ -465,7 +498,7 @@ function collectPageOptions(record) {
     if (record.steps) walk(record.steps);
     for (const variant of Object.values(record.variants ?? {})) walk(variant);
   }
-  return { byText, list };
+  return { byText, list, sameAsAbove: collectSameAsAbove(record) };
 }
 
 /** Normalized line text -> the steps that follow it, across a page's variants. */
@@ -1030,6 +1063,10 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const viaCondition = opensCondition && previous.before;
     if (viaCondition) previous = previous.before;
     if (/^(other|same$|without$|previous\d*|initial)/i.test(reference)) return resolveMenuJump(reference);
+    const sameAsAbove = context.pageSameAsAbove?.get(step.id);
+    if (sameAsAbove) {
+      return typeof previous?.player === "string" && typeof sameAsAbove[0]?.player === "string" ? sameAsAbove.slice(1) : sameAsAbove;
+    }
     // The player asks one of the page's questions again (Percy's "Is there anything else I can
     // unlock here?" after a purchase): carry on as that question does, without saying it twice.
     if (/^(above|below)/i.test(reference) && typeof previous?.player === "string") {
@@ -1714,6 +1751,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
                 presentOwned(() => message.box.statement === true
                   ? api.core.StatementDialogue.send(player, text, false)
                   : ItemStatementDialogue.send(player, first, text, false));
+                presented(message);
                 api.core.TaskManager.submit(new api.core.CountdownTask(player, holdTicks, () => {
                   if (manager.getCurrent?.() === held) manager.advance();
                 }));
@@ -2039,6 +2077,7 @@ module.exports = {
           const pageOptions = collectPageOptions(data[page]);
           result.context.pageOptions = pageOptions.byText;
           result.context.pageOptionList = pageOptions.list;
+          result.context.pageSameAsAbove = pageOptions.sameAsAbove;
           result.context.pageLines = collectPageLines(data[page]);
           // Only a known variant has a well-defined "menu above"; otherwise a
           // page shared by several NPCs could replay an unrelated menu.
@@ -2118,6 +2157,7 @@ module.exports = {
       const context = {
         player: request.player, pages: [{ page, variants: Object.keys(record.variants ?? { "standard-dialogue": steps }) }],
         speakerIdByName, pageOptions: pageOptions.byText, pageOptionList: pageOptions.list,
+        pageSameAsAbove: pageOptions.sameAsAbove,
         playing: Object.freeze({ page, variant }),
         pageLines: collectPageLines(record), pageMenuBefore: collectMenuBefore(record, variant, { page }),
         pagePreviousVariant: collectPreviousVariant(record, variant),

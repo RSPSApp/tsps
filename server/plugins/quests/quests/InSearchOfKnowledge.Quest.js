@@ -27,6 +27,8 @@
  * vegetables; the capture only feeds manta rays), reading a tome with pages missing (it says
  * what Check says), searching a shelf before starting, the refusal and sale messages.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerInSearchOfKnowledgeQuest(api) {
   const {
     Animation, DialogueChainBuilder, NpcDialogue,
@@ -732,7 +734,7 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
   // ==========================================================================
 
   function rubLamp(event) {
-    const { player, itemId } = event;
+    const { player, item, itemId } = event;
     if (itemId !== LAMP_OF_KNOWLEDGE) return false;
     event.handled = true;
     api.emitCustomEvent("xpreward:open", {
@@ -740,8 +742,8 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
       minLevel: LAMP_MIN_LEVEL,
       title: "Choose the stat you wish to be advanced!",
       onConfirm: (skill, name) => {
-        // The lamp must still be held at Confirm: the XP came first and the delete quietly did nothing without it.
-        if (!player.getInventory().contains(itemId)) return null;
+        const slot = rewardSlot(player, item, LAMP_OF_KNOWLEDGE);
+        if (slot < 0) return null;
         const manager = player.getSkillManager();
         const before = manager.getExperience(skill);
         manager.addExperience(skill, LAMP_XP, true);
@@ -749,9 +751,7 @@ module.exports = function registerInSearchOfKnowledgeQuest(api) {
           player.sendMessage("You cannot gain experience in that skill right now.");
           return null;
         }
-        const slot = player.getInventory().getSlotForItemId?.(itemId) ?? -1;
-        if (slot >= 0) player.getInventory().deleteAtSlot(slot, 1);
-        else player.getInventory().deleteNumber(itemId, 1);
+        player.getInventory().deleteAtSlot(slot, 1);
         return `<col=0000ff>Your wish has been granted!</col> You have been awarded ${LAMP_XP.toLocaleString("en-GB")} ${name} experience!`;
       },
     });

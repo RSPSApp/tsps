@@ -29,6 +29,10 @@ before(async () => {
 const I = core.ItemIdentifiers;
 const N = core.NpcIdentifiers;
 
+// The planting's four ticks are roving-elves-recorded.test.cjs's; here it is over at once.
+const ObstacleRunner = require(root + '/plugins/skills/agility/ObstacleRunner.Agility');
+ObstacleRunner.run = (_context, _steps, { onFinish }) => onFinish(true);
+
 const transcripts = [];
 runtime.startTranscript = (_api, player, npcId, page, variant) => {
   transcripts.push({ player, npcId, page, variant });
@@ -87,6 +91,13 @@ function makeHarness({ both = false, completed = [] } = {}) {
       else inventory.delete(id);
       return inventoryApi;
     },
+    getSlotForItemId: (id) => [...inventory.keys()].indexOf(id),
+    setItem(slot, item) {
+      inventory.delete([...inventory.keys()][slot]);
+      inventory.set(item.getId(), item.getAmount());
+      return inventoryApi;
+    },
+    refreshItems: () => inventoryApi,
     getItems: () => [...inventory].filter(([, amount]) => amount > 0)
       .map(([id, amount]) => ({ getId: () => id, getAmount: () => amount })),
   };
@@ -257,8 +268,9 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
   assert.equal(h.variant(N.ELUNED).variant, 'enchanting-the-seed-talking-to-eluned-with-the-crystal-seed');
 
   h.fire('npc-dialogue:action', { npcId: N.ELUNED, stepId: 'MCntL9' });
-  assert.equal(h.inventory.get(I.CONSECRATION_SEED) ?? 0, 0);
+  assert.equal(h.inventory.get(I.CONSECRATION_SEED), 1, 'she is only shown it (rsprox.com 16239b636be34ded8f45b7264502c931 t5804)');
   h.fire('npc-dialogue:action', { npcId: N.ELUNED, stepId: 'Bt02mM' });
+  assert.equal(h.inventory.get(I.CONSECRATION_SEED) ?? 0, 0);
   assert.equal(h.inventory.get(I.CONSECRATION_SEED_2), 1);
   assert.equal(h.stage(), 4);
   assert.equal(h.configs.get(402), 4);
@@ -279,8 +291,6 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
 
   h.setLocation(new core.Location(2603, 9910, 0));
   h.itemAction(I.CONSECRATION_SEED_2);
-  assert.equal(h.transcripts.at(-1).variant,
-    'rest-in-peace-planting-the-seed-planting-the-seed-in-the-chalice-of-eternity-cavern');
   assert.equal(h.stage(), 5);
   assert.equal(h.configs.get(402), 5);
   assert.equal(h.inventory.get(I.CONSECRATION_SEED_2) ?? 0, 0);

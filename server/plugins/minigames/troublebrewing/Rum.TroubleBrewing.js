@@ -254,8 +254,10 @@ module.exports = function attachRum(api) {
         if (movement.getBlockMovementGeneration() === hold) movement.setBlockMovement(false);
         // A death or another teleport keeps the player for itself, and has its own animation.
         if (!player.isTeleportingReturn() && !player.isFinishingDeath()) player.setUntargetable(false);
-        // So has a push that brings one; without, they are still down.
-        if (!taken(player) && (player.getForceMovement() == null || player.isLastAppliedAnimation(fall))) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        if (taken(player)) return;
+        // So has a push that brings a stronger one; under a weaker one the client keeps them down.
+        if (player.getForceMovement() == null) player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+        else player.cancelOwnedAnimation(fall);
       }
       /** The place they have left may close whatever lies over the screen: the black is back in the same tick. */
       stayBlack() {
@@ -275,7 +277,7 @@ module.exports = function attachRum(api) {
   }
 
   api.onItemAction("Rum", { Drink: drink });
-  // After the tasks and the areas of the tick: the God Wars Dungeon closes its overlay a tick after the player has left.
+  // After the tasks and the areas of the tick: some places close whatever lies over the screen as the player leaves them.
   api.onPlayerProcess(({ player }) => collapses.get(player)?.stayBlack());
   // The respawn is the death's own: a server stop finishes it before the save, and that is no way to the lobby any more.
   api.onCustomEvent("player:death-began", ({ player }) => travelling.delete(player));

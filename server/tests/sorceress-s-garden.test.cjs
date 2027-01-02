@@ -211,6 +211,12 @@ test("Osman takes every glass carried in one hand-in for their Thieving XP", () 
   capped.xpCapped = true;
   assert.equal(plugin._test.talkToSpymaster({ player: capped, npcId: 4286 }), true);
   assert.equal(capped.inventory.get(10849), 0);
+
+  // The lock has no experience to hold back there.
+  const both = player({ items: { [10849]: 2 } });
+  both.xpCapped = both.xpLocked = true;
+  assert.equal(plugin._test.talkToSpymaster({ player: both, npcId: 4286 }), true);
+  assert.equal(both.inventory.get(10849), 0);
 });
 
 function apprenticeNpc() {

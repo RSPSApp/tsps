@@ -283,7 +283,6 @@ class Game {
     this.area.enter(player);
     player.moveTo(tile);
     sender.sendSong(Common.data.music.game);
-    sender.closeSubInterface(Common.component("toplevel_osrs_stretch:overlay_hud"));
     sender.sendSubInterface(Common.component("toplevel_osrs_stretch:pvp_icons"), Common.interfaceId(PVP_ICONS), 1);
     sender.sendInterfaceDisplayState(Common.component("pvp_icons:icon_container"), false);
     for (const hidden of ["pvp_icons:pvpw_safe", "pvp_icons:wildernesslevel", "pvp_icons:pvp"]) sender.sendInterfaceDisplayState(Common.component(hidden), true);

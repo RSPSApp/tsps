@@ -8,7 +8,7 @@
  *   another # free inventory spaces to open the pack." The ores are rolled one by one with the
  *   Wiki's rates from 1,913 opened packs.
  * - Kovac's grog (Drink), Wiki: heals 1, boosts Smithing by 4, drains Attack, Ranged and Magic by
- *   2, "You drink Kovac's grog. It tastes like giants' feet." and leaves a beer glass.
+ *   2 and leaves a beer glass. rsprox recording 1659 (rev 226), tick 139: two spam lines and sound 2401.
  * - Using an item on Kovac (Wiki transcript): he buys the Smiths' uniform, the double ammo mould,
  *   the smithing catalyst and the ore pack back for 80% of their price, refuses the colossal
  *   blade and his grog, and tells anything else "You keep that.".
@@ -27,6 +27,7 @@ const ITEM = {
   BEER_GLASS: 1919,
 };
 const ANIM_DRINK = 829;
+const SOUND_DRINK = 2401;
 const SELL_BACK = 0.8;
 const ORES_PER_PACK = 30;
 
@@ -40,7 +41,7 @@ const MESSAGE = {
   ORE_PACK_SPACE: (slots) => (slots === 1
     ? "You will need another free inventory space to open the pack."
     : `You will need another ${slots} free inventory spaces to open the pack.`),
-  GROG: "You drink Kovac's grog. It tastes like giants' feet.",
+  GROG: ["You drink Kovac's grog.", "It tastes like giants' feet."],
   KEEP: "You keep that.",
   BLADE: "Kovac does not want that back. Maybe the smith clothes would be good, if you got any.",
   KEEP_GROG: "No, you keep that or give it to someone else.",
@@ -100,7 +101,8 @@ function drinkGrog({ player }) {
   const smithing = skills.getCurrentLevel(Skill.SMITHING);
   skills.setCurrentLevel(Skill.SMITHING, Math.max(smithing, Math.min(skills.getMaxLevel(Skill.SMITHING) + 4, smithing + 4)), true);
   for (const skill of [Skill.ATTACK, Skill.RANGED, Skill.MAGIC]) skills.decreaseCurrentLevel(skill, 2, 0);
-  player.sendMessage(MESSAGE.GROG);
+  for (const line of MESSAGE.GROG) player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, line);
+  Shared.sound(player, SOUND_DRINK);
   Shared.api().emitCustomEvent("potions:drunk", { player, itemId: ITEM.GROG, name: Shared.itemName(ITEM.GROG) });
 }
 

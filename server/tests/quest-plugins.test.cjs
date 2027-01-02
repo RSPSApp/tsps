@@ -21713,7 +21713,7 @@ test('RFD antique lamp advertises level 50 and consumes only after awarding XP',
   let level = 49, xp = 1000;
   const player = {
     getAttribute: key => key === 'quest.recipe_for_disaster.stage' ? 5 : undefined,
-    getInventory: () => ({ get: slot => items[slot], deleteAtSlot: slot => items.splice(slot, 1) }),
+    getInventory: () => ({ get: slot => items[slot], getItems: () => items, deleteAtSlot: slot => items.splice(slot, 1) }),
     getSkillManager: () => ({ getMaxLevel: () => level, getExperience: () => xp, addExperience: (_skill, amount) => { xp += amount; } }),
   };
   const rub = itemActions[0].Rub;
@@ -24212,7 +24212,9 @@ test('In Search of Knowledge feeds Aimeri, fills the tomes and completes through
 
   let rewardRequest = null;
   handlers.custom.set('xpreward:open', [(request) => { rewardRequest = request; }]);
-  const rub = { player, itemId: ids.LAMP_OF_KNOWLEDGE, handled: false };
+  const knowledgeLamp = { getId: () => ids.LAMP_OF_KNOWLEDGE, getAmount: () => 1 };
+  inventory.getItems = () => [knowledgeLamp];
+  const rub = { player, item: knowledgeLamp, itemId: ids.LAMP_OF_KNOWLEDGE, slot: 0, handled: false };
   handlers.namedItemActions.get('Lamp of knowledge').Rub(rub);
   assert.equal(rub.handled, true);
   assert.equal(rewardRequest.minLevel, 40);
@@ -24819,15 +24821,28 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   assert.deepEqual(started, { page: 'The Giant Dwarf', variant: 'the-head-of-a-dwarf-talking-to-a-company-secretary' }, 'the second secretary selects the task conversation');
   assert.ok(player.getDialogueManager().getCurrent(), 'the second secretary actually starts dialogue');
   const condition = (actor, npcId, stepId) => handlers.condition.map(fn => fn({ player: actor, npcId, stepId })).find(v => typeof v === 'boolean');
-  assert.equal(condition(player, first, 'jzxdAM'), true, 'the first company recognises its completed delivery');
+  /** Whether the actor has a delivery's points with a company, by what is saved; a bonus from before any choice is Purple Pewter's. */
+  const credited = (actor, company) => {
+    const own = Number(actor.getAttribute('quest.giant_dwarf.company')) || 0, kept = actor.getAttribute('giant-dwarf:company-points') ?? {};
+    const points = own === company || (!own && company === 1 && !(1 in kept)) ? actor.getAttribute('quest.giant_dwarf.points') : kept[company];
+    return Number(points) >= 20;
+  };
+  // Live's secretaries change their words with the third delivery.
+  const regular = new Player(new PlayerSession(channel));
+  regular.setAttribute('quest.giant_dwarf.company', 1);
+  assert.deepEqual([20, 40, 60].map((points) => {
+    regular.setAttribute('quest.giant_dwarf.points', points);
+    return condition(regular, first, 'jzxdAM');
+  }), [false, false, true]);
+  assert.equal(credited(player, 1), true, 'the first company recognises its completed delivery');
   assert.equal(condition(player, blue, 'Mzu06u'), true, 'the second company starts with few tasks');
-  assert.equal(condition(player, blue, 'jzxdAM'), false, 'the first company score is not shared');
+  assert.equal(credited(player, 3), false, 'the first company score is not shared');
   const savedBeforeBlue = PlayerSave.fromPlayer(player);
   const restoredBeforeBlue = new Player(new PlayerSession(channel));
   restoredBeforeBlue.setUsername('giantdwarfcompany');
   savedBeforeBlue.applyToPlayer(restoredBeforeBlue);
-  assert.equal(condition(restoredBeforeBlue, first, 'jzxdAM'), true, 'the first company score survives restoration');
-  assert.equal(condition(restoredBeforeBlue, blue, 'jzxdAM'), false, 'the other company remains at zero after restoration');
+  assert.equal(credited(restoredBeforeBlue, 1), true, 'the first company score survives restoration');
+  assert.equal(credited(restoredBeforeBlue, 3), false, 'the other company remains at zero after restoration');
   api.emitCustomEvent('npc-dialogue:line', { player, npcId: blue, text: 'We need 3 copper ore in the next [number] minutes.' });
   api.emitCustomEvent('npc-dialogue:choice', { player, npcId: blue, option: "I'll take it." });
   const blueItem = Number(player.getAttribute('quest.giant_dwarf.task-item'));
@@ -24837,13 +24852,13 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   assert.equal(player.getInventory().getAmount(blueItem), blueAmount);
   api.emitCustomEvent('npc-dialogue:line', { player, npcId: blue, text: "I've completed your task! Here is your ore!" });
   assert.equal(player.getInventory().getAmount(blueItem), 0, 'the second company receives its ore');
-  assert.equal(condition(player, blue, 'jzxdAM'), true, 'the second company recognises a completed task');
+  assert.equal(credited(player, 3), true, 'the second company recognises a completed task');
   const saved = PlayerSave.fromPlayer(player);
   const restored = new Player(new PlayerSession(channel));
   restored.setUsername('giantdwarfcompany');
   saved.applyToPlayer(restored);
-  assert.equal(condition(restored, first, 'jzxdAM'), true, 'the first company retains its progress after restoration');
-  assert.equal(condition(restored, blue, 'jzxdAM'), true, 'the second company retains its progress after restoration');
+  assert.equal(credited(restored, 1), true, 'the first company retains its progress after restoration');
+  assert.equal(credited(restored, 3), true, 'the second company retains its progress after restoration');
 
   // The Purple Pewter clothing bonus is earned before any task selects a company.
   const bonusPlayer = new Player(new PlayerSession(channel));
@@ -24855,8 +24870,8 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   }
   assert.equal(talk('Purple Pewter Secretary', first, bonusPlayer).handled, true);
   assert.equal(condition(bonusPlayer, first, 'eQt6ua'), true, 'three H.A.M. pieces qualify for the bonus');
-  assert.equal(condition(bonusPlayer, first, 'jzxdAM'), true, 'Purple Pewter receives the bonus');
-  assert.equal(condition(bonusPlayer, blue, 'jzxdAM'), false, 'the unchosen Blue Opal has no bonus');
+  assert.equal(credited(bonusPlayer, 1), true, 'Purple Pewter receives the bonus');
+  assert.equal(credited(bonusPlayer, 3), false, 'the unchosen Blue Opal has no bonus');
   const decliningPlayer = new Player(new PlayerSession(channel));
   decliningPlayer.setUsername('giantdwarfbonus');
   PlayerSave.fromPlayer(bonusPlayer).applyToPlayer(decliningPlayer);
@@ -24864,17 +24879,17 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   assert.ok(Number(decliningPlayer.getAttribute('quest.giant_dwarf.task-item')) > 0, 'Purple offer is pending');
   api.emitCustomEvent('npc-dialogue:choice', { player: decliningPlayer, npcId: first, option: 'No thanks.' });
   assert.equal(decliningPlayer.getAttribute('giant-dwarf:company-points')[1], 18, 'refusing the first offer debits Purple');
-  assert.equal(condition(decliningPlayer, first, 'jzxdAM'), false, 'the penalty drops Purple below the 20-point branch');
+  assert.equal(credited(decliningPlayer, 1), false, 'the penalty drops Purple below the 20-point branch');
   const declinedRestored = new Player(new PlayerSession(channel));
   declinedRestored.setUsername('giantdwarfbonus');
   PlayerSave.fromPlayer(decliningPlayer).applyToPlayer(declinedRestored);
   assert.equal(declinedRestored.getAttribute('giant-dwarf:company-points')[1], 18, 'the refusal penalty survives restoration');
-  assert.equal(condition(declinedRestored, first, 'jzxdAM'), false);
+  assert.equal(credited(declinedRestored, 1), false);
   bonusPlayer.getDialogueManager().reset();
   assert.equal(talk('Blue Opal Secretary', blue, bonusPlayer).handled, true);
   api.emitCustomEvent('npc-dialogue:line', { player: bonusPlayer, npcId: blue, text: 'We need 3 copper ore in the next [number] minutes.' });
   api.emitCustomEvent('npc-dialogue:choice', { player: bonusPlayer, npcId: blue, option: "I'll take it." });
-  assert.equal(condition(bonusPlayer, blue, 'jzxdAM'), false, 'Blue Opal does not inherit the Purple Pewter bonus');
+  assert.equal(credited(bonusPlayer, 3), false, 'Blue Opal does not inherit the Purple Pewter bonus');
   const bonusItem = Number(bonusPlayer.getAttribute('quest.giant_dwarf.task-item'));
   const bonusAmount = Number(bonusPlayer.getAttribute('quest.giant_dwarf.task-amount'));
   assert.ok(bonusItem > 0 && bonusAmount >= 3 && bonusAmount <= 5, 'Blue Opal task was accepted');
@@ -24883,12 +24898,12 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   assert.equal(bonusPlayer.getInventory().getAmount(bonusItem), 0, 'Blue Opal receives the ore');
   bonusPlayer.getDialogueManager().reset();
   assert.equal(talk('Purple Pewter Secretary', first, bonusPlayer).handled, true, 'return to Purple Pewter after delivery');
-  assert.equal(condition(bonusPlayer, first, 'jzxdAM'), true, 'Purple Pewter retains its bonus');
+  assert.equal(credited(bonusPlayer, 1), true, 'Purple Pewter retains its bonus');
   const bonusRestored = new Player(new PlayerSession(channel));
   bonusRestored.setUsername('giantdwarfbonus');
   PlayerSave.fromPlayer(bonusPlayer).applyToPlayer(bonusRestored);
-  assert.equal(condition(bonusRestored, first, 'jzxdAM'), true, 'Purple Pewter bonus survives save and restore');
-  assert.equal(condition(bonusRestored, blue, 'jzxdAM'), true, 'Blue Opal delivery survives save and restore');
+  assert.equal(credited(bonusRestored, 1), true, 'Purple Pewter bonus survives save and restore');
+  assert.equal(credited(bonusRestored, 3), true, 'Blue Opal delivery survives save and restore');
 
   // Legacy checkpoint: the old implementation could persist this bonus before company choice.
   const legacy = new Player(new PlayerSession(channel));
@@ -24899,13 +24914,13 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   const legacyRestored = new Player(new PlayerSession(channel));
   legacyRestored.setUsername('giantdwarflegacy');
   PlayerSave.fromPlayer(legacy).applyToPlayer(legacyRestored);
-  assert.equal(condition(legacyRestored, first, 'jzxdAM'), true, 'legacy unassigned bonus belongs to Purple Pewter');
-  assert.equal(condition(legacyRestored, blue, 'jzxdAM'), false, 'legacy bonus is not Blue Opal progress');
+  assert.equal(credited(legacyRestored, 1), true, 'legacy unassigned bonus belongs to Purple Pewter');
+  assert.equal(credited(legacyRestored, 3), false, 'legacy bonus is not Blue Opal progress');
   assert.equal(talk('Blue Opal Secretary', blue, legacyRestored).handled, true);
   api.emitCustomEvent('npc-dialogue:line', { player: legacyRestored, npcId: blue, text: 'We need 3 copper ore in the next [number] minutes.' });
   api.emitCustomEvent('npc-dialogue:choice', { player: legacyRestored, npcId: blue, option: "I'll take it." });
-  assert.equal(condition(legacyRestored, blue, 'jzxdAM'), false, 'first Blue acceptance cannot inherit the legacy bonus');
-  assert.equal(condition(legacyRestored, first, 'jzxdAM'), true, 'first Blue acceptance preserves the legacy Purple bonus');
+  assert.equal(credited(legacyRestored, 3), false, 'first Blue acceptance cannot inherit the legacy bonus');
+  assert.equal(credited(legacyRestored, 1), true, 'first Blue acceptance preserves the legacy Purple bonus');
   const legacyItem = Number(legacyRestored.getAttribute('quest.giant_dwarf.task-item'));
   const legacyAmount = Number(legacyRestored.getAttribute('quest.giant_dwarf.task-amount'));
   assert.ok(legacyItem > 0 && legacyAmount >= 3 && legacyAmount <= 5, 'legacy player accepted the Blue task');
@@ -24917,8 +24932,8 @@ test('Giant Dwarf permits a second company after a completed delivery', (t) => {
   const legacyAgain = new Player(new PlayerSession(channel));
   legacyAgain.setUsername('giantdwarflegacy');
   PlayerSave.fromPlayer(legacyRestored).applyToPlayer(legacyAgain);
-  assert.equal(condition(legacyAgain, first, 'jzxdAM'), true, 'migrated Purple bonus survives another save');
-  assert.equal(condition(legacyAgain, blue, 'jzxdAM'), true, 'Blue delivery survives another save');
+  assert.equal(credited(legacyAgain, 1), true, 'migrated Purple bonus survives another save');
+  assert.equal(credited(legacyAgain, 3), true, 'Blue delivery survives another save');
 
 });
 
@@ -24932,20 +24947,25 @@ test('Giant Dwarf machine accepts coal or logs as the first used item without co
   quest.setStage(player, 20); player.setAttribute('quest.giant_dwarf.clothes', 2);
   const handler = handlers.itemOnObject.find(h => h.name === 'handleItemOnObject');
   const use = itemId => {
-    const event = { player, itemId, objectId: core.ObjectIdentifiers.SPINNING_MACHINE, handled: false };
+    const itemSlot = player.getInventory().getSlotForItemId(itemId);
+    const event = { player, itemId, itemSlot, item: player.getInventory().get(itemSlot), objectId: core.ObjectIdentifiers.SPINNING_MACHINE, handled: false };
     handler(event); return event;
   };
   for (const first of [core.ItemIdentifiers.LOGS, core.ItemIdentifiers.COAL]) {
     player.setAttribute('quest.giant_dwarf.machine', 0);
     player.getInventory().resetItems();
-    player.getInventory().adds(core.ItemIdentifiers.LOGS, 2);
+    const other = first === core.ItemIdentifiers.LOGS ? core.ItemIdentifiers.COAL : core.ItemIdentifiers.LOGS;
+    player.getInventory().adds(first, 2);
+    player.getInventory().adds(core.ItemIdentifiers.TINDERBOX, 1);
     assert.equal(use(first).handled, true);
-    assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.LOGS), 2);
+    assert.equal(player.getInventory().getAmount(first), 2);
     assert.equal(player.getAttribute('quest.giant_dwarf.machine'), 0);
     assert.equal(use(core.ItemIdentifiers.TINDERBOX).handled, true);
     assert.equal(player.getAttribute('quest.giant_dwarf.machine'), 0);
-    player.getInventory().adds(core.ItemIdentifiers.COAL, 2);
+    player.getInventory().adds(other, 2);
     assert.equal(use(first).handled, true);
+    // The fuel goes in over two ticks.
+    for (let i = 0; i < 3; i++) core.TaskManager.process();
     assert.equal(player.getAttribute('quest.giant_dwarf.machine'), 1);
     use(first);
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COAL), 1);

@@ -42,6 +42,10 @@ for (const copies of [1, 2]) for (const [what, leave] of Object.entries(TAKEN)) 
       if (fired(f)) break;
       leave(f);
       h.tick(f); // the run ends here, before the death is over and the pack goes to a grave
+      if (fired(f)) { // the catapult let go in the tick the hit landed: that shot counts
+        assert.deepEqual([count(f, ITEM.FUSED), h.stage(f)], [copies - 1, 12]);
+        break;
+      }
       assert.equal(count(f, ITEM.FUSED), copies, `${delays} ticks after loading`);
       assert.equal(h.stage(f), 11);
       h.tick(f);

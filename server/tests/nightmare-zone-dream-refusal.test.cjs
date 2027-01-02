@@ -76,7 +76,7 @@ function dreamer(t, quests = []) {
   }
   async function bytes(frame, ticks = 2) {
     sent.length = 0;
-    await client.handle(Buffer.from(frame, "hex"));
+    for (const one of [frame].flat()) await client.handle(Buffer.from(one, "hex"));
     for (let n = 0; n < ticks; n++) tick();
   }
   const hex = (...bytes) => Buffer.from(bytes.map((byte) => byte & 0xff)).toString("hex");
@@ -85,7 +85,8 @@ function dreamer(t, quests = []) {
   return {
     player, messages, sent,
     talkTo: () => bytes(hex(ClientPacketId.OPNPC1_ALT, 0, index >> 8, index + 128)),
-    dream: () => bytes(hex(ClientPacketId.OPNPC3, index + 128, index >> 8, 0)),
+    /** `times` clicks that reach the server in one tick. */
+    dream: (times = 1) => bytes(Array(times).fill(hex(ClientPacketId.OPNPC3, index + 128, index >> 8, 0))),
     proceed: (uid = CONTINUE) => bytes(resume(0xffff, uid)),
     chatbox: () => player.getPacketSender().getChatboxGroupId(),
     current: () => player.getDialogueManager().getCurrent(),
@@ -114,11 +115,13 @@ test("Dream cuts his greeting short with his own refusal, and Continue ends it",
   assert.equal(f.player.getDialogueManager().isActive(), false);
 });
 
-test("Dream with no talk open, and the option twice in one tick, both give the one line", async (t) => {
+test("Dream with no talk open, again over his refusal, and twice in one tick, gives the one line", async (t) => {
   const f = dreamer(t);
   await f.dream();
   assertRefused(f);
   await f.dream();
+  assertRefused(f);
+  await f.dream(2);
   assertRefused(f);
   await f.proceed();
   assert.equal(f.chatbox(), -1);

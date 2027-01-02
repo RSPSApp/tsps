@@ -15,7 +15,7 @@
             "qualifiesForTargetMode": true,
             "covered": [
               "Without the zoo mission report in the pack the zoo penguin's menu begins with \"I lost your mission report. Can I have another?\" at stage 50 (t1151), and is that and \"Never mind.\" at 90 (t2129, t2144). With the report in the bank: \"You have the report in your bank. How did you get a bank account comrade?\" (t2132, t2147), heads 5665 and 5662.",
-              "The debriefing without the zoo report ends with \"You do not have the Zoo mission report.\", head 5665, and stays at stage 90 (t1846, t1855, t1881)."
+              "The debriefing without the zoo report ends with \"You do not have the Zoo mission report.\", head 5665, and stays at stage 90 (t1846, t1855, t1881, t2010)."
             ],
             "excerptRef": "https://rsprox.com/recordings/07d147fd384b410589451d29498965ee/?from=2125&to=2150"
           },
@@ -59,6 +59,7 @@
           }
         ],
         "uncovered": [
+          "What the KGP Agent says when only the Lumbridge or the fake report is missing: no public recording and no Wiki page has one. Main's own line stays.",
           "A talk broken off at stage 40 or 95 and had again: no public recording found. Ours goes on from the first line after the stage.",
           "The zoo penguin's answer to a report lost for good, and the option's place in the menu at stages 45 and 55 to 85: no public recording found. Ours."
         ]

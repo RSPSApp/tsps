@@ -539,7 +539,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
 
   /**
    * The zoo penguin's option for another report while the player carries none (rsprox.com 07d147fd384b410589451d29498965ee
-   * t1151, t2129-2133, in the bank there). The answer to one lost for good is ours, worded as
+   * t1151; t2129-2133, in the bank there). The answer to one lost for good is ours, worded as
    * in RuneScape's version of the quest: no recording has it.
    */
   function lostReport(player) {

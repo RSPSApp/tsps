@@ -5,6 +5,8 @@
 // position, angle, scripts...), so one tap on the session sees them all, whichever PacketSender method or plugin sent them.
 // Reads about interfaces (`getInterfaces`, `isInterfaceOpen`, `getWidgetText`, ...) answer from this model and nothing else.
 
+const { fromCp1252 } = require("./Frames.PlayerSdk");
+
 // The widget packets (ServerPackets.ts, `ServerPacketId`); tests/player-sdk-coverage.test.cjs checks these against the enum.
 const OP = Object.freeze({
   INVENTORY_SLOT: 51, WIDGET_OPEN: 100, WIDGET_CLOSE: 101, WIDGET_SET_ROOT: 102, WIDGET_OPEN_SUB: 103, WIDGET_CLOSE_SUB: 104,
@@ -53,7 +55,7 @@ function closeMounted(widgets, state, group) {
 const cString = (buffer, at) => {
   let end = at;
   while (end < buffer.length && buffer[end] !== 0) end++;
-  return { value: buffer.toString("latin1", at, end), next: end + 1 };
+  return { value: fromCp1252(buffer.subarray(at, end)), next: end + 1 };
 };
 
 /** The scripts' arguments as the packet carries them: ints, int arrays (type 3) and string arrays (type 4). Best effort: a malformed list ends the read. */

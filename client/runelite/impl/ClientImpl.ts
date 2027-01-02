@@ -18,7 +18,7 @@ import type { Menu, MenuEntry } from "@runelite/api/Menu";
 import type { MessageNode } from "@runelite/api/MessageNode";
 import type { ObjectComposition } from "@runelite/api/ObjectComposition";
 import type { Prayer } from "@runelite/api/Prayer";
-import type { PerspectiveClient } from "@runelite/api/Perspective";
+import { LOCAL_TILE_SIZE, type PerspectiveClient } from "@runelite/api/Perspective";
 import type { Preferences } from "@runelite/api/Preferences";
 import type { Projectile } from "@runelite/api/Projectile";
 import type { Scene } from "@runelite/api/Scene";
@@ -46,6 +46,8 @@ import { state } from "../../network/serverConnection/state";
 import { getClientCycle, getCurrentTick } from "../../network/serverConnection/timing";
 import { IndexType } from "../../rs/cache/IndexType";
 import { chatHistory } from "../../rs/cs2/ChatHistory";
+import { clientDisplayState } from "../../rs/cs2/ClientDisplayState";
+import { RS_TO_RADIANS } from "../../rs/MathConstants";
 import { SKILL_IDS, type SkillId } from "../../rs/skill/skills";
 import { SpriteLoader } from "../../rs/sprite/SpriteLoader";
 import type { InterfaceParent } from "../../widgets/WidgetManager";
@@ -76,6 +78,10 @@ export class ClientImpl implements Client, PerspectiveClient {
     constructor(private readonly osrsClient: OsrsClient) {}
 
     // What Perspective reads, so it takes this facade as RuneLite's takes its Client.
+    get camera() {
+        return this.osrsClient.camera;
+    }
+
     get sceneGeometry() {
         return this.osrsClient.sceneGeometry;
     }
@@ -122,6 +128,10 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getVarpValue(varpId: number): number {
         return this.osrsClient.varManager?.getVarp(varpId) ?? 0;
+    }
+
+    getVarps(): ArrayLike<number> {
+        return this.osrsClient.varManager?.values ?? [];
     }
 
     getVarbitValue(varbitId: number): number {
@@ -189,6 +199,15 @@ export class ClientImpl implements Client, PerspectiveClient {
 
     getRealDimensions(): Dimension {
         return { width: this.getCanvasWidth(), height: this.getCanvasHeight() };
+    }
+
+    get3dZoom(): number {
+        const { camera } = this.osrsClient;
+        return Math.round(camera.viewportZoom * camera.getViewZoomScale());
+    }
+
+    getScale(): number {
+        return this.get3dZoom();
     }
 
     getViewportXOffset(): number {
@@ -684,6 +703,112 @@ export class ClientImpl implements Client, PerspectiveClient {
     getFollower(): NPC | null {
         // The NPC's id is in the high half. -1 is nobody.
         return this.actors.npc(this.getVarpValue(FOLLOWER_NPC) & 0xffff);
+    }
+
+    getCameraX(): number {
+        return Math.trunc(this.getCameraFpX());
+    }
+
+    getCameraY(): number {
+        return Math.trunc(this.getCameraFpY());
+    }
+
+    getCameraZ(): number {
+        return Math.trunc(this.getCameraFpZ());
+    }
+
+    getCameraFpX(): number {
+        return (this.osrsClient.camera.getPosX() - this.getBaseX()) * LOCAL_TILE_SIZE;
+    }
+
+    getCameraFpY(): number {
+        return (this.osrsClient.camera.getPosZ() - this.getBaseY()) * LOCAL_TILE_SIZE;
+    }
+
+    getCameraFpZ(): number {
+        return this.osrsClient.camera.getPosY() * LOCAL_TILE_SIZE;
+    }
+
+    getCameraPitch(): number {
+        return Math.round(this.osrsClient.camera.getScenePitchAngle() * 8) & 16383;
+    }
+
+    getCameraFpPitch(): number {
+        return this.osrsClient.camera.getScenePitchAngle() * RS_TO_RADIANS;
+    }
+
+    getCameraFpYaw(): number {
+        // The engine's goes the other way around.
+        return (2048 - this.osrsClient.camera.yaw) % 2048 * RS_TO_RADIANS;
+    }
+
+    getCameraMode(): number {
+        return this.osrsClient.freeCamera.active ? 1 : 0;
+    }
+
+    setCameraMode(mode: number): void {
+        if (mode !== 0 && mode !== 1) throw new Error("invalid camera mode");
+        this.osrsClient.freeCamera.setActive(mode === 1);
+    }
+
+    setFreeCameraSpeed(speed: number): void {
+        clientDisplayState.freeCamSpeed = speed;
+    }
+
+    getCameraFocalPointX(): number {
+        return this.focalPoint().x;
+    }
+
+    getCameraFocalPointY(): number {
+        return this.focalPoint().y;
+    }
+
+    getCameraFocalPointZ(): number {
+        return this.focalPoint().z;
+    }
+
+    setCameraFocalPointX(x: number): void {
+        this.moveFocalPoint({ x });
+    }
+
+    setCameraFocalPointY(y: number): void {
+        this.moveFocalPoint({ y });
+    }
+
+    setCameraFocalPointZ(z: number): void {
+        this.moveFocalPoint({ z });
+    }
+
+    private focalPoint(): { x: number; y: number; z: number } {
+        const { camera, freeCamera } = this.osrsClient, free = freeCamera.place();
+        const [x, y, z] = free ? [free.x / LOCAL_TILE_SIZE, free.height, free.y / LOCAL_TILE_SIZE] : camera.focalPoint;
+        return { x: (x - this.getBaseX()) * LOCAL_TILE_SIZE, y: y * LOCAL_TILE_SIZE, z: (z - this.getBaseY()) * LOCAL_TILE_SIZE };
+    }
+
+    private moveFocalPoint(to: { x?: number; y?: number; z?: number }): void {
+        if (!this.osrsClient.freeCamera.active) throw new Error("must be in free camera mode");
+        const { x, y, z } = { ...this.focalPoint(), ...to };
+        this.osrsClient.freeCamera.moveTo(x + this.getBaseX() * LOCAL_TILE_SIZE, z + this.getBaseY() * LOCAL_TILE_SIZE, y);
+    }
+
+    getOculusOrbState(): number {
+        return this.getCameraMode();
+    }
+
+    setOculusOrbState(state: number): void {
+        this.setCameraMode(state);
+    }
+
+    setOculusOrbNormalSpeed(speed: number): void {
+        this.setFreeCameraSpeed(speed);
+    }
+
+    isCameraShakeDisabled(): boolean {
+        return this.osrsClient.cameraShakeDisabled;
+    }
+
+    setCameraShakeDisabled(disabled: boolean): void {
+        this.osrsClient.cameraShakeDisabled = disabled;
     }
 
     getCameraYaw(): number {

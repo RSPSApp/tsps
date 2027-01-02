@@ -199,3 +199,16 @@ test('structured settings normalize before mixed-format layering and editor writ
   assert.equal(mergeWorldConfig(shipped, plan.nextLocal).pluginConfig['Prayer:sequentialBurying'], true);
   assert.throws(() => mergeWorldConfig(shipped, { plugins: { Prayer: { enabled: 1 } } }), /plugins.Prayer.enabled/);
 });
+
+test('zones round-trip separately from scalar settings and use world validation', () => {
+  const zones = [{ tags: ['pvp'] }, { tags: ['safe'], z: 0, polygon: [[10,10],[20,10],[20,20],[10,20]] }];
+  const dir = tmp({ name: 'Mine' });
+  try {
+    const { plan } = run({ name: 'Mine' }, { zones });
+    assert.deepEqual(plan.errors, []);
+    WorldConfigStore.write(dir, plan.nextLocal, WorldConfigStore.read(dir).localHash);
+    assert.deepEqual(WorldConfigStore.read(dir).local, { name: 'Mine', zones });
+    assert.deepEqual(run({ zones }, { zones: [] }).plan.nextLocal, {});
+    assert.ok(run({}, { zones: [{ tags: ['safe'], z: 0, polygon: [] }] }).plan.errors.length);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -1,22 +1,24 @@
 "use strict";
 
+const Scenes = require("./Scenes.MageArena");
+
 /**
  * Praying at the god statues (https://oldschool.runescape.wiki/w/Mage_Arena), as rsprox
- * captures (rev 235) show it. "You kneel and chant to <god>..." opens without a continue
- * button, the player prays (645) a tick later, and a tick after that:
+ * captures (rev 235 and 243) show it. "You kneel and chant to <god>..." opens without
+ * a continue button. The first prayer animates (645) a tick later.
  *
- * - the first cape an account gets lands on the floor at the statue's own tile, with a large
- *   smoke puff (188, height 60) and sound 1930 there, and a tick later the full message
- *   "...Suddenly a cape appears before you." The Mage Arena I varp advances from 6 to 7;
- * - every later prayer asks "How many would you like to take?" (skillmulti mode 23, opening on
- *   1, at most the free inventory slots) and puts the capes straight in the pack with
+ * - On the next tick the choice advances varp 267 from 6 to 7 with smoke (188, height
+ *   60) and sound 1930 at the statue. One tick later the first cape lands there and
+ *   the result reads "...Suddenly a cape appears before you."
+ * - Later prayers animate with the first box, and two ticks after it ask "How many would you like to take?" (skillmulti mode 23, opening on
+ *   1, at most the free inventory slots) and put the capes straight in the pack with
  *   "...Suddenly a cape appears in your pack.", the puff one tile south of the statue.
  *
  * Cape ids: 2412 Saradomin, 2413 Guthix, 2414 Zamorak.
  */
 const MageArenaI = require("./MageArenaI.MageArena");
 
-const CAPE_RECEIVED_ATTRIBUTE = "mage-arena:cape-received";
+const { CAPE_RECEIVED_ATTRIBUTE } = MageArenaI;
 
 const STATUES = Object.freeze({
   2873: Object.freeze({ name: "Saradomin", capeId: 2412, x: 2500, y: 4720 }),
@@ -33,7 +35,6 @@ const FIRST_CAPE_LIFETIME = 50;
 const TAKE_MENU_MODE = 23;
 const CHANTED = "You feel a rush of energy charge through your veins.";
 
-let api;
 let core;
 
 function statueFor(objectId) {
@@ -41,25 +42,11 @@ function statueFor(objectId) {
 }
 
 const chantLine = (statue) => `You kneel and chant to ${statue.name}...`;
-const floorLine = (statue) => `${chantLine(statue)} ${CHANTED} Suddenly a cape appears before you.`;
-const packLine = (statue) => `${chantLine(statue)} ${CHANTED} Suddenly a cape appears in your pack.`;
+const floorLine = (statue) => `${chantLine(statue)}<br>${CHANTED}<br>Suddenly a cape appears before you.`;
+const packLine = (statue) => `${chantLine(statue)}<br>${CHANTED}<br>Suddenly a cape appears in your pack.`;
 /** A later prayer with a full pack (Transcript:Mage Arena I). */
 const noRoomLine = (statue) =>
   `${chantLine(statue)} ... but there is no response. You feel that making space in your inventory could help.`;
-
-/** Runs `action` after `ticks` game ticks. */
-function later(ticks, action) {
-  const { Task } = core;
-  api.getTaskManager().submit(new (class extends Task {
-    constructor() {
-      super(ticks);
-    }
-    execute() {
-      this.stop();
-      action();
-    }
-  })());
-}
 
 function smoke(player, statue, dy) {
   player.getPacketSender().sendGraphic(
@@ -69,20 +56,21 @@ function smoke(player, statue, dy) {
   player.getPacketSender().sendSoundEffect(CAPE_SOUND, 1, 0);
 }
 
-function capeOnFloor(player, statue) {
+function choose(player, statue) {
+  MageArenaI.recordCapeChoice(player);
   smoke(player, statue, 0);
-  later(1, () => {
-    core.ItemOnGroundManager.registerLocation(
-      player,
-      new core.Item(statue.capeId, 1),
-      new core.Location(statue.x, statue.y, 0),
-      undefined,
-      { goesGlobal: false, despawnDelay: FIRST_CAPE_LIFETIME }
-    );
-    player.setAttribute(CAPE_RECEIVED_ATTRIBUTE, true);
-    MageArenaI.recordCapeChoice(player);
-    core.StatementDialogue.send(player, floorLine(statue));
-  });
+}
+
+function capeOnFloor(player, statue) {
+  core.ItemOnGroundManager.registerLocation(
+    player,
+    new core.Item(statue.capeId, 1),
+    new core.Location(statue.x, statue.y, 0),
+    undefined,
+    { goesGlobal: false, despawnDelay: FIRST_CAPE_LIFETIME }
+  );
+  player.setAttribute(CAPE_RECEIVED_ATTRIBUTE, true);
+  core.StatementDialogue.send(player, floorLine(statue));
 }
 
 function capesToPack(player, statue, amount) {
@@ -93,18 +81,41 @@ function capesToPack(player, statue, amount) {
   core.StatementDialogue.send(player, packLine(statue));
 }
 
-function askHowMany(player, statue) {
+// Keep busy through the reward box (02541b7d t5668-5671).
+function finish(scene, show) {
+  scene.chant = null;
+  Scenes.release(scene);
+  scene.player.getPacketSender().withChatboxOwner(scene, show);
+  Scenes.remember(scene);
+  scene.done = true;
+}
+
+function askHowMany(player, statue, scene) {
   const free = player.getInventory().getFreeSlots();
   if (free <= 0) {
+    if (scene) Scenes.end(scene);
     core.StatementDialogue.send(player, noRoomLine(statue));
     return;
   }
-  player.getPacketSender().sendCreationMenu(new core.CreationMenu(
+  const menu = new core.CreationMenu(
     "How many would you like to take?",
     [statue.capeId],
-    { execute: (_itemId, amount) => capesToPack(player, statue, amount) },
+    { execute(_itemId, amount) {
+      if (!Scenes.takeMenu(scene)) return;
+      if (!MageArenaI.canUseRewardChamber(player)) return Scenes.end(scene);
+      if (player.getInventory().getFreeSlots() < 1) return Scenes.end(scene);
+      finish(scene, () => capesToPack(player, statue, Math.min(free, amount)));
+    } },
     { mode: TAKE_MENU_MODE, maxAmount: free, lastAmount: 1 }
-  ));
+  );
+  if (scene) {
+    scene.chant = null;
+    Scenes.release(scene);
+    scene.menu = menu;
+  }
+  // The menu takes the chant's place as the prayer's open chatbox (1a591ab3 t3012), so a click that closes a chat closes it.
+  player.getPacketSender().sendCreationMenu(menu, scene);
+  if (scene) Scenes.remember(scene);
 }
 
 function prayAt(event) {
@@ -115,17 +126,37 @@ function prayAt(event) {
     player.sendMessage("You need to defeat Kolodion before claiming a god cape.");
     return;
   }
-  core.StatementDialogue.send(player, chantLine(statue), false);
-  later(1, () => {
-    player.performAnimation(new core.Animation(PRAY_ANIMATION, 10));
-    later(1, () => {
-      if (player.getAttribute(CAPE_RECEIVED_ATTRIBUTE)) {
-        later(1, () => askHowMany(player, statue));
-      } else {
-        capeOnFloor(player, statue);
-      }
-    });
+  if (Scenes.absent(player)) return;
+  // Another click on a statue neither restarts nor delays the prayer (c52b00cf t2501, 1a591ab3 t3000 and t3011).
+  if (Scenes.chanting(player)) return;
+  const received = player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) === true;
+  const scene = Scenes.begin(player, prayer => {
+    if (prayer.menu || prayer.done) return;
+    if (!MageArenaI.canUseRewardChamber(player) || received !== (player.getAttribute(CAPE_RECEIVED_ATTRIBUTE) === true)) {
+      return Scenes.end(prayer);
+    }
+    if (prayer.age === 1 && !received) pray(player);
+    // Rev 243, 02541b7d t5667-5668. The choice precedes delivery. Only delivery
+    // sets cape-received, so even a save between them can retry the first drop.
+    if (prayer.age === 2) return received ? askHowMany(player, statue, prayer) : choose(player, statue);
+    if (prayer.age === 3) finish(prayer, () => capeOnFloor(player, statue));
   });
+  scene.prayer = true;
+  scene.chant = statue;
+  kneel(scene, statue);
+  if (received) pray(player);
+}
+
+function pray(player) {
+  player.performAnimation(new core.Animation(PRAY_ANIMATION, 10));
+}
+
+/** The chant's box, without a continue button. The player can't move while it is up. */
+function kneel(scene, statue) {
+  const { player } = scene;
+  player.getPacketSender().withChatboxOwner(scene, () => core.StatementDialogue.send(player, chantLine(statue), false));
+  Scenes.remember(scene);
+  Scenes.hold(scene);
 }
 
 /** "mage-arena:cape-received" { player, received }: whether the statues have given this account a god cape. */
@@ -139,7 +170,7 @@ function restoreCapeProgress({ player }) {
 }
 
 module.exports = function registerStatues(pluginApi) {
-  api = pluginApi;
+  const api = pluginApi;
   core = api.core;
   api.persistAttribute(CAPE_RECEIVED_ATTRIBUTE, false);
   api.onPlayerLogin(restoreCapeProgress);
@@ -159,11 +190,11 @@ Object.assign(module.exports, {
     floorLine,
     packLine,
     noRoomLine,
+    choose,
     capeOnFloor,
     capesToPack,
     askHowMany,
     prayAt,
-    setApi(value) { api = value; },
     setCore(value) { core = value; },
   },
 });

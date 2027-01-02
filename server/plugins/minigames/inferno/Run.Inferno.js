@@ -997,9 +997,14 @@ function healerSpot(jad, index) {
 function processRun({ player }) {
   const session = sessionOf(player);
   if (!session) return;
+  // Out of the arena first: the area step runs before this and destroys the arena when its only
+  // player was moved out, so checking isDestroyed first would keep the task and saved wave alive.
+  if (!inArena(player)) {
+    movedOut(player, session);
+    return;
+  }
   if (session.area.isDestroyed()) {
     sessions.delete(player);
-    // Something moved them past the ways out (a staff teleport, another plugin's move).
     player.getPacketSender().sendVarbit(IN_INFERNO_VARBIT, 0);
     return;
   }
@@ -1172,7 +1177,7 @@ function onTaskMatch(request) {
 }
 
 // Ends the run outside, by TzHaar-Ket-Keh.
-function finishRun(player, wavesCleared, won) {
+function finishRun(player, wavesCleared, won, landed = null) {
   const { ItemIdentifiers: Items } = core;
   const session = sessionOf(player);
   sessions.delete(player);
@@ -1185,14 +1190,16 @@ function finishRun(player, wavesCleared, won) {
   player.setAttribute(ATTR_PAUSED_AT_MS, null);
   player.setNpcViewDistance?.(null);
   if (session?.zuk) zuk.closeHud(player, session.zuk);
-  if (session) {
+  // A moved-out run's area is already destroyed by the area step; leaving it would clear the
+  // area the player has just entered.
+  if (session && !session.area.isDestroyed()) {
     session.area.leave(player, false);
     if (player.getArea() === session.area) player.setArea(null);
     session.area.destroy();
   }
   player.getCombat().reset();
   player.getMovementQueue().setBlockMovement(false);
-  player.moveTo(exitTile());
+  if (!landed) player.moveTo(exitTile());
   const keh = TZHAAR_KET_KEH;
   if (won) {
     // Out before his death block: the pet's chance is read, and the kill told and credited, here, in the block's order.
@@ -1232,6 +1239,8 @@ function finishRun(player, wavesCleared, won) {
   // his recorded tip: "death will cancel your task"). A win keeps a task of 2 or 3 going.
   api.emitCustomEvent("slayer:leave-task-area", { player, npcId: core.NpcIdentifiers.TZKAL_ZUK, message: "the Inferno" });
   CombatAchievements.finish(player, false);
+  // Moved out: the run ends where they landed, with no exit TokKul or dialogue.
+  if (landed) return;
   const tokkul = tokkulFor(player, failedRunTokkul(wavesCleared));
   if (give(player, Items.TOKKUL, tokkul)) player.sendMessage(FULL_PACK_MESSAGE);
   if (tokkul > 0) {
@@ -1267,6 +1276,14 @@ function enter(player) {
   player.setAttribute(ATTR_START_WAVE, null);
   startRun(player, wave, null, FIRST_WAVE_AFTER_LANDING_TICKS);
   player.performAnimation(new core.Animation(LANDING_ANIM));
+}
+
+/** Moved out of the arena by something other than the ways out: the run ends where they landed
+ * (a win already earned is paid there), as the Fight Caves' postLeave ends a run left that way. */
+function movedOut(player, session) {
+  const landed = player.getLocation().clone();
+  if (runWon(session)) finishRun(player, FINAL_WAVE, true, landed);
+  else finishRun(player, session.wave - 1, false, landed);
 }
 
 function leave(player) {
@@ -1377,6 +1394,11 @@ function runLogout({ player }) {
   if (!session) return;
   if (runWon(session)) {
     finishRun(player, FINAL_WAVE, true);
+    return;
+  }
+  // Moved out on the logout tick: the run ends there instead of being saved to resume.
+  if (!inArena(player)) {
+    movedOut(player, session);
     return;
   }
   saveRun(player, session);

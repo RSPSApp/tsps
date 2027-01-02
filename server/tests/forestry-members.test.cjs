@@ -239,6 +239,7 @@ test('a golden pheasant egg rolls once per retrieved egg and is recorded in the 
   assert.equal(p.messages.at(-1), '<col=ef1020>You feel a connection to the pheasants as if one wishes to travel with you...</col>');
   assert.ok(forestryEvents.some(([name, e]) => name === 'collection-log:obtain' && e.itemId === 28663), 'collection log');
   assert.equal(p.getAttribute('forestry:pheasant-golden-roll'), true, 'the one roll for this egg is spent');
+  Math.random = random;
 });
 
 test('a golden pheasant egg roll stays spent until an egg is handed in', () => {
@@ -513,6 +514,37 @@ test('the circles: exactly one whose colour and shape are both unique', () => {
     const all = [odd, ...others];
     const unique = all.filter(([c, s]) => all.filter(([c2]) => c2 === c).length === 1 && all.filter(([, s2]) => s2 === s).length === 1);
     assert.deepEqual(unique, [odd]);
+  }
+});
+
+test('the circles: two pairs beside the odd one, of every recorded layout', () => {
+  // The four others by [shapes, colours]: 07fdcaff41544ba8920c20d654e7f47c t3396 is 2 by 2, t3456 2 by 3, t3366 3 by 2.
+  const seen = new Set();
+  for (let i = 0; i < 2000; i++) {
+    const { odd, others } = Ritual.pickCircles();
+    const shapes = others.map(([, s]) => s), colours = others.map(([c]) => c);
+    assert.equal(new Set([odd, ...others].map(String)).size, 5, 'five different circles');
+    for (const value of [...odd, ...shapes, ...colours]) assert.ok(value >= 0 && value <= 3);
+    const pairs = (list) => list.every((v) => list.filter((w) => w === v).length === 2);
+    assert.ok(pairs(shapes) || pairs(colours), JSON.stringify(others));
+    seen.add(`${new Set(shapes).size}x${new Set(colours).size}`);
+  }
+  assert.deepEqual([...seen].sort(), ['2x2', '2x3', '3x2']);
+});
+
+test('the circles lie within three tiles of the tree, wherever the Dryad stands (07fdcaff41544ba8920c20d654e7f47c t3366)', () => {
+  for (let round = 0; round < 10; round++) {
+    const event = startEvent('ritual', [fakePlayer()]);
+    for (let step = 0; step < 8; step++) {
+      assert.equal(event.circles.length, 5);
+      for (const { at } of event.circles) {
+        const [dx, dy] = [at.getX() - WILLOW.x, at.getY() - WILLOW.y];
+        assert.ok(dx >= -3 && dx <= 4 && dy >= -3 && dy <= 4, `${dx},${dy} from a 2x2 tree`);
+        assert.ok(!at.equals(event.dryad.getLocation()), 'not under her');
+      }
+      ticks(30);
+    }
+    Spawns.quiet.length = 0;
   }
 });
 

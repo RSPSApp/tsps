@@ -133,6 +133,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
+  const { createQuestions, clickedItem } = require("../../combat/TeleportQuestions");
+  const questions = createQuestions(() => api.core);
   const platform = require("../monkeymadnessii/Platform.MonkeyMadnessII");
   let ride;
 
@@ -2096,15 +2098,15 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
    * Squash on the Gnome Restaurant's grand seed pod: the pod is used up and Farming drops five levels for the same
    * teleport (Wiki, Grand seed pod and Royal seed pod: both show the one animation), up to level 30 Wilderness too.
    */
-  function squashSeedPod(player) {
+  function squashSeedPod(event) {
+    const { player } = event, source = clickedItem(event);
+    if (!source.current()) return;
     if (!TeleportHandler.checkReqs(player, SEED_POD_LANDING, SEED_POD_WILDERNESS_LIMIT)) return;
     TeleportHandler.confirm(player, SEED_POD_LANDING, () => {
-      const inventory = player.getInventory();
-      if (!inventory.contains(GRAND_SEED_POD_ITEM)) return;
-      inventory.deleteNumber(GRAND_SEED_POD_ITEM, 1);
+      if (!source.spend()) return;
       player.getSkillManager().decreaseCurrentLevel(api.core.Skill.FARMING, SQUASH_FARMING_DRAIN, 0);
       seedPodTeleport(player);
-    }, SEED_POD_WILDERNESS_LIMIT, { item: GRAND_SEED_POD_ITEM });
+    }, SEED_POD_WILDERNESS_LIMIT, { item: GRAND_SEED_POD_ITEM, guard: questions.guard(player, source) });
   }
 
   function describeTeleports({ list }) {
@@ -2123,7 +2125,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     }
     if (itemId === GRAND_SEED_POD_ITEM && option === "squash") {
       event.handled = true;
-      squashSeedPod(player);
+      squashSeedPod(event);
       return;
     }
     if (option === "inspect" && (itemId === SATCHEL_ITEM || itemId === FILLED_SATCHEL_ITEM)) {
@@ -2672,6 +2674,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemOnNpc(handleItemOnNpc);
+  questions.attach(api);
   api.onItemAction(handleItemAction);
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(CRASH_ZONE, handleCrashZone);

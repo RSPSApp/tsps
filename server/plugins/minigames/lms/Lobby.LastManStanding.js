@@ -13,10 +13,13 @@
  * - the lobby overlay (333) shows the rank ("Novice (500)"), the coffer and each mode's queue
  *   ("(13/24)", recoloured while the player waits in it), refreshed every 5 ticks, inside the
  *   lobby's building only, on its three floors (data `lobby.overlay`), and not before Lisa's
- *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47); each mode's
- *   wizard calls "Come on, we need 5 more competitive participants!" ("... High Stakes
- *   participants!"; for the last one "Come on, we need another competitive participant!");
- * - a game starts as the last player it needs arrives;
+ *   introduction: it opens on the tick br_tutorial goes 0 to 1 (t47);
+ * - Lisa calls for players overhead: "Come on, we need 5 more competitive participants!" ("... High Stakes
+ *   participants!"; for the last one "Come on, we need another competitive participant!"), every 15 ticks, the
+ *   two in turn, also with nobody waiting or High Stakes closed, never for Casual, and not during a countdown;
+ * - a Competitive or High Stakes game starts as the last player it needs arrives. Casual (Wiki) waits 60 seconds from
+ *   its fourth player for others to join, and starts at once with 24; Lisa calls the last 30 overhead (data
+ *   `countdown` of the mode). A wait that has begun runs out, also with fewer left;
  * - the scoreboard: "Wins: 1", "Kills: 5", "Games played: 8" (395 in the chatbox).
  * Wiki: Casual starts with 4; Competitive and High Stakes need a total level of 750 and 30 quest
  * points, or 1,500; Competitive only on members' worlds; no High Stakes for Ironmen; three
@@ -53,6 +56,10 @@ const nearby = new Set();
 const dying = new WeakSet();
 /** Waiting High Stakes players told that their coffer no longer holds the fee. */
 const toldShort = new WeakSet();
+/** How far each mode's countdown is, in ticks, while it runs. */
+const countdowns = new Map();
+/** The lobby's tick of each mode's last call for players. */
+const called = new Map();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
@@ -316,18 +323,53 @@ function refreshOverlay(player, counts = null) {
   }
 }
 
-/** A mode's wizard calls for players (captured line), when someone waits for more. */
-function shout(mode, count, min) {
-  const id = Common.npcId(mode.wizard);
-  const wizard = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
-  const n = min - count;
-  wizard?.forceChat(Common.message(n === 1 ? "wizardNeedOne" : "wizardNeed", { n, mode: mode.shout }));
+/** A line over Lisa's head: every call in the lobby is hers (20261026T161730). */
+function lisaSays(line) {
+  const id = Common.npcId("br_host");
+  const lisa = Common.core.World.getNpcs().search((npc) => npc?.getId() === id);
+  lisa?.forceChat(line);
 }
 
-/** Who of a mode's queue can play: all of it, or for High Stakes those who can pay. One who can't is told so once. */
+/**
+ * Lisa calls for players (captured lines) for one of the modes short of them, [mode, how many more] each, also where nobody
+ * waits. She has one line at a time, so they take turns: the one she called for longest ago.
+ */
+function callForPlayers(short) {
+  if (countdowns.size > 0 || clock % Common.data.lobby.callEvery !== 0) return;
+  const last = ([mode]) => called.get(mode) ?? -1;
+  const [next] = short.sort((a, b) => last(a) - last(b));
+  if (!next) return;
+  const [mode, n] = next;
+  called.set(mode, clock);
+  lisaSays(Common.message(n === 1 ? "needOne" : "needMore", { n, mode: mode.shout }));
+}
+
+/**
+ * Whether a mode's wait is over: at once without a countdown or with all the players it takes, else when the countdown has
+ * run. Counts one tick of it otherwise, with Lisa's line for that tick.
+ */
+function countedDown(mode, count) {
+  const { countdown } = mode;
+  if (!countdown || count >= mode.maxPlayers) return true;
+  const ticks = countdowns.get(mode) ?? 0;
+  if (ticks >= countdown.start) return true;
+  countdowns.set(mode, ticks + 1);
+  const seconds = countdown.calls[ticks];
+  if (seconds) lisaSays(Common.message("countdown", { seconds, mode: mode.shout }));
+  else if (ticks === countdown.starting) lisaSays(Common.message("starting", { mode: mode.shout }));
+  return false;
+}
+
+const isDying = (player) => player.isDyingReturn?.() === true || dying.has(player);
+
+/**
+ * Who of a mode's queue can play: for High Stakes those who can pay; one who can't is told so once. Nobody whose death is
+ * under way: taken into the game, the respawn would leave them on its island without being in it.
+ */
 function readyToPlay(mode, queue) {
-  if (!mode.fee) return queue;
-  return queue.filter((player) => {
+  const living = queue.filter((player) => !isDying(player));
+  if (!mode.fee) return living;
+  return living.filter((player) => {
     if (Coffer.canPay(player, mode.fee)) {
       toldShort.delete(player);
       return true;
@@ -364,18 +406,28 @@ function startGame(mode, players) {
 function tick() {
   clock++;
   const counts = new Map();
+  const short = [];
   for (const mode of modes()) {
     const min = minPlayers(mode);
     const queue = queued(mode);
     const ready = readyToPlay(mode, queue);
-    if (ready.length >= min) {
+    const enough = ready.length >= min;
+    // A countdown that has begun runs out, also with fewer left (20261026T161730 t593-643); who is there counts at its end.
+    if ((enough || countdowns.has(mode)) && !countedDown(mode, ready.length)) {
+      counts.set(mode, queue.length);
+      continue;
+    }
+    countdowns.delete(mode);
+    if (enough) {
       startGame(mode, ready.slice(0, mode.maxPlayers));
       counts.set(mode, queued(mode).length);
       continue;
     }
     counts.set(mode, queue.length);
-    if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, ready.length, min);
+    // The countdown is Casual's only call.
+    if (!mode.countdown) short.push([mode, min - ready.length]);
   }
+  callForPlayers(short);
   const refresh = clock % Common.data.lobby.overlayEvery === 0;
   for (const player of source.players()) {
     if (!player?.isRegistered?.()) continue;
@@ -391,7 +443,7 @@ function tick() {
  * come back, as they would through the barrier.
  */
 function returnBelongings(player) {
-  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true || dying.has(player)) return;
+  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || isDying(player)) return;
   Stash.giveBack(player);
 }
 

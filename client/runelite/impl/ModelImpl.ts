@@ -1,0 +1,99 @@
+import type { AABB, Model } from "@runelite/api/Model";
+import { flattenedHeight } from "../../game/scene/ActorFlatten";
+import type { Model as EngineModel } from "../../rs/model/Model";
+
+/** The box is at least this wide, to half its size. */
+const MIN_EXTREME = 32;
+/** What the game makes the box of something it only tests by its box wider by. */
+const BOX_MARGIN = 8;
+
+/** One of the engine's models as plugins see it. */
+export class ModelImpl implements Model {
+    private heights?: ArrayLike<number>;
+
+    constructor(
+        private readonly model: EngineModel,
+        private readonly boxed = false,
+        /** Drawn flat, under a boat. */
+        private readonly flat = false,
+    ) {}
+
+    getModel(): Model {
+        return this;
+    }
+
+    getVerticesCount(): number {
+        return this.model.verticesCount;
+    }
+
+    getVerticesX(): ArrayLike<number> {
+        return this.model.verticesX;
+    }
+
+    getVerticesY(): ArrayLike<number> {
+        return this.heights ??= this.flat ? Float32Array.from(this.model.verticesY, flattenedHeight) : this.model.verticesY;
+    }
+
+    getVerticesZ(): ArrayLike<number> {
+        return this.model.verticesZ;
+    }
+
+    getFaceCount(): number {
+        return this.model.faceCount;
+    }
+
+    getFaceIndices1(): ArrayLike<number> {
+        return this.model.indices1;
+    }
+
+    getFaceIndices2(): ArrayLike<number> {
+        return this.model.indices2;
+    }
+
+    getFaceIndices3(): ArrayLike<number> {
+        return this.model.indices3;
+    }
+
+    getFaceColors1(): ArrayLike<number> {
+        return this.model.faceColors1;
+    }
+
+    getFaceColors2(): ArrayLike<number> {
+        return this.model.faceColors2;
+    }
+
+    getFaceColors3(): ArrayLike<number> {
+        return this.model.faceColors3;
+    }
+
+    getFaceTransparencies(): ArrayLike<number> | null {
+        return this.model.faceAlphas ?? null;
+    }
+
+    getAABB(orientation: number): AABB {
+        const angle = orientation * Math.PI / 1024, sin = Math.sin(angle), cos = Math.cos(angle);
+        const xs = this.getVerticesX(), ys = this.getVerticesY(), zs = this.getVerticesZ();
+        // From the middle of the model, which always lies in the box.
+        const low = [0, 0, 0], high = [0, 0, 0];
+        for (let i = 0; i < this.getVerticesCount(); i++) {
+            const at = [Math.floor(xs[i] * cos + zs[i] * sin), Math.trunc(ys[i]), Math.floor(zs[i] * cos - xs[i] * sin)];
+            for (let axis = 0; axis < 3; axis++) {
+                low[axis] = Math.min(low[axis], at[axis]);
+                high[axis] = Math.max(high[axis], at[axis]);
+            }
+        }
+        const centre = low.map((from, axis) => Math.trunc((high[axis] + from) / 2));
+        const extreme = low.map((from, axis) => {
+            const half = Math.trunc((high[axis] - from + 1) / 2);
+            return axis === 1 ? half : Math.max(MIN_EXTREME, half) + (this.boxed ? BOX_MARGIN : 0);
+        });
+        return {
+            getCenterX: () => centre[0], getCenterY: () => centre[1], getCenterZ: () => centre[2],
+            getExtremeX: () => extreme[0], getExtremeY: () => extreme[1], getExtremeZ: () => extreme[2],
+        };
+    }
+
+    useBoundingBox(): boolean {
+        return this.boxed;
+    }
+}

@@ -1,3 +1,4 @@
+import { cp1252Char } from "../../common/cp1252";
 import { FloatUtil } from "../../common/utils/FloatUtil";
 
 export class ByteBuffer {
@@ -175,7 +176,7 @@ export class ByteBuffer {
     readString(endValue: number = 0): string {
         let str = "";
         while (this.getByte(this.offset) !== endValue) {
-            str += String.fromCharCode(this.readUnsignedByte());
+            str += cp1252Char(this.readUnsignedByte());
         }
         this.readByte();
         return str;

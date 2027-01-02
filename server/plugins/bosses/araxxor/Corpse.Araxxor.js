@@ -382,6 +382,8 @@ function harvest({ player, npc }) {
   const session = sessionOf(npc);
   if (!validCorpse(npc, session)) return false;
   session.harvested = true;
+  // Live sends enabled_ops 0 when Harvest is clicked on the corpse (rsprox 1094/1095 parity).
+  npc.setEnabledOps?.(0);
   player.performAnimation(new core.Animation(Shared.HARVEST_ANIMATION));
   const pet = session.pendingPet ?? [];
   later(HARVEST_LOOT_TICKS, npc, () => {
@@ -408,6 +410,8 @@ function destroyConfirmed({ player, npc }) {
   const session = sessionOf(npc);
   if (!validCorpse(npc, session)) return;
   session.destroyed = true;
+  // Live sends enabled_ops 0 when Destroy is confirmed on the corpse (rsprox 1094/1095 parity).
+  npc.setEnabledOps?.(0);
   player.performAnimation(new core.Animation(Shared.HARVEST_ANIMATION));
   const clues = (session.stash ?? []).filter((drop) => drop.itemId === Shared.ELITE_CLUE_ITEM_ID);
   const nid = Math.random() < 1 / Shared.DESTROY_PET_RATE

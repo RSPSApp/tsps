@@ -1,0 +1,42 @@
+{
+  "item": "Distractions & diversions/Shooting Stars",
+  "note": "2027-01-02, branch fix/shooting-stars-part-2: an item used on a neighbouring object or NPC now ends the star mining once the use runs, as an option clicked on one already did. Taking up another rock, Prospect and a walk away no longer send an animation reset between the swings (rsprox.com 67d97e4cc7f5421a801b74c527d4cf4e t6106-6107; rsprox.net 3142 t4980-4981 and t5001). A level too low and no usable pickaxe answer with the message boxes of the Wiki's Transcript:Crashed Star. Verified by server/tests/shooting-stars-mining.test.cjs and server/tests/shooting-stars.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "core-mining-loop-and-per-layer-xp",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:67d97e4cc7f5421a801b74c527d4cf4e",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-20",
+            "worldActivity": "normal world 387",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "No animation reset comes between the star's last swing and the coal rock's first (t6106-6107)."
+            ]
+          },
+          {
+            "id": "3142",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-14",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Prospect sends no animation reset between the star's last swing and its message box (t4980-4981).",
+              "A walk away from the star ends the mining, without an animation reset (t4999-5003)."
+            ]
+          }
+        ],
+        "notes": "The two refusal boxes, and that the pickaxe is looked at before the star's level, follow the Wiki's Transcript:Crashed Star (revision 14860889). An item used on a neighbouring object or NPC ends the mining by inference from the recorded switch to another rock, as is the missing animation reset there. An ordinary rock refuses a player without a pickaxe with the same box (rsprox.com 39a2923d3fe04803a7216fa0b94adfc5 t3611, normal world 426).",
+        "uncovered": [
+          "An item used on a neighbouring object or NPC while mining a star: no public recording found.",
+          "The two refusal boxes on a normal world: no public recording found."
+        ]
+      }
+    ]
+  }
+}

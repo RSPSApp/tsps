@@ -37,7 +37,7 @@ sessions, so the browser wire format doesn't change.
 | 89 HINT_ARROW | HINT_ARROW | mapped | 7 | npc, tile, player, world entity, reset; a tile arrow's level scope is lost |
 | 90 ATTACK_TIMER | — | dropped | 8 | tsps HUD |
 | 100 / 101 WIDGET_OPEN / CLOSE | IF_OPENSUB / IF_CLOSESUB | mapped | 4 | modal opens go to the main modal area and are remembered for the close, across root changes: a root change moves an open one with the gameframe (the client leaves it on the old root's component), and the close goes to where it is now. Whatever else opens or closes there takes its place. Non-modal ones are dropped (tsps's browser mounts nothing for them either) |
-| 102 WIDGET_SET_ROOT | IF_OPENTOP | mapped | 1 | sets the root the 161 remap uses. The welcome screen (378) is a modal in 165:40, as live opens it (rsprox 20261020T153228); see CLOSE_MODAL for Escape on it |
+| 102 WIDGET_SET_ROOT | IF_OPENTOP | mapped | 1 | sets the root the 161 remap uses. The welcome screen (378) is a modal in 165:40, as live opens it (rsprox 20261020T153228); see CLOSE_MODAL for Escape on it. At login it opens in place of the gameframe's root, which opens only on Play, as live does (`LoginOrder.kt`) |
 | 103 WIDGET_OPEN_SUB | VARP_*, RUNCLIENTSCRIPT, IF_OPENSUB, IF_SETHIDE, RUNCLIENTSCRIPT | mapped | 4 | split in that order; 161 targets remapped through cache enums 1129/1131/1132/1745; groups ≥ 30000 dropped |
 | 104 WIDGET_CLOSE_SUB | IF_CLOSESUB | mapped | 4 | 161 remap |
 | 105–108, 113–115, 117–119 WIDGET_SET_* | IF_SETTEXT / HIDE / OBJECT / NPCHEAD / ANGLE / ANIM / PLAYERHEAD / MODEL / POSITION / COLOUR | mapped | 4 | colour splits tsps's 15-bit RGB into its channels |

@@ -1,0 +1,136 @@
+{
+  "item": "Minigames/Forestry",
+  "note": "2027-01-02, branch fix/forestry-event-timing: Entlings make their first call 2-5 ticks after they appear, the next one 3-6 ticks after 'Almost time to go!', and one that is due on the despawn tick. The sapling's timer bar is 1 + floor(59 x left / 400) and its progress bar 1 + floor(60 x progress / target), both sent every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree. How often each circle layout and clover rotation comes is ours. Verified by server/tests/forestry.test.cjs, server/tests/forestry-events-3.test.cjs, server/tests/forestry-leprechaun.test.cjs and server/tests/forestry-members.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "event-state-machine",
+        "notes": "Entlings make their first call 2-5 ticks after they appear, the next one 3-6 ticks after 'Almost time to go!', and one that is due on the despawn tick. The sapling's timer bar is 1 + floor(59 x left / 400) and its progress bar 1 + floor(60 x progress / target), both sent every five ticks. The leprechaun's clover takes rotation 0, 1 or 2. The ritual's circles are the odd one and two pairs, within three tiles of the tree.",
+        "uncovered": [
+          "The sapling's progress bar is inferred: 6 of the 42 feed ticks of aa7538c2f23b4e1da6a0b4ab8d0e7859 are one lower than 1 + floor(60 x progress / 1800), at t804 and t973-996.",
+          "Rising Roots, eligibility, complete event cycles, XP, bark, unique rolls and recovery need normal-world verification.",
+          "How often each ritual circle layout comes: 14 of 40 recorded steps are two by two, ours one in three.",
+          "Clover rotation 3: none of 13 normal-world recordings shows it."
+        ],
+        "removeUncovered": [
+          "Rising Roots, eligibility, complete event cycles, XP, bark, unique rolls and recovery need normal-world verification. Sapling timer rounding differs at t622 and t627 in aa7538c2f23b4e1da6a0b4ab8d0e7859."
+        ],
+        "rsprox": [
+          {
+            "id": "rsprox.com:22ca1fc5b92f44f1bb2ba42a6dd6a7cd",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-19",
+            "worldActivity": "normal world 562",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "First calls of the five entlings at t3465, 3467, 3467, 3468 and 3468 after they appear at t3463; two calls on the despawn tick t3662.",
+              "'Almost time to go!' at t3618: next calls at t3621 to t3624, one of them nine ticks after the call before it."
+            ]
+          },
+          {
+            "id": "rsprox.com:50ce224249204358b45893c9ca9b1701",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-24",
+            "worldActivity": "normal world 380",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Five entlings appear at t922 and first call at t925 to t927; one calls on the despawn tick t1121."
+            ]
+          },
+          {
+            "id": "rsprox.com:aa7538c2f23b4e1da6a0b4ab8d0e7859",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 398",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t612-997: headbar 6 every five ticks with headbar 17, 60 at 400 left, 43 at 285 (t727), 3 at 15.",
+              "42 feed ticks t629-996 at a target of 1,800: headbar 17 from 1 at 6 and 24, 2 at 30, to 58 at 1,746."
+            ]
+          },
+          {
+            "id": "rsprox.com:23028ccd248b46d68191f7d1791a56a4",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-11",
+            "worldActivity": "normal world 329",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t22295 clover 49935 at rotation 1."
+            ]
+          },
+          {
+            "id": "rsprox.com:de48eb8dcbcd49e7b3539d30ca73e91b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-25",
+            "worldActivity": "normal world 463",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t9305 clover 49935 at rotation 2."
+            ]
+          },
+          {
+            "id": "rsprox.com:58a3a364f50c43f893dec013d90e76ad",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 464",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t25182 clover 49935 at rotation 0."
+            ]
+          },
+          {
+            "id": "rsprox.com:07fdcaff41544ba8920c20d654e7f47c",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-07",
+            "worldActivity": "normal world 405",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t3366-3546: seven steps, five of them not two by two (A1 A2 B2 C1 and D4 at t3366), all circles within three tiles of the 2x2 tree at (3085,3235)."
+            ]
+          },
+          {
+            "id": "rsprox.com:67df2b5bb7d941bfa806eb5843f9855c",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-29",
+            "worldActivity": "normal world 403",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t10395-10575: seven steps, three of them not two by two, all circles within three tiles of the tree."
+            ]
+          },
+          {
+            "id": "rsprox.com:6f2d023600734880a699d8888b341693",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 489",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t15261-15656: headbar 6 at all 80 resends of one life, 60 at 400 left to 1 at 5.",
+              "31 feeds t13425-13685: headbar 17 from 1 at 24 to 59 at 1,752, as 1 + floor(60 x progress / 1800)."
+            ]
+          },
+          {
+            "id": "rsprox.com:caac6192b53a40d294328f77b8ba6343",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-27",
+            "worldActivity": "normal world 551",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "t19581 ritual circles A2 A3 C1 C3 and B4, within three tiles of the tree at (3085,3468)."
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

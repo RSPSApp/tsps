@@ -217,15 +217,17 @@ class GatewaySession(
         if (!clans.resync(message)) upstream.handle(message)
     }
 
-    private val beforeHandshake = ArrayList<TspsPacket>()
+    /** Packets from before the client is logged in, kept until tsps places the player. */
+    private val beforeScene = LoginPackets()
 
     private fun onTspsPacket(packet: TspsPacket) {
         when (state) {
             State.LOGGING_IN -> if (packet.opcode == TspsServerPacket.LOGIN_RESPONSE) onLoginResult(TspsLoginResult.decode(packet))
             // tsps runs its plugins' login hooks before it answers the handshake, so their packets
             // (restored settings, keybinds, ...) arrive first; keep them for after the handshake.
-            State.ENTERING -> if (packet.opcode == TspsServerPacket.HANDSHAKE) onHandshake(TspsHandshake.decode(packet)) else beforeHandshake += packet
-            State.AWAITING_SCENE, State.IN_GAME -> onGamePacket(packet)
+            State.ENTERING -> if (packet.opcode == TspsServerPacket.HANDSHAKE) onHandshake(TspsHandshake.decode(packet)) else beforeScene.hold(packet)
+            State.AWAITING_SCENE -> awaitScene(packet)
+            State.IN_GAME -> onGamePacket(packet)
             State.CONNECTING, State.LOGGING_OUT, State.CLOSED -> Unit
         }
     }
@@ -242,8 +244,16 @@ class GatewaySession(
     private fun onHandshake(handshake: TspsHandshake) {
         this.handshake = handshake
         state = State.AWAITING_SCENE
-        beforeHandshake.forEach(::onGamePacket)
-        beforeHandshake.clear()
+    }
+
+    private fun awaitScene(packet: TspsPacket) {
+        // PLAYER_SYNC logs the client in; a logout ends the session without one.
+        if (packet.opcode != TspsServerPacket.PLAYER_SYNC && packet.opcode != TspsServerPacket.LOGOUT_RESPONSE) {
+            beforeScene.hold(packet)
+            return
+        }
+        beforeScene.release().forEach(::onGamePacket)
+        onGamePacket(packet)
     }
 
     private fun onGamePacket(packet: TspsPacket) {

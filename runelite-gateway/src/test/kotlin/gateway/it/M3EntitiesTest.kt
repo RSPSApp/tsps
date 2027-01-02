@@ -38,6 +38,22 @@ class M3EntitiesTest {
     }
 
     @Test
+    fun `characters only CP1252 has arrive in public chat as typed`() {
+        login(LiveGateway.newAccount("gwtext")).use { other ->
+            other.expect<RebuildLoginV2>()
+            login(LiveGateway.newAccount("gwread")).use { observer ->
+                observer.expect<RebuildLoginV2>()
+                observer.playerUpdate(other.index) { it is PlayerUpdateType.LowResolutionToHighResolution }
+
+                other.say(CP1252_CHAT)
+                val chat = observer.playerUpdate(other.index) { update -> update.extendedInfo().any { it is ChatExtendedInfo } }
+                // The server gives a line its capital.
+                assertEquals(CP1252_CHAT, chat.extendedInfo().filterIsInstance<ChatExtendedInfo>().single().text.lowercase())
+            }
+        }
+    }
+
+    @Test
     fun `public chat keeps the colour and effect it was typed with`() {
         login(LiveGateway.newAccount("gwcol")).use { other ->
             other.expect<RebuildLoginV2>()
@@ -98,6 +114,7 @@ class M3EntitiesTest {
         const val PASSWORD = "gateway-test"
         const val OK = 2
         const val CHAT = "hello from the gateway"
+        const val CP1252_CHAT = "pay \u20ac5 for the \u0153uf" // "pay €5 for the œuf"
         const val PLAYER_PACKETS = 40
         const val NPC_PACKETS = 20
     }

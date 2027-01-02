@@ -181,7 +181,9 @@ test("Varrock and Paddewwa teleports credit on the real spell arrival only", (t)
 
 test("spirit tree, balloon and digsite pendant events credit their tasks", (t) => {
   const tree = fixture(t, { at: [3184, 3509, 0] }).player;
-  dispatch("spirit-trees:travelled", { player: tree, tree: "Tree Gnome Village" });
+  const from = tree.getLocation().clone();
+  tree.setLocation(new core.Location(2542, 3170, 0));
+  dispatch("spirit-trees:travelled", { player: tree, tree: "Tree Gnome Village", from, fromInstance: false });
   assert.equal(completed(tree, TASK.spiritTree), true);
 
   const awayTree = fixture(t, { at: [2542, 3170, 0] }).player;

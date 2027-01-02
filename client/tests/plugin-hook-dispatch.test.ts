@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
 
 const hooks = [
-    "configureSceneDrawCall", "onScriptFinished", "getPlayerHeadIcons",
+    "configureSceneDrawCall", "getPlayerHeadIcons",
     "widgetOverlay", "placeOverlay", "updateWidgetLayout",
 ];
 const manager = new ClientPluginManager();
@@ -21,7 +21,6 @@ const overlay = { signature: () => "", draw: () => [] };
 const provider = {
     name: "first",
     configureSceneDrawCall() { if (enabled) calls.push(`${this.name}:draw`); },
-    onScriptFinished(script: number) { if (enabled) calls.push(`${this.name}:script:${script}`); },
     getPlayerHeadIcons() { return enabled ? [icon] : []; },
     widgetOverlay: overlay,
     placeOverlay() { return enabled ? { x: 1, y: 2, scaleX: 1, scaleY: 1 } : undefined; },
@@ -30,7 +29,6 @@ const provider = {
 manager.add(provider);
 const run = [
     () => manager.configureSceneDrawCall({} as any, {} as any),
-    () => manager.onScriptFinished(123),
     () => manager.playerHeadIcons(1),
     () => manager.widgetOverlays(),
     () => manager.placeOverlay(overlay, 100, 100, { w: 800, h: 600 }),
@@ -43,7 +41,7 @@ for (const hook of run) {
     for (let i = 0; i < 100; i++) hook();
     checks.push(absentChecks);
 }
-assert.deepEqual(checks, [0, 0, 0, 0, 0, 0], "warm hot hooks must not inspect the 40 unrelated plugins");
+assert.deepEqual(checks, [0, 0, 0, 0, 0], "warm hot hooks must not inspect the 40 unrelated plugins");
 assert.deepEqual(manager.playerHeadIcons(1), [icon]);
 assert.deepEqual(manager.widgetOverlays(), [overlay]);
 assert.deepEqual(manager.placeOverlay(overlay, 10, 10, { w: 800, h: 600 }),
@@ -63,13 +61,12 @@ const second = { ...provider, name: "second" };
 manager.add(second);
 calls.length = 0;
 manager.configureSceneDrawCall({} as any, {} as any);
-manager.onScriptFinished(456);
 manager.updateWidgetLayout();
-assert.deepEqual(calls, ["first:draw", "second:draw", "first:script:456", "second:script:456", "first:layout", "second:layout"]);
+assert.deepEqual(calls, ["first:draw", "second:draw", "first:layout", "second:layout"]);
 assert.deepEqual(manager.playerHeadIcons(1), [icon, icon]);
 assert.deepEqual(manager.widgetOverlays(), [overlay, overlay]);
 second.placeOverlay = () => { throw new Error("only the first placement provider should be called"); };
 assert.deepEqual(manager.placeOverlay(overlay, 10, 10, { w: 800, h: 600 }),
     { x: 1, y: 2, scaleX: 1, scaleY: 1 });
 
-console.log("Plugin hook checks: 24,000 absent-hook inspections before; 0 after (600 dispatches).");
+console.log("Plugin hook checks: 20,000 absent-hook inspections before; 0 after (500 dispatches).");

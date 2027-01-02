@@ -14,14 +14,24 @@
  * - Stepping between them gets you knocked back for moderate damage, and some points.
  * - 3-5 each of buchu, noxifer and golpar seeds from each. Challenge Mode hitpoints 375 (+50%).
  * rsprox captures (recordings 820, 3282, 3389, 930011, 930012):
- * - The gap is two tiles deep. Stepping on its far row (variants 1 and 2 checked): both guardians
- *   sweep (440), each with sound 2524 (range 4) on the far row beside it; the player is thrown a tile back to the
- *   near row (exact move over 10 client cycles, anim 1258, facing the way they are thrown), takes a hit
- *   from each living one on that tick (seen: 5, 7, 14, 15), and gets 38 points from each. The
- *   near row is safe to stand on.
+ * - Each looks round every 4 or 5 ticks, on a clock of its own that never waits for anyone, and strikes whoever it then
+ *   finds. Counted by their sounds (the block animation, 430, hides a stomp's on the same tick: 62 of them), a guardian
+ *   struck 4 or 5 ticks after its last 236 times (115 and 121), and never later with a raider always beside it. Nothing
+ *   recorded tells a 4 from a 5. A raider who steps up and away between two looks is missed:
+ *   stepping beside one for a single tick, 83 times in a later solo capture, drew 18 attacks (one look in 4 or 5: 18), none
+ *   of them on the 17 steps taken 7 ticks after a strike.
+ * - They only attack a raider on one of the eight tiles along their sides (never a diagonal), as that raider stood the
+ *   tick before, stomps included. So stepping back after a hit draws either nothing or one attack on the tile just
+ *   left, and a stomp's rock can be stepped away from.
+ * - The gap is two tiles deep. Someone on its far row (variants 1 and 2 checked) is dealt with at the next look, not on
+ *   arriving: after 4 ticks (3282 t6453-6457), 2 (820 t4233-4235) and 5 (820 t1685-1690). Every living guardian strikes
+ *   the row on that tick (2 of 2 with both up), each by a sweep or a stomp, and looks again 4 or 5 ticks later.
+ *   A sweep (440, sound 2524, range 4, on the far row beside it) throws the raider a tile back to the near row (exact
+ *   move over 10 client cycles, anim 1258, facing the way they are thrown) with a hit (seen: 5, 7, 12, 15) and 40 points
+ *   from each that swept. A stomp there drops its rock on the far row beside it, its sound (range 4) on that tile, and
+ *   throws nobody: at 820 t4235 one swept and one stomped, for one hit.
  * - Melee: 1203 with sound 2533 (range 6), landing that tick on everyone beside the guardian (820: 39 of the 41 swings
- *   with two or more there; Strategies: "a cleaving melee attack"). Stomp (about 1 in 4 up close, and
- *   always from further off): 4278 and sound 3188 (range 6); a rock falls (projectile 645 from a
+ *   with two or more there; Strategies: "a cleaving melee attack"). Stomp (about 1 in 2: 132 of 288 attacks by sound): 4278 and sound 3188 (range 6); a rock falls (projectile 645 from a
  *   tile beside its target, 15 to 30 cycles, from height 900 to 25) as gfx 305 (30 cycles' delay),
  *   landing the next tick with sound 360 (range 6) on the 3x3 around the tile straight out from
  *   the guardian towards its target: the target's own tile if beside it, otherwise the nearest
@@ -50,11 +60,14 @@ const BASE = { MELEE: 20, STOMP: 20 };
 const ANIM = { ATTACK: 1203, STOMP: 4278, SWEEP: 440, KNOCKED: 1258, CRUMBLE: 836 };
 const SOUND = { SWEEP: 2524, ATTACK: 2533, STOMP: 3188, STOMP_HIT: 360, CRUMBLE: 977 };
 const DRAGON_PICKAXE_LEVEL = 61;
+const LOOK_TICKS = [4, 5];
+const SOUND_RANGE = { ATTACK: 6, FAR_ROW: 4 };
 /**
  * Wiki (Gaining points): the knock-back's points have a cap of their own that grows with the raiders, "but the exact
  * formula is not currently known". Ours: ten knock-backs from both for each raider.
  */
-const KNOCK_BACK = { POINTS: 38, MAX: 15, CAP_PER_RAIDER: 760 };
+/** 40 in the one rev 243 capture; 38 in the rev 234 ones, all on Grid Master worlds. The cap is ours (20 throws a raider). */
+const KNOCK_BACK = { POINTS: 40, MAX: 15, CAP_PER_RAIDER: 800 };
 /** Noxifer, golpar and buchu seeds. */
 const SEEDS = [20903, 20906, 20909];
 const SEEDS_EACH = { MIN: 3, MAX: 5 };
@@ -124,6 +137,10 @@ class GuardiansRoom extends Raid.Room {
       guardian.setMaxHitpoints(hitpoints);
       guardian.setHitpoints(hitpoints);
       guardian.getMovementQueue().setBlockMovement?.(true);
+      // They never turn to whom they fight: each keeps its angle.
+      guardian.setFlag?.("combat:keep-facing");
+      // Its attacks are the room's (hunt), so a hit gives it no target.
+      guardian.setFlag?.("combat:no-retaliate");
       this.guardians.push(guardian);
     }
     const { GameObject, ObjectManager } = Shared.core();
@@ -133,10 +150,24 @@ class GuardiansRoom extends Raid.Room {
       ObjectManager.register(blocker, true);
       return blocker;
     });
+    this.faceTheApproach();
   }
 
-  combatPoints() {
-    return Math.floor(5 * this.guardians.reduce((sum, npc) => sum + npc.getMaxHitpoints(), 0) * 1.05);
+  /**
+   * rsprox captures (820, 3282, 3389): each holds a face angle towards the way in, turned a little inwards: 418-435
+   * and 558-568 about west, 1443 and 1593 about east. Ours: at a point 8 tiles out from between them.
+   */
+  faceTheApproach() {
+    if (this.guardians.length < 2) return;
+    const out = { x: Math.sign(this.behind[0].getX() - this.blocked[0].getX()), y: Math.sign(this.behind[0].getY() - this.blocked[0].getY()) };
+    const centre = (npc) => ({ x: npc.getLocation().getX() + 0.5, y: npc.getLocation().getY() + 0.5 });
+    const [a, b] = this.guardians.map(centre);
+    const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const { NPC: CoreNpc } = Shared.core();
+    this.guardians.forEach((npc) => {
+      const at = centre(npc);
+      npc.setFaceAngle(CoreNpc.travelAngle(out.x * 8 - (at.x - middle.x), out.y * 8 - (at.y - middle.y)));
+    });
   }
 
   living() {
@@ -144,12 +175,60 @@ class GuardiansRoom extends Raid.Room {
     return this.guardians.filter((npc) => npc.isRegistered() && npc.getHitpoints() > 0 && !npc.__coxCrumbled);
   }
 
-  tick() {
-    if (this.completed) return;
-    for (const player of this.raiders()) {
-      const index = this.behind.findIndex((tile) => tile.equals(player.getLocation()));
-      if (index >= 0 && !player.__coxBalancing && !(this.raid.stateOf(player).knockedAt >= this.raid.ticks - 1)) this.knockBack(player, index);
+  /**
+   * Each looks round on a clock of its own, every 4 or 5 ticks: whoever it then finds beside it, unprovoked or not,
+   * draws one attack, and anyone on the far row a strike from them all.
+   */
+  hunt() {
+    for (const npc of this.living()) {
+      if (this.raid.ticks < (npc.__coxLooksAt ?? 0)) continue;
+      this.lookAgain(npc);
+      // Rooms tick before players move, so this is where they stood the tick before.
+      if (this.onFarRow().length > 0) return this.strikeFarRow();
+      const near = this.raiders().filter((player) => player.getHitpoints() > 0 && this.adjacent(npc, player));
+      if (near.length) this.attack(npc, Shared.randomOf(near));
     }
+    return undefined;
+  }
+
+  lookAgain(npc) {
+    npc.__coxLooksAt = this.raid.ticks + Shared.random(...LOOK_TICKS);
+  }
+
+  tick() {
+    if (!this.completed) this.hunt();
+  }
+
+  farIndex(player) {
+    return this.behind.findIndex((tile) => tile.equals(player.getLocation()));
+  }
+
+  onFarRow() {
+    return this.raiders().filter((player) => player.getHitpoints() > 0 && !player.__coxBalancing && this.farIndex(player) >= 0);
+  }
+
+  /** All of them strike the far row on one tick, each with a sweep, which throws back whoever is there, or a rock. */
+  strikeFarRow() {
+    const caught = this.onFarRow();
+    const sweeping = [];
+    for (const npc of this.living()) {
+      this.lookAgain(npc);
+      const at = this.farTileBy(npc);
+      if (this.stomps()) {
+        this.dropRock(npc, at, { from: at, range: SOUND_RANGE.FAR_ROW });
+        continue;
+      }
+      sweeping.push(npc);
+      npc.setPositionToFace(caught[0].getLocation());
+      Shared.animate(npc, ANIM.SWEEP);
+      Shared.areaSound(this.raiders(), SOUND.SWEEP, at, { range: SOUND_RANGE.FAR_ROW });
+    }
+    for (const player of caught) this.knockBack(player, this.farIndex(player), sweeping);
+  }
+
+  /** A stomp or a swing: about even (132 stomps in 288 attacks). */
+  stomps() {
+    return Shared.random(0, 1) === 1;
   }
 
   /** The far row's tile beside a guardian: where its sweep sounds and its seeds land. */
@@ -158,16 +237,9 @@ class GuardiansRoom extends Raid.Room {
     return [...this.behind].sort((a, b) => a.getDistance(at) - b.getDistance(at))[0];
   }
 
-  /** On the far row: both sweep; thrown a tile back to the near row, a hit and 38 points from each. */
-  knockBack(player, index) {
-    const living = this.living();
-    if (living.length === 0) return;
-    this.raid.stateOf(player).knockedAt = this.raid.ticks;
-    for (const guardian of living) {
-      guardian.setPositionToFace(player.getLocation());
-      Shared.animate(guardian, ANIM.SWEEP);
-      Shared.areaSound(this.raiders(), SOUND.SWEEP, this.farTileBy(guardian), { range: 4 });
-    }
+  /** Swept off the far row: thrown a tile back to the near row, a hit and 40 points from each that swept. */
+  knockBack(player, index, sweeping = this.living()) {
+    if (sweeping.length === 0) return;
     const at = player.getLocation();
     const past = this.blocked[index];
     const dx = Math.sign(at.getX() - past.getX());
@@ -178,7 +250,7 @@ class GuardiansRoom extends Raid.Room {
     player.getMovementQueue().reset();
     TaskManager.submit(new ForceMovementTask(player, 1,
       new ForceMovement(at.clone(), new Location(dx, dy), 0, 10, direction, ANIM.KNOCKED)));
-    for (const guardian of living) {
+    for (let i = 0; i < sweeping.length; i++) {
       Shared.bossHit(player, Shared.random(0, KNOCK_BACK.MAX));
       const points = Math.min(KNOCK_BACK.POINTS, this.knockBackPoints);
       this.knockBackPoints -= points;
@@ -200,12 +272,16 @@ class GuardiansRoom extends Raid.Room {
   }
 
   stomp(npc, player) {
+    this.dropRock(npc, this.stompTile(npc, player), { from: npc.getLocation(), range: SOUND_RANGE.ATTACK });
+  }
+
+  /** A stomp and its rock on `at`, landing the next tick; the stomp sounds from `sound.from`. */
+  dropRock(npc, at, sound) {
     Shared.animate(npc, ANIM.STOMP);
-    const at = this.stompTile(npc, player);
     const { Location, Projectile } = Shared.core();
     const from = new Location(at.getX() + Shared.random(-1, 1), at.getY() + Shared.random(-1, 1), at.getZ());
     new Projectile(from, at, null, 645, 15, 30, 225, 6, this.map).withAngle(0).withProgress(0).sendProjectile();
-    Shared.areaSound(this.raiders(), SOUND.STOMP, npc.getLocation(), { range: 6 });
+    Shared.areaSound(this.raiders(), SOUND.STOMP, sound.from, { range: sound.range });
     Shared.graphicAt(this.raiders(), 305, at, { delay: 30 });
     const max = maxHitOf(npc);
     Shared.later(this.raid, 1, () => {
@@ -223,9 +299,9 @@ class GuardiansRoom extends Raid.Room {
 
   /** The swing strikes everyone beside it, each by a roll and a prayer of their own; the rock falls by its target. */
   attack(npc, player) {
-    if (this.adjacent(npc, player) && Shared.random(0, 3) !== 0) {
+    if (!this.stomps()) {
       Shared.animate(npc, ANIM.ATTACK);
-      Shared.areaSound(this.raiders(), SOUND.ATTACK, npc.getLocation(), { range: 6 });
+      Shared.areaSound(this.raiders(), SOUND.ATTACK, npc.getLocation(), { range: SOUND_RANGE.ATTACK });
       for (const raider of this.raiders()) {
         if (raider.getHitpoints() > 0 && this.adjacent(npc, raider)) Shared.strike(npc, raider, "melee", maxHitOf(npc), 0);
       }
@@ -273,7 +349,10 @@ class GuardiansRoom extends Raid.Room {
   beforeNpcDeath(npc) {
     if (!this.guardians.includes(npc) || npc.__coxCrumbled) return false;
     npc.__coxCrumbled = true;
+    // Kept at 1 hitpoint so it stays; its bar shows empty, and no menu option till it is remains.
     npc.setHitpoints(1);
+    npc.setDisplayedHealth({ current: 0, max: npc.getMaxHitpoints() });
+    npc.setEnabledOps(0);
     const killer = npc.getCombat().getKiller(false);
     npc.getCombat().reset();
     Shared.animate(npc, ANIM.CRUMBLE);
@@ -282,6 +361,7 @@ class GuardiansRoom extends Raid.Room {
     Shared.later(this.raid, 2, () => {
       if (!npc.isRegistered()) return;
       npc.setNpcTransformationId(npc.getId() + 2);
+      npc.setEnabledOps(31);
       this.dropSeeds(npc, killer);
       if (this.guardians.some((guardian) => !guardian.__coxCrumbled) || this.completed) return;
       this.completed = true;
@@ -315,21 +395,9 @@ function guardianCombat(api) {
       return CombatType.MELEE;
     }
 
-    attackDistance() {
-      return 8;
-    }
-
-    attackSpeed() {
-      return 4;
-    }
-
-    canAttack(npc) {
-      return !npc.__coxCrumbled;
-    }
-
-    start(npc, target) {
-      const room = npc.__coxRoom;
-      if (room instanceof GuardiansRoom && target?.isPlayer?.()) room.attack(npc, target.getAsPlayer());
+    /** Never the core's to start: the room attacks (GuardiansRoom.hunt). */
+    canAttack() {
+      return false;
     }
 
     hits() {
@@ -354,8 +422,15 @@ function missedDrain(event) {
   if (event.hit.isAccurate() && event.hit.getBlockedDamage() > 0) event.fraction = event.drain;
 }
 
+/** Nothing attacks a crumbled guardian or its remains. */
+function crumbled(event) {
+  const target = event.target;
+  if (target?.__coxCrumbled && target.__coxRoom instanceof GuardiansRoom && event.attacker?.isPlayer?.()) event.allow = false;
+}
+
 module.exports = function registerCoxGuardians(api) {
   Shared.bind(api);
+  Raid.onRaidArea("canAttack", crumbled);
   api.onCustomEvent("combat-special:missed-drain", missedDrain);
   api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.registerNpcCombatMethodProvider(NPC.GUARDIANS, guardianCombat(api));

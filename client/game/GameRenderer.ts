@@ -567,6 +567,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             down: inputManager.isKeyDown("ArrowDown"),
         };
 
+        this.osrsClient.freeCamera.update(inputManager, camera.yaw, this.osrsClient.followPlayerCamera);
+
         // camera position controls
         let deltaX = 0;
         let deltaY = 0;

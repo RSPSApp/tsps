@@ -1,4 +1,5 @@
 import { attachedGfxMeshes } from "../../gfx/AttachedGfxPick";
+import { modelGeometry } from "../../render/interact/modelGeometry";
 import { sceneTileHeight } from "../../../game/scene/SceneGeometry";
 import { getClientCycle } from "../../../network/ServerConnection";
 import { hintArrow } from "../../../game/HintArrow";
@@ -298,6 +299,7 @@ export class OverlayHost {
                 plane: 0,
             });
         this.osrsClient.sceneGeometry = {
+            ...modelGeometry(this.typedHost, () => this.renderer.getActorGfxManager()),
             tileHeight: (x, y, plane, anchorX, anchorY) => sceneTileHeight(this, x, y, plane, anchorX, anchorY),
             worldToScreen: (x, height, y) => {
                 const p = this.worldToScreen(x, height, y);

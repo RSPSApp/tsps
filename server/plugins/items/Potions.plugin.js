@@ -52,7 +52,10 @@ const DIVINE_DAMAGE = 10;
 const DIVINE_SHOCK_GRAPHIC = 560;
 const OVERLOAD_DURATION_MS = 5 * 60 * 1000;
 const OVERLOAD_REFRESH_MS = 15 * 1000;
-const OVERLOAD_DAMAGE_INTERVAL_MS = 600;
+/** rsprox captures (234/00820 t3942, 234/03282, 234/03285 t14958): from the sip, a shock every 2 ticks five times, each one's damage the tick after. */
+const OVERLOAD_PULSE_TICKS = 2;
+const OVERLOAD_PULSES = 5;
+const OVERLOAD_SHOCK_ANIMATION = 3170;
 
 const ATTR_STAMINA_END = "potions:stamina:end";
 const ATTR_STAMINA_ACC = "potions:stamina:acc";
@@ -865,8 +868,8 @@ function applyOverload(player, flat = 5, percent = 0.15, area = null, tier = 0) 
   player.setAttribute(ATTR_OVERLOAD_STATE, {
     endsAt: now + OVERLOAD_DURATION_MS,
     nextBoostAt: now + OVERLOAD_REFRESH_MS,
-    nextDamageAt: now + OVERLOAD_DAMAGE_INTERVAL_MS,
-    damageHitsRemaining: 5,
+    damageTick: -1,
+    damageHitsRemaining: OVERLOAD_PULSES,
     flat,
     percent,
     ...(area ? { area } : {}),
@@ -2453,12 +2456,17 @@ function processOverload(player) {
     return;
   }
 
-  if (state.damageHitsRemaining > 0 && now >= state.nextDamageAt) {
-    const hit = new HitDamage(10, HitMask.RED);
-    hit.selfInflicted = true; // not for content to scale (a raid's extra damage)
-    player.getCombat().getHitQueue().addPendingDamage([hit]);
-    state.damageHitsRemaining--;
-    state.nextDamageAt = now + OVERLOAD_DAMAGE_INTERVAL_MS;
+  if (state.damageHitsRemaining > 0) {
+    // Counted from the sip's own cycle (0); a damage queued here shows on the next tick, after its shock.
+    state.damageTick = (state.damageTick ?? -1) + 1;
+    if (state.damageTick > 0 && state.damageTick % OVERLOAD_PULSE_TICKS === 0) {
+      player.performAnimation(new Animation(OVERLOAD_SHOCK_ANIMATION));
+      player.performGraphic(new Graphic(DIVINE_SHOCK_GRAPHIC));
+      const hit = new HitDamage(10, HitMask.RED);
+      hit.selfInflicted = true; // not for content to scale (a raid's extra damage)
+      player.getCombat().getHitQueue().addPendingDamage([hit]);
+      state.damageHitsRemaining--;
+    }
   }
   if (now >= state.nextBoostAt) {
     applyOverloadBoost(player, state.flat, state.percent);
@@ -2834,7 +2842,7 @@ function resumeTimedEffects({ player }) {
   for (const key of [ATTR_DIVINE_STATE, ATTR_OVERLOAD_STATE, ATTR_MENAPHITE_STATE, ATTR_PRAYER_REGEN_STATE, ATTR_PRAYER_ENHANCE]) {
     const state = player.getAttribute(key);
     if (!state || typeof state !== "object") continue;
-    for (const field of ["endsAt", "nextBoostAt", "nextDamageAt", "nextRestoreAt", "nextAt"]) {
+    for (const field of ["endsAt", "nextBoostAt", "nextRestoreAt", "nextAt"]) {
       if (Number.isFinite(state[field])) state[field] += offline;
     }
     // A divine state's skills each carry their own end.

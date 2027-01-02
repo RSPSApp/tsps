@@ -405,6 +405,7 @@ const actions = {
   installPlugin: installPluginAction,
   deletePlugin: deletePluginAction,
   catalog: catalogAction,
+  zoneLayers: readLayers,
   preview: previewAction,
   apply: applyAction,
   restart: restartAction,

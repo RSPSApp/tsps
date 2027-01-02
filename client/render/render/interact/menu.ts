@@ -313,6 +313,7 @@ export function buildSimpleMenuEntries(host: WebGLOsrsRendererHost,
             registerWithState: true,
             resetMenuState: false,
             blockModes: client.minimenuBlockModes,
+            freeCamera: client.freeCamera?.active,
         });
         client.menuActiveSimpleEntries = simple;
         if (opts.shouldFreeze) {

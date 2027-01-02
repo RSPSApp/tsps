@@ -15,7 +15,7 @@ const CHATBOX_TARGET = (162 << 16) | 568;
 const MODAL_TYPES = new Set([0, 3]);
 
 module.exports = function createTalks(api) {
-  const { Task, TaskManager, CountdownTask, DialogueChainBuilder, ActionDialogue, MultiChatboxPrompt } = api.core;
+  const { World, Task, TaskManager, CountdownTask, DialogueChainBuilder, ActionDialogue, MultiChatboxPrompt } = api.core;
   /**
    * Player -> { owner, serial, cancel, startedOn, opens, onEnd }: whose chatboxes are the talk's own, the teleports so far
    * as it began, and the interfaces opened so far as its last menu came up.
@@ -167,16 +167,24 @@ module.exports = function createTalks(api) {
 
   /**
    * Dialogue entries in order, each made by `(index, owner) => entry`; `then(player)` runs as the last is continued, and the
-   * chatbox closes unless it opened another talk. `onEnd` runs however the talk goes.
+   * chatbox closes unless it opened another talk. `onEnd` runs however the talk goes. A last Continue that comes sooner than
+   * `soonest` ticks after the talk began is answered on that tick: until then the box stays up, further Continues do
+   * nothing, and what ends a talk still ends this one.
    */
-  function show(player, entries, then = null, onEnd = null) {
+  function show(player, entries, then = null, onEnd = null, soonest = 0) {
     const talk = begin(player, Object.freeze({})), builder = new DialogueChainBuilder();
+    const due = World.getProcessCycle() + soonest;
     talk.onEnd = onEnd;
     entries.forEach((entry, index) => builder.add(entry(index, talk.owner)));
-    builder.add(new ActionDialogue(entries.length, { execute: () => {
+    const finish = () => {
       if (!over(player, talk)) then?.(player);
       end(player, talk);
-    } }));
+    };
+    builder.add(new ActionDialogue(entries.length, { execute: () => {
+      const wait = due - World.getProcessCycle();
+      if (wait > 0) TaskManager.submit(new CountdownTask(talk, wait, finish));
+      else finish();
+    } }, soonest > 0));
     player.getDialogueManager().startDialogues(builder, talk.owner);
     if (!talk.ended) watch(player, talk);
   }

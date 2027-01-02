@@ -85,15 +85,28 @@ function spawnMeter(event, location) {
   npc.getMovementCoordinator?.().setRadius?.(0);
   World.getAddNPCQueue().push(npc);
   showTimer(event, npc);
-  npc.showHeadbar(S().headbars.progress, { fill: 1 });
+  showProgress(event, npc);
   return npc;
 }
 
-/** Headbar 6 runs down to the end; it is resent every five ticks, as recorded. */
+/**
+ * Headbar 6 runs down to the end: 60 at the start, never under 1 (rsprox.com
+ * aa7538c2f23b4e1da6a0b4ab8d0e7859 t727: 43 at 285 left; 6f2d023600734880a699d8888b341693 t15656: 1 at 5 left).
+ */
 function showTimer(event, npc = event.npc) {
   const { lifeTicks, headbars } = S();
   const left = Math.max(0, lifeTicks - event.elapsed);
-  npc.showHeadbar(headbars.timer, { fill: Math.round((headbars.width * left) / lifeTicks), endFill: 0, duration: left * 30 });
+  npc.showHeadbar(headbars.timer, { fill: 1 + Math.floor(((headbars.width - 1) * left) / lifeTicks), endFill: 0, duration: left * 30 });
+}
+
+/**
+ * Headbar 17, the progress: 1 before the first feed. The formula is inferred from the 31 feeds of rsprox.com
+ * 6f2d023600734880a699d8888b341693 t13425-13685 (target 1800); 6 of the 42 in
+ * aa7538c2f23b4e1da6a0b4ab8d0e7859 are one lower (t804, t973-996).
+ */
+function showProgress(event, npc = event.npc) {
+  const { progress, width } = S().headbars;
+  npc.showHeadbar(progress, { fill: Math.min(width, 1 + Math.floor((width * event.progress) / event.target)) });
 }
 
 function tick(event) {
@@ -103,7 +116,11 @@ function tick(event) {
     finish(event, false);
     return false;
   }
-  if (event.elapsed % S().timerResendTicks === 0) showTimer(event);
+  // Recorded: both bars go out again every five ticks.
+  if (event.elapsed % S().timerResendTicks === 0) {
+    showTimer(event);
+    showProgress(event);
+  }
   return true;
 }
 
@@ -244,9 +261,8 @@ function feed(event, player, mulch, percent) {
   }
   const heal = Math.round(0.6 * percent);
   event.progress = Math.min(event.target, event.progress + heal);
-  event.npc.showHitsplat(heal, { mine: S().hitsplat, others: S().hitsplat }, {
-    current: event.progress, max: event.target, bar: { id: S().headbars.progress, width: S().headbars.width },
-  });
+  event.npc.showHitsplat(heal, { mine: S().hitsplat, others: S().hitsplat }, false);
+  showProgress(event);
   reward(event, player, percent);
   if (event.progress >= event.target) finish(event, true);
 }

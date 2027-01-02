@@ -12,6 +12,7 @@ let core;
 /** What the next attack rolls on each hitsplat, or null for the game's own dice. */
 let rolls = null;
 let thrown = false;
+let deathKiller = undefined;
 
 before(async () => {
   let api;
@@ -19,6 +20,7 @@ before(async () => {
   new NpcDefinitionLoader().load();
   new NpcSpawnDefinitionLoader().load();
   api.onCombatHitRoll((roll) => { if (rolls && isBeast(roll.target)) roll.forceAccurate = true; });
+  api.onNpcDeath(({ npc, killer }) => { if (isBeast(npc)) deathKiller = killer; });
   api.onCustomEvent('combat:hit-finalize', ({ target, hit, damage }) => {
     if (!rolls || !isBeast(target)) return;
     thrown = true;
@@ -82,6 +84,27 @@ test("a special's second hit takes what its first, halved one leaves", (t) => {
   // The first roll alone covers all 12 hitpoints, so the second was cut to 0 when it was rolled.
   assert.equal(strike(meet(t, 12, 'DRAGON_DAGGER'), [20, 10], World.armSpecial), 0, '10, then 2 of the 5');
   assert.equal(strike(meet(t, 100, 'DRAGON_DAGGER'), [20, 11], World.armSpecial), 85, '10 and 5');
+});
+
+test('ironman room: damage credited after the before-death hook (a thrall killing blow) still settles no killer', (t) => {
+  const a = meet(t, 30, 'ABYSSAL_WHIP');
+  const bPlayer = World.player(t, [2995, 4382, 2]);
+  World.wear(bPlayer, 'ABYSSAL_WHIP');
+  strike(a, [20]);
+  strike({ player: bPlayer, beast: a.beast }, [20]);
+  deathKiller = undefined;
+  a.beast.setHitpoints(1);
+  rolls = [20];
+  thrown = false;
+  a.player.getCombat().attack(a.beast);
+  assert.ok(World.until(() => a.beast.getHitpoints() <= 0, 10), 'the killing blow lands');
+  rolls = null;
+  // Exactly what ArceuusThralls' onApplied does with a thrall's killing blow, after
+  // decrementHealth has run the before-death hook: credit the owner in the real record.
+  a.beast.getCombat().addDamage(a.player, 1);
+  assert.ok(World.until(() => !a.beast.isRegistered(), 90), 'and it dies');
+  World.tick(3);
+  assert.ok(!deathKiller, 'no killer is settled');
 });
 
 test('a scythe finishes it too', (t) => {

@@ -359,6 +359,7 @@ const reachLine = (q, p, npcId, text) => {
 
 test('Corsair captured independent investigations and spoken transitions reach wire60 without premature selection changes', () => {
   const q = register('CorsairCurse', 'the_corsair_curse'), p = player();
+  p.getSession = () => ({ holdAreaMusicForWindow() {} }); // the voyage's song waits for its box
   const wire = () => q.quest.varbitValue(q.quest.getStage(p), p);
   reachLine(q, p, 7956, "Sure, I'll try to help with your curse."); assert.equal(wire(), 5);
   // The cache's own ferry multis (corsair_ferry_rimmington 1064 at 2910,3226 and corsair_ferry_covedocks 7980 at
@@ -415,6 +416,7 @@ test('Corsair Ithoi uses captured spells on five ticks and Curse deals no direct
   } finally { core.MagicCombatMethod.prototype.start=start;core.MagicCombatMethod.prototype.hits=hits;Math.random=random; }
 });
 
+// Recorded (rsprox.com, all 24 casts of four fights): to cycle 90 on the next tile, 91 from four tiles; what hits does so three ticks on.
 test('Corsair Ithoi strikes land with their projectile at every range (#1862)', () => {
   const q=register('CorsairCurse','the_corsair_curse'),Provider=q.hooks.get('registerNpcCombatMethodProvider')[0], method=new Provider();
   const start=core.MagicCombatMethod.prototype.start,create=core.Projectile.createProjectile,random=Math.random;
@@ -424,10 +426,10 @@ test('Corsair Ithoi strikes land with their projectile at every range (#1862)', 
   core.MagicCombatMethod.prototype.start=()=>{}; core.Projectile.createProjectile=(_s,_t,id,delay,end)=>({id,delay,end});
   try {
     Math.random=()=>0;method.start(npc,{});
-    for(const tiles of [1,4,8]){
+    for(const [tiles,end] of [[1,90],[4,91],[8,91]]){
       const target=mobile(2529+tiles),flight=selected.castProjectile(npc,target);
-      assert.deepEqual([flight.delay,flight.end],[51,46+10*tiles],`${tiles} tiles: 46 + 10 a tile`);
-      assert.equal(core.MagicCombatMethod.hitDelay(npc,target,selected),core.Projectile.ticksToLand(flight.end),`${tiles} tiles: hit as it lands`);
+      assert.deepEqual([flight.delay,flight.end],[51,end],`${tiles} tiles`);
+      assert.equal(core.MagicCombatMethod.hitDelay(npc,target,selected),3,`${tiles} tiles: hit as it lands`);
     }
   } finally { core.MagicCombatMethod.prototype.start=start;core.Projectile.createProjectile=create;Math.random=random; }
 });

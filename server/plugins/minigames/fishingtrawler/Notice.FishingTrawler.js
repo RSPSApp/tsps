@@ -1,6 +1,6 @@
 "use strict";
 
-/** The first call's team reminder. It has no effect on the shared departure clock. */
+/** The deck's two-line box: the first call's team reminder, or that a trip is out. It has no effect on the departure clock. */
 const Shared = require("./Shared.FishingTrawler");
 const { gone } = require("../../world/ScopedTalks");
 
@@ -11,13 +11,14 @@ const notices = new Map();
 // A reply can have been queued before the notice was replaced or the player left the deck.
 const mounts = new WeakSet();
 
-function show(player, line) {
+function show(player, line, second) {
+  close(player);
   const sender = player.getPacketSender();
   if (sender.hasModalInterface() || sender.hasInputPrompt() || player.getDialogueManager().isActive()
       || player.getMovementQueue().isMovementBlocked()) return;
   const notice = {};
   sender.withChatboxOwner(notice, () => {
-    Shared.core().StatementDialogue.send(player, line + "<br>" + Shared.message("teamReminder"));
+    Shared.core().StatementDialogue.send(player, line + "<br>" + second);
   });
   if (sender.getChatboxOwner() !== notice) return;
   notice.mount = sender.getSubInterfaceAt(CHAT);
@@ -32,6 +33,10 @@ function show(player, line) {
   notice.force = player.getForceMovementGeneration?.();
   notice.block = player.getMovementQueue().getBlockMovementGeneration?.();
   notice.opens = sender.getInterruptibleInterfaceOpens?.();
+}
+
+function any() {
+  return notices.size > 0;
 }
 
 function close(player) {
@@ -87,4 +92,4 @@ function attach(api) {
   api.onPlayerLogout(logout);
 }
 
-module.exports = { attach, show, close, closeAll, check };
+module.exports = { attach, show, any, close, closeAll, check };

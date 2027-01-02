@@ -164,6 +164,7 @@ class FakePlayer extends FakeMob {
       adds(id, amount) { player.items.set(id, (player.items.get(id) ?? 0) + amount); },
       delete(id, amount) { player.items.set(id, (player.items.get(id) ?? 0) - amount); },
       getFreeSlots: () => 28,
+      getAddableAmount: (item) => item.amount,
     };
   }
 
@@ -307,7 +308,7 @@ function createWorld() {
     },
     NpcDefinition: { forId: (id) => ({ getHitpoints: () => HITPOINTS[id] ?? 10 }) },
     ItemDefinition: { forId: () => ({ isStackable: () => true }) },
-    Item: class {},
+    Item: class { constructor(id, amount) { Object.assign(this, { id, amount }); } },
     ItemOnGroundManager: { registerLocation() {} },
     RegionManager: { blocked: (at) => world.blockedTiles?.has(`${at.getX()},${at.getY()}`) === true },
     PathFinder: { calculateWalkRoute: (npc, x, y) => { npc.walkingTo = { x, y }; } },

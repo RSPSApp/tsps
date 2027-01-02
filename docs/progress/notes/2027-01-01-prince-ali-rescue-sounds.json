@@ -1,0 +1,92 @@
+{
+  "item": "Quests/Prince Ali Rescue",
+  "note": "2027-01-01, branch fix/prince-ali-rescue-sounds: the furnace plays sound 2725 as the key is made, for Smelt and for the key print used on it, and Joe's two handovers of beer each play sound 2401 with their item box. All six public normal-world recordings of the quest have both (rsprox.com f5089c306358431e8e95309f6a9e9f20 t3437, t3535 and t3557). Verified by server/tests/prince-ali-rescue-exchanges.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:46bc97e1a44c43adb87f487620a1d30c",
+            "visibility": "public",
+            "revision": 241,
+            "captureDate": "2026-10-23",
+            "worldActivity": "normal world 422",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Smelt: sound 2725 with furnace sequence 899 at t21773, the key and 2 Crafting XP at t21774.",
+              "Sound 2401 with Joe's first beer at t21859 and with the other two at t21875."
+            ]
+          },
+          {
+            "id": "rsprox.com:f5089c306358431e8e95309f6a9e9f20",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-30",
+            "worldActivity": "normal world 446",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Smelt: sound 2725 with furnace sequence 899 at t3437, the key and 2 Crafting XP at t3438.",
+              "Sound 2401 with Joe's first beer at t3535 and with the other two at t3557."
+            ]
+          },
+          {
+            "id": "rsprox.com:04a1ebe93855449b8c2fcc6ad53851e5",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-04",
+            "worldActivity": "normal world 440",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Smelt: sound 2725 with furnace sequence 899 at t9147, the key and 2 Crafting XP at t9148.",
+              "Sound 2401 with Joe's first beer at t9240 and with the other two at t9261."
+            ]
+          },
+          {
+            "id": "rsprox.com:011907e123d7459d82d33f4e76907333",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-10",
+            "worldActivity": "normal world 358",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The print used, Yes: sound 2725 with furnace sequence 899 at t1069, the key and 2 Crafting XP at t1070.",
+              "Sound 2401 with Joe's first beer at t1195 and with the other two at t1212."
+            ]
+          },
+          {
+            "id": "rsprox.com:02f343d46534479c9c5e0da30d1b49c3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 566",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The print used, Yes at t1237: sound 2725 with furnace sequence 899 at t1238, the key and 2 Crafting XP at t1239.",
+              "Sound 2401 with Joe's first beer at t1366 and with the other two at t1386."
+            ]
+          },
+          {
+            "id": "rsprox.com:2121b19983ad4d379494528c7a655ffe",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-30",
+            "worldActivity": "normal world 466",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Smelt: sound 2725 with furnace sequence 899 at t13667, the key and 2 Crafting XP at t13668.",
+              "Sound 2401 with Joe's first beer at t13758 and with the other two at t13776."
+            ]
+          }
+        ],
+        "notes": "The furnace and Joe's two handovers sound as recorded.",
+        "uncovered": [
+          "After the first of three beers the player asks \"How are you? Still okay? Not too drunk?\", as in the Wiki's transcript. The recording goes straight to \"Would you care for another beer, my friend?\" (rsprox.com f5089c306358431e8e95309f6a9e9f20 t3544).",
+          "The faces in Joe's talk: every line sends animation 589. Live changes it with the line: 567, 592, 567, 568, 589, 567, 567, 562, 568 and 601 (rsprox.com f5089c306358431e8e95309f6a9e9f20 t3513 to t3566).",
+          "busy (varbit 12393) is not sent. Live has it on during Joe's talk (rsprox.com 2121b19983ad4d379494528c7a655ffe t13738 to t13786), and from the tick after the furnace's question until the key is made (rsprox.com 011907e123d7459d82d33f4e76907333 t1064 to t1070, 02f343d46534479c9c5e0da30d1b49c3 t1233 to t1239)."
+        ]
+      }
+    ]
+  }
+}

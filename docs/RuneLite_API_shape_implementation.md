@@ -673,8 +673,9 @@ startUp() {
 - **Where it is:** `getCameraX/Y/Z()` in local units, with y north and z the height, `getCameraPitch()` and `getCameraYaw()` with 16384 to a turn. The same with `Fp` are exact, and their angles are in radians. With `getScale()` (also `get3dZoom()`) and the viewport that is all RuneLite's own drawing formula takes.
 - **What it turns around:** `getCameraFocalPointX/Y/Z()`. Mind the order: here y is the height and z goes north, as in RuneLite.
 - **The free camera:** `setCameraMode(1)` is the game's own. It turns around a point that W, A, S and D move and R and F raise and lower. Shift does so slowly, at the speed a script sets, and Escape ends it, as does leaving the world. `setFreeCameraSpeed()` sets the usual speed (12), and `setCameraFocalPointX/Y/Z()` put the point somewhere; without the free camera those throw. The `OculusOrb` names are older ones for the same.
-  - Meanwhile letters type nothing, sounds are still those around the player, and a plugin's `handleCameraFollow` isn't asked.
-  - Objects, NPCs, players and ground items can't be used meanwhile, also not with an item or a spell. Walk here and Examine stay, and so do a plugin's own options. RuneLite does the same.
+  - Meanwhile letters type nothing, and sounds are still those around the player.
+  - A plugin that places the camera itself (`handleCameraFollow`, as First Person and Isometric Camera do) goes first: the free camera ends at once, and `getCameraMode()` is 0 again.
+  - Objects, NPCs, players and ground items can't be used meanwhile, also not with an item or a spell. Walk here and Examine stay, and so do a boat's and a plugin's own options. RuneLite does the same.
   - A login ends one that was turned on before it. In a cutscene its keys do nothing, and Escape still ends it.
   - With Key Remapping on, W, A, S and D are arrow keys, so they don't move it.
   - **Different from RuneLite:** the point stays inside the scene, and goes back to the player when they leave it. The server isn't told that Escape ended it.
@@ -688,7 +689,7 @@ startUp() {
   - `getRegion()` is null for a place we don't know. Canada, the Netherlands, Sweden and Finland are ours.
   - A deployment that hides the world list has only the player's own world in it.
 - **Hopping:** `openWorldHopper()` opens the World Switcher, and `hopToWorld()` presses a world's row in it, so the player is asked first unless they turned that off. `changeWorld()` chooses a world on the login screen.
-  - **Different from RuneLite:** these only go to a world on the list. It is found by its number, and nothing happens when the plugin gives another address with it: most numbers are places in the list, so they can change.
+  - **Different from RuneLite:** these only go to a world on the list. It is found by its number, and nothing happens when the plugin gives another address or activity with it: most numbers are places in the list, so they can change. Give both, because worlds behind a relay share one address.
 - **Icons over heads:** `player.getOverheadIcon()` is the prayer, `npc.getOverheadArchiveIds()` and `getOverheadSpriteIds()` the sprites.
 
 ### 4.37 Models of a plugin's own, and other colours on an object

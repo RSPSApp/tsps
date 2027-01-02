@@ -307,10 +307,11 @@ export class ClientImpl implements Client, PerspectiveClient {
         return new WorldImpl();
     }
 
-    /** The listed world a plugin means. None when it gives another address: the list may have changed since it read it. */
+    /** The listed world a plugin means. None when it gives another address or name: the list may have changed since it read it, and relayed worlds share one address. */
     private listedWorld(world: World): SwitcherWorld | undefined {
-        const address = world.getAddress();
-        return this.osrsClient.worldSwitcher.listed().find((one) => one.id === world.getId() && (!address || address === one.host));
+        const address = world.getAddress(), name = world.getActivity();
+        return this.osrsClient.worldSwitcher.listed()
+            .find((one) => one.id === world.getId() && (!address || address === one.host) && (!name || name === one.name));
     }
 
     changeWorld(world: World): void {

@@ -65,6 +65,8 @@ async function main() {
     await manager.setPluginEnabled(Sample, false);
     await manager.remove(Sample);
     assert.equal(manager.getPlugin(Sample)?.isStarted(), true);
+    assert.equal(await manager.stopPlugin(manager.getPlugin(Sample)!), false, "the world needs it");
+    assert.equal(manager.getPlugin(Sample)?.isStarted(), true);
     assert.equal(readHubState(storage, "sample"), undefined);
     manager.setWorldProfile(undefined);
     assert.equal(manager.isInstalled(Sample), false);

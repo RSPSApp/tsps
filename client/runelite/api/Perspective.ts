@@ -212,10 +212,11 @@ export const Perspective = {
      */
     getFootprintTileHeight(client: PerspectiveClient, point: LocalPoint, plane: number, footprintSize: number): number {
         const scene = client.sceneGeometry, place = placeOf(point);
-        if (!scene || !place) return 0;
+        if (!scene?.actorTileHeight || !place) return 0;
+        const ground = scene.actorTileHeight;
         // All of it on the level the middle is on, also where a bridge ends beside it.
         const heightAt = (x: number, y: number): number =>
-            Math.trunc(scene.tileHeight(ClientState.baseX + x / LOCAL_TILE_SIZE, ClientState.baseY + y / LOCAL_TILE_SIZE, plane, place.x, place.y) * LOCAL_TILE_SIZE);
+            Math.trunc(ground(ClientState.baseX + x / LOCAL_TILE_SIZE, ClientState.baseY + y / LOCAL_TILE_SIZE, plane, place.x, place.y) * LOCAL_TILE_SIZE);
         const half = Math.trunc(footprintSize / 2);
         const sides = (at: number): number[] => {
             const out = [at - half, at + half];

@@ -9,6 +9,8 @@ export interface SceneGeometry {
     /** Bridge-aware terrain height (tiles, negative up) on a server plane.
      * Polygons pass their center as the anchor so every corner samples the same height plane. */
     tileHeight(worldX: number, worldY: number, plane: number, anchorX?: number, anchorY?: number): number;
+    /** The ground actors stand on, which on an uneven tile isn't the blend `tileHeight` is. On the level the anchor is on. */
+    actorTileHeight?(worldX: number, worldY: number, plane: number, anchorX: number, anchorY: number): number;
     /** Canvas device pixels for a scene point (world x, height, world y), or undefined off-screen. */
     worldToScreen(x: number, height: number, y: number): readonly [number, number] | undefined;
     /** The tile the ground at a canvas pixel belongs to, or undefined where there is none. */

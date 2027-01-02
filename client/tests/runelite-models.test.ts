@@ -20,6 +20,7 @@ import { PlayerEcs } from "../game/ecs/PlayerEcs";
 import { MapManager } from "../game/MapManager";
 import { PlayerAnimController } from "../game/PlayerAnimController";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
+import { TILE_SURFACE_PLAIN, withSurfaceLayers } from "../game/scene/TileSurface";
 import { WorldViewManager } from "../game/worldview/WorldViewManager";
 import { GfxManager } from "../render/gfx/GfxManager";
 import { Model as EngineModel } from "../rs/model/Model";
@@ -293,7 +294,8 @@ test("any shape is filled by pieces that don't overlap", () => {
         const far = 6 + next(14), angle = i * Math.PI * 2 / 9;
         return [20 + far * Math.cos(angle), 20 + far * Math.sin(angle)];
     })]);
-    for (const outlines of [[arrow], ring, ...dented]) {
+    const bow: Outline = [[2, 3], [35, 30], [35, 6], [4, 28]];
+    for (const outlines of [[arrow], ring, [star], [bow], [star, bow], ...dented]) {
         const pieces = convexPieces(outlines);
         for (let x = 0.37; x < 40; x += 1.3) {
             for (let y = 0.41; y < 40; y += 1.3) {
@@ -394,6 +396,23 @@ test("an actor stands on the highest ground under it, on the level its middle is
     load(50, 50, (level, x) => level === 1 && x === 10 ? 2 : 0);
     assert.equal(height(10 * 128 + 100, 102), -240, "a bridge, also where it ends");
     assert.equal(height(11 * 128 + 10, 102), Perspective.getTileHeight(client, new LocalPoint(11 * 128 + 61, 12 * 128), 0), "but not from beside it");
+});
+
+test("on uneven ground an actor stands on the two halves its tile is drawn with", () => {
+    const map = maps.getMap(50, 50), size = map.heightMapSize, at = (x: number, y: number) => (y + 6) * size + x + 6;
+    map.heightMapData.fill(0);
+    map.heightMapData[at(10, 12)] = 49;
+    map.heightMapData[at(11, 12)] = 67;
+    map.heightMapData[at(10, 13)] = map.heightMapData[at(11, 13)] = 49;
+    map.heightMapData = withSurfaceLayers(map.heightMapData, size);
+    map.heightMapData[4 * size * size + at(10, 12)] = TILE_SURFACE_PLAIN;
+    const middle = new LocalPoint(10 * 128 + 64, 12 * 128 + 64);
+    assert.deepEqual([Perspective.getFootprintTileHeight(client, middle, 0, 0), Perspective.getTileHeight(client, middle, 0)], [-464, -428]);
+    map.heightMapData[at(11, 12)] = 49;
+    map.heightMapData[at(10, 12)] = 67;
+    assert.deepEqual([Perspective.getFootprintTileHeight(client, middle, 0, 0), Perspective.getTileHeight(client, middle, 0)], [-392, -428]);
+    const actor = npc({ x: 3210 * 128 + 64, y: 3212 * 128 + 64 });
+    near(unique(corners(actor)), onCanvas(client.sceneGeometry.npcModelPoints((actor as any).slot, index)));
 });
 
 test("the corner that sticks out between an actor's four is counted", () => {

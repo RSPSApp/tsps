@@ -660,13 +660,13 @@ startUp() {
 `actor.getModel()` and `tileObject.getRenderable().getModel()` give the corners and faces of what the renderer shows now, with RuneLite's axes: X east, Y height (negative upwards), Z north.
 
 - **On the canvas:** `Perspective.modelToCanvas(client, count, x, y, z, orientation, model.getVerticesX(), model.getVerticesZ(), model.getVerticesY(), x2d, y2d)` fills `x2d` and `y2d`, with `BEHIND_CAMERA` for a corner that isn't in front of the camera. Mind the order: north comes before height.
-- **Where an actor stands:** `getFootprintTileHeight(client, location, plane, actor.getFootprintSize()) - actor.getAnimationHeightOffset()` is the height its model is drawn at, and `getCurrentOrientation()` its turn.
+- **Where an actor stands:** `getFootprintTileHeight(client, location, plane, actor.getFootprintSize()) - actor.getAnimationHeightOffset()` is the height its model is drawn at (`getTileHeight` is a smooth blend, so not on uneven ground), and `getCurrentOrientation()` its turn.
 - **Where a click hits:** `Perspective.getClickbox(client, view, model, orientation, x, y, z)`. For a player or an NPC of one tile that is the box around it; for anything else it is the area within 5 pixels of its faces. That one is a `Shapes`: several outlines, in which one inside another is a hole. `graphics.draw` and `fill` take it as any shape.
 - **Which side of a face you see:** it faces you when its three corners go counterclockwise on the canvas, so `(bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0`. Hidden faces have `getFaceColors3()[i] === -2`.
 - **Ask again every frame.** The arrays belong to the client's model cache: read them, don't write to them.
-- **Different from RuneLite:** an object's model is flat where the scene bends it over sloping ground. A `TileObject`'s own `getClickbox()` is still the hull around it. On a boat's deck nothing has a place on the canvas. Model textures, normals and drawing a model yourself are not there.
+- **Different from RuneLite:** an object's model is flat where the scene bends it over sloping ground. With Animation Smoothing on, an NPC's model is the last whole frame, not the blend on screen. A `TileObject`'s own `getClickbox()` is still the hull around it. On a boat's deck nothing has a place on the canvas. Model textures, normals and drawing a model yourself are not there.
 - **The ground:** `scene.getExtendedTileSettings()` and `getTileHeights()` have the tiles of `getExtendedTiles()`, so tile (x, y) of the scene is at `[plane][x + 40][y + 40]`. They are read again only after a map square changed.
-- **Also new:** `inject(Hooks)` has RuneLite's older `registerRenderableDrawListener`, and `pluginManager.startPlugin(plugin)` and `stopPlugin(plugin)` run or halt another plugin without switching it on or off. Both resolve when that is done.
+- **Also new:** `inject(Hooks)` has RuneLite's older `registerRenderableDrawListener`, and `pluginManager.startPlugin(plugin)` and `stopPlugin(plugin)` run or halt another plugin without switching it on or off. Both post `PluginChanged` and resolve when that is done. One that the world needs isn't halted.
 
 ## 5. Event source map
 

@@ -291,16 +291,26 @@ export class PluginManager {
     /** Starts one that is switched on but isn't running. Resolves to whether it did, and unlike RuneLite's not before it has. */
     async startPlugin(plugin: Plugin): Promise<boolean> {
         const pluginClass = this.toClass(plugin);
-        if (!pluginClass || plugin.isStarted() || !this.isEnabled(pluginClass)) return false;
-        await this.startClass(pluginClass);
-        return this.plugins.get(pluginClass)?.isStarted() ?? false;
+        if (!pluginClass || plugin.isStarted() || !this.isEnabled(pluginClass) || this.needsReload(pluginClass)) return false;
+        const operation = this.startClass(pluginClass);
+        const version = this.lifecycleVersions.get(pluginClass);
+        await operation;
+        // A download replaces the plugin.
+        const running = this.plugins.get(pluginClass);
+        if (!running?.isStarted()) return false;
+        if (this.lifecycleVersions.get(pluginClass) === version) this.eventBus.post(new PluginChanged(running, true));
+        return true;
     }
 
-    /** Stops it until it is started or switched on again; it stays switched on in the plugin list. Resolves to whether it ran. */
+    /** Stops it until it is started or switched on again; it stays switched on in the plugin list. Resolves to whether it did: not when it wasn't running, or has to. */
     async stopPlugin(plugin: Plugin): Promise<boolean> {
         const pluginClass = this.toClass(plugin);
-        if (!pluginClass || !plugin.isStarted()) return false;
-        await this.stopClass(pluginClass);
+        if (!pluginClass || !plugin.isStarted() || this.requiredBy(pluginClass) || pluginClass.descriptor.toggleable === false) return false;
+        const operation = this.stopClass(pluginClass);
+        const version = this.lifecycleVersions.get(pluginClass);
+        await operation;
+        this.notify();
+        if (this.lifecycleVersions.get(pluginClass) === version) this.eventBus.post(new PluginChanged(plugin, false));
         return true;
     }
 

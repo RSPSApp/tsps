@@ -135,16 +135,30 @@ export function convexPieces(outlines: readonly Outline[]): Outline[] {
     const rows = [...new Set(edges.flatMap(({ y, endY }) => [y, endY]))].sort((a, b) => a - b);
     const at = (edge: Edge, y: number): number => edge.x + (y - edge.y) * edge.slope;
     const pieces: Outline[] = [];
-    let crossed: Edge[] = [], next = 0;
-    for (let row = 0; row + 1 < rows.length; row++) {
-        const top = rows[row], bottom = rows[row + 1], middle = (top + bottom) / 2;
-        crossed = crossed.filter((edge) => edge.endY > top);
-        while (next < edges.length && edges[next].y <= top) crossed.push(edges[next++]);
-        crossed.sort((a, b) => at(a, middle) - at(b, middle));
-        for (let i = 0; i + 1 < crossed.length; i += 2) {
-            const left = crossed[i], right = crossed[i + 1];
+    const fillRow = (across: Edge[], top: number, bottom: number): void => {
+        const middle = (top + bottom) / 2;
+        const sorted = [...across].sort((a, b) => at(a, middle) - at(b, middle));
+        for (let i = 0; i + 1 < sorted.length; i++) {
+            const a = sorted[i], b = sorted[i + 1];
+            if (at(a, top) <= at(b, top) + 1e-6 && at(a, bottom) <= at(b, bottom) + 1e-6) continue;
+            // An outline that crosses itself: cut the row there too.
+            const cut = top + (at(b, top) - at(a, top)) / (a.slope - b.slope);
+            if (!(cut > top && cut < bottom)) continue;
+            fillRow(sorted, top, cut);
+            fillRow(sorted, cut, bottom);
+            return;
+        }
+        for (let i = 0; i + 1 < sorted.length; i += 2) {
+            const left = sorted[i], right = sorted[i + 1];
             pieces.push([[at(left, top), top], [at(right, top), top], [at(right, bottom), bottom], [at(left, bottom), bottom]]);
         }
+    };
+    let crossed: Edge[] = [], next = 0;
+    for (let row = 0; row + 1 < rows.length; row++) {
+        const top = rows[row], bottom = rows[row + 1];
+        crossed = crossed.filter((edge) => edge.endY > top);
+        while (next < edges.length && edges[next].y <= top) crossed.push(edges[next++]);
+        fillRow(crossed, top, bottom);
     }
     return pieces;
 }

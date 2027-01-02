@@ -715,22 +715,25 @@ test("a plugin's own entry has the target its values name, so that Interact High
 });
 
 test("a plugin's own player lookup or renamed Examine leaves the clicked outline alone", () => {
-    const click = (type: MenuAction, option: string) => {
-        const top = withPlugin({
-            onPostMenuSort: () => void source.getMenu().createMenuEntry(-1).setOption(option).setType(type).setIdentifier(9).setParam0(4).setParam1(5),
-        }, () => worldEntriesToSimple(world()))[0];
-        assert.equal(top.option, option);
+    const click = (type: MenuAction, option: string, deprioritized = false) => {
+        const row = withPlugin({
+            onPostMenuSort: () => void source.getMenu().createMenuEntry(-1).setOption(option).setType(type).setIdentifier(9).setParam0(4).setParam1(5)
+                .setDeprioritized(deprioritized),
+        }, () => worldEntriesToSimple(world())).find((row) => row.option === option)!;
         const host: any = {
             osrsClient: { clientPlugins: { interactHighlightConfig: () => ({ enabled: true }) } },
             interactHighlightActiveTarget: "before",
             clearInteractHighlightActiveTarget: () => void (host.interactHighlightActiveTarget = undefined),
             resolveInteractHighlightTargetFromEntry: () => "clicked",
         };
-        onInteractHighlightEntryInvoked(host, top);
+        onInteractHighlightEntryInvoked(host, row);
         return host.interactHighlightActiveTarget;
     };
     assert.equal(click(MenuAction.RUNELITE_PLAYER, "Lookup"), "before");
-    for (const type of [MenuAction.EXAMINE_OBJECT, MenuAction.EXAMINE_NPC, MenuAction.EXAMINE_ITEM_GROUND]) assert.equal(click(type, "Inspect"), "before");
+    for (const type of [MenuAction.EXAMINE_OBJECT, MenuAction.EXAMINE_NPC, MenuAction.EXAMINE_ITEM_GROUND]) {
+        assert.equal(click(type, "Inspect"), "before");
+        assert.equal(click(type, "Inspect", true), "before", "also when it can't be the left click");
+    }
     assert.equal(click(MenuAction.PLAYER_SECOND_OPTION, "Follow"), undefined);
     assert.equal(click(MenuAction.GAME_OBJECT_FIRST_OPTION, "Open"), "clicked");
 });

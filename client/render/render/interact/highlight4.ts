@@ -240,7 +240,7 @@ export function updateInteractHighlightHoverTarget(host: WebGLOsrsRendererHost, 
     
 }
 
-const EXAMINES: ReadonlySet<number | undefined> = new Set([RuneLiteMenuAction.EXAMINE_OBJECT, RuneLiteMenuAction.EXAMINE_NPC, RuneLiteMenuAction.EXAMINE_ITEM_GROUND]);
+const EXAMINES: ReadonlySet<number> = new Set([RuneLiteMenuAction.EXAMINE_OBJECT, RuneLiteMenuAction.EXAMINE_NPC, RuneLiteMenuAction.EXAMINE_ITEM_GROUND]);
 
 export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost, 
         entry: SimpleMenuEntry | undefined,
@@ -261,7 +261,7 @@ export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost,
             entry.targetType === MenuTargetType.OBJ
         ) {
             // A plugin can give an Examine another name.
-            if (optionLower === "examine" || EXAMINES.has(entry.opcode)) {
+            if (optionLower === "examine" || EXAMINES.has((entry.opcode ?? 0) % MENU_ACTION_DEPRIORITIZE_OFFSET)) {
                 return;
             }
             const target = host.resolveInteractHighlightTargetFromEntry(entry, clickedTile);

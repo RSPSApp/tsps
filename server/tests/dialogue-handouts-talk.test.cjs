@@ -57,6 +57,9 @@ async function choose(f, text) {
 async function readLines(f) {
   const lines = [];
   for (let i = 0; i < 15 && f.player.getDialogueManager().getCurrent() && !options(f).length; i++) {
+    const shown = f.player.getDialogueManager().getCurrent();
+    const box = shown.getItemIds?.() ?? shown.getItemId?.();
+    if (box != null) (f.boxes ??= []).push([box].flat());
     const line = f.player.getDialogueManager().getCurrent();
     lines.push(line.getText?.());
     // An overhead line moves on by itself, with the ticks.
@@ -388,11 +391,12 @@ async function trade(t, npcId, picks, { coins = 0, full = false, done = false, t
   return { f, inventory, lines };
 }
 
-test("Daga, Roy, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
+test("Daga, Roy, Rupert, the Rewards Guardian and the High Priest take their price and hand over the item", async (t) => {
   const I = core.ItemIdentifiers;
   for (const [name, npcId, price, item, picks] of [
     ["Daga", 5250, 100000, I.DRAGON_SCIMITAR, [/Dragon Scimitars/, /^Yes/]],
     ["Roy", 9768, 99, I.BLOODY_BRACER, [/Bloody Bracer/, /^Here you go/]],
+    ["Rupert the Beard", 5120, 60000, I.DWARVEN_HELMET, [/another helmet/, /^Okay, that sounds fair/]],
     ["Rewards Guardian", 5984, 200, I.ARENA_BOOK, [/anything else/, /^That sounds useful/]],
     ["High Priest", 4206, 10000, I.CIRCLET_OF_WATER_UNCHARGED_, [/another circlet/, /^Here you go/]],
   ]) {
@@ -404,8 +408,8 @@ test("Daga, Roy, the Rewards Guardian and the High Priest take their price and h
     assert.equal(full.inventory.getAmount(item), 0, `${name}, no room`);
     assert.equal(full.inventory.getAmount(I.COINS), price + 1, `${name} takes nothing without room`);
 
-    // Roy refuses before he asks for the money.
-    const poor = await trade(t, npcId, name === "Roy" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
+    // Roy and Rupert refuse before asking for the money.
+    const poor = await trade(t, npcId, name.startsWith("R") && name !== "Rewards Guardian" ? picks.slice(0, 1) : picks, { coins: price - 1, done: true });
     assert.equal(poor.inventory.getAmount(item), 0, `${name}, too few coins`);
     assert.equal(poor.inventory.getAmount(I.COINS), price - 1);
   }
@@ -449,14 +453,15 @@ test("a shipyard worker gives tea only to someone in the right boots or hat", (t
 
 test("Tegdak and Kamen sell, and refuse a full bag or too few coins", async (t) => {
   const I = core.ItemIdentifiers;
-  for (const [name, npcId, price, items, picks] of [
-    ["Tegdak", 5182, 1000, [I.ANCIENT_MACE], [/lost the ancient goblin mace/, /^Okay/]],
-    ["Kamen", 4553, 75, [I.MEAT_PIE, I.BREAD, I.STEW], [/^Okay then/, /^Okay then/]],
+  for (const [name, npcId, price, items, picks, box] of [
+    ["Tegdak", 5182, 1000, [I.ANCIENT_MACE], [/lost the ancient goblin mace/, /^Okay/], [I.ANCIENT_MACE]],
+    ["Kamen", 4553, 75, [I.MEAT_PIE, I.BREAD, I.STEW], [/^Okay then/, /^Okay then/], [I.STEW, I.MEAT_PIE]],
   ]) {
     const held = ({ inventory }) => items.map((id) => inventory.getAmount(id));
     const sale = await trade(t, npcId, picks, { coins: price + 1, done: true });
     assert.deepEqual(held(sale), items.map(() => 1), `${name}: ${JSON.stringify(sale.lines)}`);
     assert.equal(sale.inventory.getAmount(I.COINS), 1, `${name} charges ${price}, once`);
+    assert.deepEqual(sale.f.boxes, [box], `${name}'s item box`);
 
     const full = await trade(t, npcId, picks, { coins: price + 1, full: true, done: true });
     assert.deepEqual(held(full), items.map(() => 0), `${name}, no room`);
@@ -477,6 +482,7 @@ test("Golrie replaces his book and pebble, and only offers what is not carried",
   ]) {
     const { f, inventory, lines } = await trade(t, core.NpcIdentifiers.GOLRIE, [pick], { done: true });
     assert.equal(inventory.getAmount(item), 1, JSON.stringify(lines));
+    assert.deepEqual(f.boxes, [[item]]);
     f.player.getDialogueManager().reset();
     await talk(f, core.NpcIdentifiers.GOLRIE, new core.Location(3241, 3199));
     assert.ok(options(f).length, "his menu");
@@ -509,6 +515,18 @@ test("Zaff makes Bryophyta's staff for its essence and 50,000 coins", async (t) 
     assert.equal(inventory.getAmount(I.BRYOPHYTAS_ESSENCE), 1 - made);
     assert.equal(inventory.getAmount(I.COINS), made ? 1 : coins);
     if (!made) assert.match(lines.join(" "), /I don't have enough coins/);
+    // Shown as he first looks at it, then both taken, then the staff (Wiki transcript's boxes).
+    assert.deepEqual(f.boxes, [[I.BRYOPHYTAS_ESSENCE], ...(made ? [[I.BRYOPHYTAS_ESSENCE, I.COINS], [I.BRYOPHYTAS_STAFF_UNCHARGED_]] : [])]);
+  }
+  // What Lies Below takes over his talk once the player is sent to him (stage 80), not before.
+  const quest = require("../plugins/quests/QuestRuntime").questNamed("What Lies Below");
+  for (const [stage, offered] of [[10, true], [70, true], [80, false], [120, false]]) {
+    const { f, inventory } = await trade(t, ZAFF, []);
+    quest.setStage(f.player, stage);
+    inventory.setItem(1, new core.Item(I.BRYOPHYTAS_ESSENCE, 1));
+    f.player.getDialogueManager().reset();
+    await talk(f, ZAFF, new core.Location(3241, 3199));
+    assert.equal(options(f).some((text) => /make me a staff/.test(text)), offered, `stage ${stage}: ${JSON.stringify(options(f))}`);
   }
 });
 
@@ -543,4 +561,15 @@ test("Lost books come back: Ranulph, Snowflake, Advisor Ghrim, Nomad and Junior 
     await converse(f, [...picks, /^I'm sure/]);
     assert.equal(inventory.getAmount(item), 2, name);
   }
+});
+
+test("Advisor Ghrim's book drops to the ground with a full pack", async (t) => {
+  const I = core.ItemIdentifiers, { ADVISOR_GHRIM } = core.NpcIdentifiers;
+  const { f, inventory, lines } = await trade(t, ADVISOR_GHRIM, [/manage the kingdom/], { done: true, full: true });
+  assert.match(lines.join(" "), /copy of my book/);
+  assert.equal(inventory.getAmount(I.GHRIMS_BOOK), 0);
+  const { ItemOnGroundManager } = core;
+  const dropped = ItemOnGroundManager.ownedBy(f.player.getUsername()).find((item) => item.getItem().getId() === I.GHRIMS_BOOK);
+  assert.ok(dropped, "on the ground");
+  ItemOnGroundManager.deregister(dropped);
 });

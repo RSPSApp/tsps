@@ -4,23 +4,23 @@
  * branch plays for everyone, so a player in full vyre noble clothing is still called a food sack.
  *
  * The Shayzien soldiers also name how many lizardmen the player has killed "since they began tracking your kills"
- * (Transcript:Soldier (Lizardman Canyon), Transcript:Soldier (Lizardman Caves)). Nothing counted those, so they are
- * counted here, and the page's blanks are filled in.
+ * (Transcript:Soldier (Lizardman Canyon), Transcript:Soldier (Lizardman Caves)). Combat Achievements count the shamans;
+ * nothing counted the others, so they are counted here, and the page's blanks are filled in.
  */
 const { questNamed } = require("../quests/QuestRuntime");
 const { disguised: inVyreDisguise } = require("./VyrewatchSentinels.plugin");
 
+/** Lizardmen and brutes; the shamans are not in it. */
 const LIZARDMEN_ATTRIBUTE = "player-records:lizardmen-killed";
-const SHAMANS_ATTRIBUTE = "player-records:lizardman-shamans-killed";
-const LIZARDMAN = /^lizardman(?: (?:brute|shaman))?$/i;
+const LIZARDMAN = /^lizardman(?: brute)?$/i;
 const SOLDIERS = new Set(["Soldier (Lizardman Canyon)", "Soldier (Lizardman Caves)"]);
 const HAM_CLOTHING = ["SHIRT", "ROBE", "HOOD", "CLOAK", "LOGO", "GLOVES", "BOOTS"];
 
 let api = null;
 
 const done = (player, quest) => questNamed(quest)?.isComplete(player) === true;
-const lizardmen = (player) => Number(player.getAttribute(LIZARDMEN_ATTRIBUTE)) || 0;
-const shamans = (player) => Number(player.getAttribute(SHAMANS_ATTRIBUTE)) || 0;
+const shamans = (player) => kills(player, "Lizardman Shamans");
+const lizardmen = (player) => (Number(player.getAttribute(LIZARDMEN_ATTRIBUTE)) || 0) + shamans(player);
 
 function wears(player, ...keys) {
   return keys.some((key) => player.getEquipment().contains(api.core.ItemIdentifiers[key]));
@@ -29,11 +29,12 @@ function wears(player, ...keys) {
 const wearsHam = (player) => HAM_CLOTHING.every((piece) => wears(player, `HAM_${piece}`, `HAM_${piece}_2`));
 const inGuardUniform = (player) => wears(player, "BRONZE_MED_HELM") && wears(player, "IRON_CHAINBODY");
 
-function killed(player, monster) {
+function kills(player, monster) {
   const request = { player, monster, total: 0 };
   api.emitCustomEvent("combat-achievements:count", request);
-  return request.total > 0;
+  return Number(request.total) || 0;
 }
+const killed = (player, monster) => kills(player, monster) > 0;
 
 function finishedRumour(player) {
   const request = { player, completed: 0 };
@@ -99,8 +100,7 @@ function fillKills(event) {
 function countLizardman({ npc, killer }) {
   const name = npc?.getDefinition?.()?.getName?.() ?? "";
   if (!LIZARDMAN.test(name) || !killer?.isPlayer?.()) return;
-  killer.setAttribute(LIZARDMEN_ATTRIBUTE, lizardmen(killer) + 1);
-  if (/shaman/i.test(name)) killer.setAttribute(SHAMANS_ATTRIBUTE, shamans(killer) + 1);
+  killer.setAttribute(LIZARDMEN_ATTRIBUTE, (Number(killer.getAttribute(LIZARDMEN_ATTRIBUTE)) || 0) + 1);
 }
 
 module.exports = {
@@ -109,7 +109,6 @@ module.exports = {
   register(pluginApi) {
     api = pluginApi;
     api.persistAttribute(LIZARDMEN_ATTRIBUTE, 0);
-    api.persistAttribute(SHAMANS_ATTRIBUTE, 0);
     api.onNpcDialogueCondition(answer);
     api.onCustomEvent("npc-dialogue:line", fillKills);
     api.onNpcDeath(countLizardman);

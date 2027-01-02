@@ -1,9 +1,60 @@
 {
   "item": "World, NPCs & transport/NPC dialogue",
-  "note": "2027-01-02, branch fix/player-record-conditions: 13 NPCs speak to what the player has done or wears (The Nightmare and Hueycoatl beaten, lizardmen killed, rumours finished, Varlamore visited, vyre, H.A.M. and Black Knight clothing, quests), six greet only a stranger as one, and seven offer the ending that fits what was asked. Dorgesh-Kaan's five food sellers and Seravel take the coins and hand over the food or ship ticket; before, they thanked the player for nothing. Lizardmen are counted from now on. Verified by server/tests/player-record-conditions.test.cjs, server/tests/talk-memory.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "note": "2027-01-02, branch fix/player-record-conditions: 13 NPCs speak to what the player has done or wears (The Nightmare and Hueycoatl beaten, lizardmen killed, rumours finished, Varlamore visited, vyre, H.A.M. and Black Knight clothing, quests), four (Konar, Imerominia, the Windbreaker's worker and Zahur) greet only a stranger as one, and four offer the ending that fits what was asked. Dorgesh-Kaan's five food sellers and Seravel take the coins and hand over the food or ship ticket; before, they thanked the player for nothing. Lizardmen and brutes are counted from now on; shamans come from Combat Achievements. Verified by server/tests/player-record-conditions.test.cjs, server/tests/talk-memory.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/npcs/PlayerRecordConditions.plugin.js",
     "server/plugins/npcs/TalkMemory.plugin.js",
     "server/plugins/npcs/DialogueHandouts.plugin.js"
-  ]
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-interactions-and-routing",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3189",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-26",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Durgok's frogburger t178: 10 coins and the food on the tick of his line; \"But I don't have enough money on me.\""
+            ],
+            "excerptRef": "https://rsprox.net/download/3189"
+          },
+          {
+            "id": "3192",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-27",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Gundik's bat shish t1771: 10 coins and the food on the tick of his line; the refusal for too few coins."
+            ],
+            "excerptRef": "https://rsprox.net/download/3192"
+          },
+          {
+            "id": "3193",
+            "visibility": "public",
+            "revision": 232,
+            "captureDate": "2025-08-27",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Zenkog's fingers t1035, Turgok's green gloop soup t1347 and Markog's frogspawn gumbo t1596: 10 coins and the food on the tick of the line."
+            ],
+            "excerptRef": "https://rsprox.net/download/3193"
+          }
+        ],
+        "notes": "Dorgesh-Kaan's five food sales match the recordings; Seravel's ticket (25 coins with her line) matches local recording 1002282 (revision 242) t5997. Everything else follows the Wiki transcripts.",
+        "uncovered": [
+          "No recording shows a food seller or Seravel with a full inventory.",
+          "The Windbreaker worker's first talk running on into the Hueycoatl part is read from the Wiki's \"continue\", not recorded."
+        ]
+      }
+    ]
+  }
 }

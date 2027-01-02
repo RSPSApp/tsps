@@ -20,6 +20,7 @@ const Shared = require("./Shared.Tempoross");
 const { Cove } = require("./Cove.Tempoross");
 const { Fight } = require("./Fight.Tempoross");
 const { died, onTheWay } = require("../../world/Landing");
+const { loadTranscripts } = require("../../quests/QuestRuntime");
 
 const { DATA, LOC, INTERFACE, LOBBY_HUD, JINGLE, SOUND, ANIM } = Shared;
 const LOBBY = DATA.lobby;
@@ -34,6 +35,8 @@ const PUDI_SPOKEN_ATTRIBUTE = "tempoross:pudi-spoken";
 const PUDI_SPOKEN = /has (not )?spoken to Captain Pudi with level 35 Fishing:$/;
 /** His "Yes" to the crossing. The box after it repeats the ferry's own message. */
 const SATHWOOD_SAILS = "The player travels to the Ruins of Unkah.";
+/** His box below 35 Fishing. The Wiki carries on from it to the fare and the crossing, which the export keeps in the 35+ branch only. */
+const SATHWOOD_LEVEL_BOX = "jBQU64", SATHWOOD_SKILLED = "5_B6Fr";
 
 /** His initial talk's level branch (Wiki): the 35-Fishing gate, as boarding checks it; and who Sathwood takes for a friend of Pudi's. */
 function answerPudiCondition({ player, stepId, text }) {
@@ -255,8 +258,28 @@ function toRuins({ player }) {
   return true;
 }
 
-/** Sathwood's talk, once the crossing is agreed to. */
-function sathwoodSails(event) {
+/** The step with this id, at any depth. */
+function findStep(steps, id) {
+  for (const step of steps ?? []) {
+    const found = step.id === id ? step : findStep(step.steps, id) ?? findStep(step.options, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** What both of Sathwood's level branches end with: the fare and the offer to sail. */
+function sathwoodOffer() {
+  const { steps } = findStep(loadTranscripts(Shared.api())["Ferryman Sathwood"].variants["standard-dialogue"], SATHWOOD_SKILLED);
+  return steps.slice(steps.findIndex((step) => step.type === "jump") + 1);
+}
+
+/** Sathwood's talk: the offer also follows his level box, and agreeing to it sails. */
+function sathwoodTalk(event) {
+  if (event.stepId === SATHWOOD_LEVEL_BOX) {
+    event.player.sendMessage(event.text);
+    event.steps = sathwoodOffer();
+    return;
+  }
   if (event.handled || event.text !== SATHWOOD_SAILS) return;
   event.handled = true;
   event.end = true;
@@ -286,7 +309,7 @@ function attachLobby(api) {
   api.onNpcDialogueVariant(pudiVariant);
   api.onNpcDialogueCondition(answerPudiCondition);
   api.onCustomEvent("npc-dialogue:line", handlePudiLine);
-  api.onCustomEvent("npc-dialogue:action", sathwoodSails);
+  api.onCustomEvent("npc-dialogue:action", sathwoodTalk);
   api.onObjectInteraction("Rope ladder", { Climb: climb, "Quick-climb": quickClimb, "Solo-start": soloStart });
   api.onObjectInteraction("Ferry", { Board: boardFerry });
   api.onObjectRoute(routeToLadder);

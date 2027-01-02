@@ -74,6 +74,9 @@ function playerTest(api, player, text) {
     api.emitCustomEvent("bank-pin:status", request);
     return typeof request.set === "boolean" ? request.set === (pin[1].toLowerCase() === "has") : null;
   }
+  // Accounts here are the server's own, never a Jagex Account.
+  const jagex = /^if the player's account is (not )?attached to a jagex account$/i.exec(text);
+  if (jagex) return Boolean(jagex[1]);
   const task = /^if the player (has|does not have) (.+) as a slayer task$/i.exec(text);
   if (task) {
     const request = { player };

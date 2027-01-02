@@ -1,9 +1,12 @@
 "use strict";
 
+const Scenes = require("./Scenes.MageArena");
+
 const QuestRuntime = require("../../quests/QuestRuntime");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const Spells = require("./Spells.MageArena");
 
+const CAPE_RECEIVED_ATTRIBUTE = "mage-arena:cape-received";
 const PROGRESS_VARP = 267;
 const STARTED = 1;
 const DUEL_WON = 6;
@@ -15,6 +18,7 @@ const ARENA = { minX: 3089, maxX: 3117, minY: 3921, maxY: 3946, levels: [0] };
 const ARENA_ARRIVAL = [3105, 3934, 0];
 const KOLODION_SPAWN = [3106, 3934, 0];
 const BANK_RETURN = [2541, 4717, 0];
+const BANK_INTERFACE = 12;
 
 // RSProx 3344 rev 235 t3814-3877. The arena remains public Wilderness.
 // Each form leaves with its own teleport sequence (cache HUMAN_CASTTELEPORT, GIANT_TELEPORT, ...)
@@ -65,6 +69,7 @@ let api;
 let core;
 let quest;
 const duels = new WeakMap();
+const returning = new Set();
 const owners = new WeakMap();
 const lastMagicReminder = new WeakMap();
 
@@ -191,6 +196,7 @@ function buildJournal(player) {
 
 /** RSProx 3344 t3801–3818 and t3877–3882; alternate responses are in Transcript:Mage Arena I. */
 function show(player, lines, next, npcId = core.NpcIdentifiers.KOLODION) {
+  let scene;
   const chain = new core.DialogueChainBuilder();
   for (const [index, line] of lines.entries()) {
     chain.add(typeof line === "string"
@@ -198,17 +204,20 @@ function show(player, lines, next, npcId = core.NpcIdentifiers.KOLODION) {
       : new core.PlayerDialogue(index, line.player));
   }
   if (typeof next === "function") {
-    chain.add(new core.ActionDialogue(lines.length, { execute: next }));
+    chain.add(new core.ActionDialogue(lines.length, { execute: () => Scenes.answer(scene, next) }));
   } else if (next) {
     chain.add(new core.OptionDialogue(lines.length, {
       executeOption(option) {
-        player.getPacketSender().sendInterfaceRemoval();
         const selected = next[Number(option) - 1];
-        if (selected) selected[1]();
+        if (!selected) return;
+        Scenes.answer(scene, () => {
+          player.getPacketSender().sendInterfaceRemoval();
+          selected[1]();
+        });
       },
     }, ...next.map(([text]) => text)));
   }
-  player.getDialogueManager().startDialogues(chain);
+  scene = Scenes.play(player, chain);
 }
 
 function introduction(player, kolodion, repeat = false) {
@@ -271,8 +280,8 @@ function afterDuel(player, returning) {
 function talkToKolodion({ player, npc, npcId }) {
   if (npcId !== core.NpcIdentifiers.KOLODION) return false;
   const stage = stageOf(player);
-  if (stage >= CAPE_CHOSEN) return false;
-  if (stage === DUEL_WON) {
+  if (stage >= COMPLETE || (stage === CAPE_CHOSEN && player.getAttribute(CAPE_RECEIVED_ATTRIBUTE))) return false;
+  if (stage >= DUEL_WON) {
     afterDuel(player, false);
     return true;
   }
@@ -296,16 +305,15 @@ function chosenStaff(player) {
   return null;
 }
 
-function grantStaff(player) {
-  const staff = chosenStaff(player);
-  if (!staff || quest.isComplete(player)) return;
+function grantStaff(player, staff) {
+  if (stageOf(player) !== CAPE_CHOSEN || chosenStaff(player) !== staff) return;
   if (player.getInventory().getFreeSlots() < 1) {
     player.sendMessage("You don't have enough inventory space for the staff.");
     return;
   }
-  player.getInventory().adds(staff, 1);
+  if (!player.getInventory().adds(staff, 1)) return;
   quest.complete(player, { scroll: false, announce: false });
-  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
+  Scenes.play(player, new core.DialogueChainBuilder().add(
     new core.ItemStatementDialogue(0, staff, "The guardian hands you an ornate magic staff.")
   ));
 }
@@ -313,7 +321,7 @@ function grantStaff(player) {
 /** First staff from the guardian, RSProx 3344 t3904–3908 and t3961–3965. */
 function talkToGuardian({ player, npcId }) {
   if (!canUseRewardChamber(player) || quest.isComplete(player)) return false;
-  if (stageOf(player) === DUEL_WON) {
+  if (stageOf(player) === DUEL_WON || !player.getAttribute(CAPE_RECEIVED_ATTRIBUTE)) {
     show(player, [
       { player: "Hello my friend, Kolodion sent me down." },
       "Sssshhh... the gods are talking. I can hear their whispers.",
@@ -329,10 +337,11 @@ function talkToGuardian({ player, npcId }) {
     "Hello adventurer, have you made your choice?",
     { player: "I have." },
   ];
-  if (chosenStaff(player)) {
+  const staff = chosenStaff(player);
+  if (staff) {
     show(player, [...opening,
       "Good, good, I hope you have chosen well. I will now present you with a magic staff. This, along with the cape awarded to you by your chosen god, are all the weapons and armour you will need here.",
-    ], () => grantStaff(player), npcId);
+    ], () => grantStaff(player, staff), npcId);
   } else {
     show(player, [...opening,
       "Good, good, I hope you have chosen well. Have you been rewarded with a cape from your chosen god?",
@@ -361,15 +370,17 @@ function teleportSteps(tile) {
 
 function enterDuel(player, kolodion) {
   if (canUseRewardChamber(player) || ObstacleRunner.isBusy(player)) return;
-  player.getPacketSender().sendInterfaceRemoval();
   kolodion?.performAnimation(new core.Animation(SEND_ANIMATION.id, SEND_ANIMATION.delay));
-  ObstacleRunner.run({ player }, teleportSteps(ARENA_ARRIVAL));
+  player.getPacketSender().sendInterfaceRemoval();
+  Scenes.travel({ player }, teleportSteps(ARENA_ARRIVAL));
 }
 
 function clearDuel({ player }) {
   const duel = duels.get(player);
   if (!duel) return;
   duels.delete(player);
+  returning.delete(player);
+  for (const task of duel.tasks) task.stop();
   const { npc } = duel;
   if (!npc) return;
   owners.delete(npc);
@@ -387,18 +398,53 @@ function endDuelOnLogout({ player }) {
   clearDuel({ player });
 }
 
+// Shutdown saves without logout. Settle only won fights, also if saving is cancelled.
+function settleReturns() {
+  for (const player of returning) {
+    if (inArena(player) && !Scenes.gone(player)) player.moveTo(new core.Location(...BANK_RETURN));
+    clearDuel({ player });
+  }
+}
+
+// Settle an interrupted win while the player is still here and free. A lost connection ends the return
+// cast before the logout hook, so one on the way out is settled too.
+function interruptDuel(player, duel) {
+  if (duels.get(player) !== duel) return;
+  if (returning.has(player) && inArena(player) && !Scenes.gone(player) && !ObstacleRunner.isBusy(player)) {
+    player.moveTo(new core.Location(...BANK_RETURN));
+  }
+  clearDuel({ player });
+}
+
 /** Runs `action` in `ticks` game ticks, unless the player has left that duel by then. */
 function later(player, duel, ticks, action) {
   const { Task } = core;
-  api.getTaskManager().submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() {
       super(ticks);
     }
     execute() {
       this.stop();
-      if (duels.get(player) === duel) action();
+      duel.tasks.delete(this);
+      if (duels.get(player) !== duel) return;
+      // Only the trip back gives way to a bank. An unfinished fight goes on: nothing
+      // but a new visit would bring him back.
+      if (Scenes.absent(player) || !inArena(player)
+        || (returning.has(player) && (!Scenes.uninterrupted(duel.transition) || player.getInterfaceId() === BANK_INTERFACE))) {
+        if (duel.transition.trip) return Scenes.end(duel.transition);
+        return interruptDuel(player, duel);
+      }
+      action();
     }
-  })());
+  })();
+  duel.tasks.add(task);
+  api.getTaskManager().submit(task);
+}
+
+function inArena(player) {
+  const tile = player.getLocation();
+  return tile.getX() >= ARENA.minX && tile.getX() <= ARENA.maxX
+    && tile.getY() >= ARENA.minY && tile.getY() <= ARENA.maxY && ARENA.levels.includes(tile.getZ());
 }
 
 function sound(player, soundId) {
@@ -421,7 +467,7 @@ function startFight({ player }) {
   const form = FORMS[stageOf(player) - STARTED];
   if (!form || duels.has(player)) return;
   // `changing` holds both sides off until the form to be fought has said its line.
-  const duel = { npc: null, changing: true };
+  const duel = { npc: null, changing: true, tasks: new Set(), transition: Scenes.capture(player) };
   duels.set(player, duel);
   const [x, y, z] = KOLODION_SPAWN;
   later(player, duel, SPAWN_SMOKE_TICK, () => {
@@ -431,7 +477,7 @@ function startFight({ player }) {
   later(player, duel, SPAWN_TICK, () => {
     const npc = api.spawnNpc({ id: core.NpcIdentifiers[form.id], x, y, z, owner: player, ownerOnly: true, wanderRadius: 0 });
     if (!npc) {
-      duels.delete(player);
+      clearDuel({ player });
       return;
     }
     // He attacks once he has said his piece, not on sight.
@@ -472,12 +518,16 @@ function protectDuel({ npc, hit }) {
 }
 
 /** Back downstairs, facing him, as he starts talking (t3873-3877). */
-function sendBack(player) {
-  ObstacleRunner.run({ player }, [
+function sendBack(player, duel) {
+  // An item's own steps (a bullroarer, a corpse buried) finish first.
+  if (ObstacleRunner.isBusy(player)) return later(player, duel, 1, () => sendBack(player, duel));
+  duel.transition = Scenes.travel({ player }, [
     ...teleportSteps(BANK_RETURN),
     { faceDir: "south" },
-    { run: () => afterDuel(player, true) },
-  ]);
+  ], null, () => {
+    clearDuel({ player });
+    afterDuel(player, true);
+  }, () => interruptDuel(player, duel));
 }
 
 function changeForm(player, duel, form) {
@@ -507,12 +557,14 @@ function advanceForm(event) {
   npc.getCombat().getHitQueue().clear();
   npc.setMobileInteraction(null);
   player.getCombat().reset(false);
+  duel.transition = Scenes.capture(player);
   later(player, duel, LEAVE_TICK, () => {
     npc.performAnimation(new core.Animation(form.deathAnim, 30));
     if (!next) tileGraphic(player, { id: SMOKE_GRAPHIC, delay: 90, height: 124 }, npc.getLocation().clone());
   });
   if (!next) {
-    later(player, duel, EXIT_CAST_TICK, () => sendBack(player));
+    returning.add(player);
+    later(player, duel, EXIT_CAST_TICK, () => sendBack(player, duel));
     later(player, duel, EXIT_KOLODION_TICK, () => {
       npc.setNpcTransformationId(core.NpcIdentifiers.KOLODION_2);
       npc.performAnimation(new core.Animation(core.Animation.DEFAULT_RESET_ANIMATION.getId()));
@@ -567,6 +619,7 @@ module.exports = function registerMageArenaI(pluginApi) {
     otherRewards: ["God capes, a matching god staff, and access to the Mage Arena"],
   });
   ObstacleRunner.init(api);
+  Scenes.register(api);
   // Keep reading saves from the first version, which recorded the staff separately at stage 7.
   api.persistAttribute(LEGACY_STAFF_RECEIVED_ATTRIBUTE, false);
   api.onPlayerLogin(restoreStaffCompletion);
@@ -577,13 +630,15 @@ module.exports = function registerMageArenaI(pluginApi) {
   api.onZoneEnter(ARENA, startFight);
   api.onZoneExit(ARENA, clearDuel);
   api.onPlayerLogout(endDuelOnLogout);
+  api.onPlayerDeath(clearDuel);
+  api.onServerShutdown(settleReturns);
   api.onCanAttack(restrictAttacks);
   api.onNpcHitModify(protectDuel);
   api.onNpcBeforeDeath(advanceForm);
 };
 
 Object.assign(module.exports, {
-  PROGRESS_VARP, STAGES: { won: DUEL_WON, chosen: CAPE_CHOSEN, complete: COMPLETE }, REQUIRED_MAGIC, ARENA, BANK_RETURN, FORMS,
+  CAPE_RECEIVED_ATTRIBUTE, PROGRESS_VARP, STAGES: { won: DUEL_WON, chosen: CAPE_CHOSEN, complete: COMPLETE }, REQUIRED_MAGIC, ARENA, BANK_RETURN, FORMS,
   hasUnfinishedDuel, canUseArena, canUseRewardChamber, recordCapeChoice, refuseArena,
   _test: { textWidth, JOURNAL_WIDTH, FORMS, GOD_ATTACKS },
 });

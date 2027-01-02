@@ -1,6 +1,7 @@
 // What Lies Below against public recordings: rsprox.com 3250b988 (the whole quest) and seven more, rsprox.net 3172, 3216,
 // 3221 and 1636. Each test names the ticks it follows. Talks and clicks are packets; each tick runs as World.process does.
 const { before, after, test } = require("node:test");
+const { DIARIES } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
 const { h, assert, RAT, LIBRARY, SHOP, STATUE, TUNNEL, setup, enter, beside, play } = require("./what-lies-below-harness.cjs");
 
 let PendingHit;
@@ -52,7 +53,9 @@ test("Anna's talk after the dig has the recorded chat heads (3221 ticks 1908-191
 
 test("Zaff's talk about battlestaves after the quest has the recorded chat heads (3216 ticks 1286-1287)", async (t) => {
   const battlestaves = "Have you any extra stock of battlestaffs I can buy?";
-  const f = enter(t, { stage: COMPLETE, at: SHOP });
+  // He sells them only after a Varrock diary tier (Wiki: Zaff).
+  const easy = DIARIES.find(({ key }) => key === "varrock").tiers.easy.tasks.map(({ key }) => key);
+  const f = enter(t, { stage: COMPLETE, at: SHOP, attributes: { "achievement-diaries:tasks": { varrock: easy } } });
   await h.talk(f, beside(f, h.core.NpcIdentifiers.ZAFF));
   const opening = await play(f);
   assert.ok(opening.menu?.split("|").includes(battlestaves), opening.menu);

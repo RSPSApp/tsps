@@ -22,7 +22,9 @@
  *     he has only in a league;
  *   - Daga's dragon scimitar, Roy's Bloody Bracer, the Arena book, the Queen help book, the leather shields flyer, a
  *     shipyard worker's tea and the High Priest of Sophanem's second circlet were sold or promised and never came;
- *   - nor did Tegdak's ancient mace, Kamen's food, Golrie's book and pebble, and Ned's free rope.
+ *   - nor did Tegdak's ancient mace, Kamen's food, Golrie's book and pebble, and Ned's free rope;
+ *   - Zaff's Bryophyta's staff, a second captain's log from Junior Jim, and the lost books of
+ *     Ranulph, Snowflake, Advisor Ghrim and Nomad never came either.
  *
  * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
  * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
@@ -35,7 +37,7 @@
  * is a king worm.
  */
 
-const { questNamed } = require("../quests/QuestRuntime");
+const { questNamed, loadTranscripts } = require("../quests/QuestRuntime");
 const { stillTalking } = require("./StillTalking");
 
 let pluginApi = null;
@@ -182,6 +184,26 @@ const canBuy = (key, price) => (p) => coins(p) >= price && hasRoom(p, ids()[key]
 /** Three slots for his three dishes, one of them the coins' if he takes them all. */
 const hasKamenRoom = (p) => p.getInventory().getFreeSlots() + (coins(p) === 75 ? 1 : 0) >= 3;
 
+/** Zaff's talk for someone carrying Bryophyta's essence; its "Talk about something else." is his ordinary menu. */
+const ZAFF_ESSENCE = "standard-dialogue-with-bryophyta-s-essence-in-inventory";
+function zaffVariant({ player, npcId }) {
+  if (npcId !== core().NpcIdentifiers.ZAFF || !player || !has("BRYOPHYTAS_ESSENCE")(player)) return null;
+  // What Lies Below has its own talks with him.
+  const quest = questNamed("What Lies Below");
+  return quest?.isStarted(player) && !quest.isComplete(player) ? null : ZAFF_ESSENCE;
+}
+/** "Talk about something else.": his ordinary talk, which the page's "same as above" stands for. */
+function zaffSomethingElse(choice) {
+  if (pageOf(choice) !== "Zaff" || choice.option !== "Talk about something else.") return;
+  const world = core().WorldDefinition.isMembersWorld() === false ? "free-to-play" : "members";
+  choice.steps = loadTranscripts(pluginApi)?.Zaff?.variants?.[`standard-dialogue-${world}-worlds`];
+}
+const anyVarrockDiary = (player) => ["easy", "medium", "hard", "elite"].some((tier) => {
+  const request = { player, diary: "varrock", tier, complete: false };
+  pluginApi.emitCustomEvent("diary:is-complete", request);
+  return request.complete === true;
+});
+
 const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 
 /** Chathead animations: chatquiz1, chatcon1, chatneu1, chatshifty1 and chatsad1. */
@@ -320,7 +342,10 @@ const SCRIPTED = new Map([
   // The Pandemonium: a lost captain's log, with its item box (rsprox 229/00672 tick 879).
   ["Junior Jim", {
     conditions: { "sG-kBP": (p) => !owns(p, "CAPTAINS_LOG_2"), "87eQY_": (p) => owns(p, "CAPTAINS_LOG_2") },
-    steps: { "59uVyL": { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] } },
+    steps: {
+      "59uVyL": { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] },
+      kqqzfi: { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] },
+    },
   }],
   // Varrock: the coin goes as he thanks for it (rsprox 232/03216 tick 2632).
   ["Tramp", {
@@ -514,6 +539,38 @@ const SCRIPTED = new Map([
   ["Ned", {
     conditions: { XCSVv3: (p) => !fullBag(p), PNswI5: (p) => !fullBag(p) },
     steps: { "337_6B": { give: [["ROPE", 1]] } },
+  }],
+  // Varrock: Bryophyta's staff, uncharged, for the essence and 50,000 coins (Wiki: Bryophyta's staff); no battlestaff.
+  ["Zaff", {
+    conditions: { RlSrwI: anyVarrockDiary, "6dobRs": (p) => hasQuest(p, "What Lies Below"), r5FRTX: coinsBelow(50000) },
+    steps: {
+      erQonm: {
+        take: [["BRYOPHYTAS_ESSENCE", 1]], pay: 50000, give: [["BRYOPHYTAS_STAFF_UNCHARGED_", 1]],
+        poor: "Oh, I don't have enough coins. I'll come back later.",
+      },
+      sRofB9: { box: ["BRYOPHYTAS_STAFF_UNCHARGED_"] },
+    },
+  }],
+  // Auburnvale, after Vale Totems (Wiki: Sacraments of Ent Folk).
+  ["Ranulph", {
+    conditions: { qwaA3j: has("SACRAMENTS_OF_ENT_FOLK"), MdLtwG: (p) => !has("SACRAMENTS_OF_ENT_FOLK")(p) },
+    steps: { dMUMGJ: { give: [["SACRAMENTS_OF_ENT_FOLK", 1]], box: ["SACRAMENTS_OF_ENT_FOLK"] } },
+  }],
+  // Weiss: the lost book (Wiki: Weiss fire notes).
+  ["Snowflake", {
+    conditions: { JkH1aG: (p) => !owns(p, "WEISS_FIRE_NOTES") },
+    steps: { "8DGaPQ": { give: [["WEISS_FIRE_NOTES", 1]], box: ["WEISS_FIRE_NOTES"] } },
+  }],
+  // Miscellania: his book comes as he offers it; with no room for it he doesn't.
+  ["Advisor Ghrim", {
+    conditions: { "2bJa5p": (p) => !owns(p, "GHRIMS_BOOK") && !fullBag(p) },
+    chosen: { "2bJa5p": { give: [["GHRIMS_BOOK", 1]] } },
+    steps: {},
+  }],
+  // Soul Wars, after the demonstration (Wiki: Soul wars guide).
+  ["Nomad", {
+    conditions: { H9AjBg: has("SOUL_WARS_GUIDE"), vaY1V7: (p) => !has("SOUL_WARS_GUIDE")(p) },
+    steps: { EI_HSP: { give: [["SOUL_WARS_GUIDE", 1]], box: ["SOUL_WARS_GUIDE"] } },
   }],
   // His stew is a Trailblazer Reloaded League option.
   ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],
@@ -775,9 +832,11 @@ module.exports = {
     api.persistAttribute(FRITZ_EXPLAINED_ATTRIBUTE, false);
     api.persistAttribute(KNIGHT_NOTES_ATTRIBUTE, false);
     api.onNpcDialogueVariant((event) => (event.npcId === SIR_GERRY_NPC && event.player?.getAttribute(KNIGHT_NOTES_ATTRIBUTE) === true ? SIR_GERRY_AFTER : null));
+    api.onNpcDialogueVariant(zaffVariant);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:condition", onChosen);
     api.onCustomEvent("npc-dialogue:action", onAction);
+    api.onCustomEvent("npc-dialogue:choice", zaffSomethingElse);
     api.onCustomEvent("npc-dialogue:line", onLine);
     api.onCustomEvent("npc-dialogue:menu", onMenu);
   },

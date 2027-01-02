@@ -372,17 +372,18 @@ test("\"You don't look like locals.\" in his quest talk runs on to the sanctuary
 });
 
 /** Talks to the NPC with these coins, and a full bag or not; the lines said. */
-async function trade(t, npcId, picks, { coins = 0, full = false, done = false } = {}) {
-  const f = fixture(t), inventory = f.player.getInventory(), at = new core.Location(3240, 3199);
+async function trade(t, npcId, picks, { coins = 0, full = false, done = false, tile = [3240, 3199] } = {}) {
+  const f = fixture(t), inventory = f.player.getInventory(), at = new core.Location(...tile);
   if (done) PM.emitCustomEvent("quests:admin", { player: f.player, action: "complete-all" });
-  // The two minigames' first talks are behind them: a progress hat had, Captain Cain's training skipped.
+  // The minigames' first talks are behind them: a progress hat had, Captain Cain's training skipped.
   f.player.setAttribute("mage-training-arena:hat-given", true);
   f.player.setAttribute("barbarian-assault:tutorial", 11);
+  f.player.setAttribute("soul-wars:finished-tutorial", 1);
   inventory.resetItems();
   if (coins) inventory.setItem(0, new core.Item(core.ItemIdentifiers.COINS, coins));
   if (full) for (let slot = 0; slot < 28; slot++) if (slot || !coins) inventory.setItem(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
   f.player.setLocation(at);
-  const lines = await talk(f, npcId, new core.Location(3241, 3199));
+  const lines = await talk(f, npcId, new core.Location(tile[0] + 1, tile[1]));
   lines.push(...(await converse(f, picks)));
   return { f, inventory, lines };
 }
@@ -494,4 +495,52 @@ test("Ned adds a free rope after The Fremennik Isles, when there is room", async
   const full = await trade(t, 4280, picks, { coins: 15, full: true, done: true });
   assert.equal(full.inventory.getAmount(I.ROPE), 1, JSON.stringify(full.lines));
   assert.doesNotMatch(full.lines.join(" "), /a free sample/);
+});
+
+test("Zaff makes Bryophyta's staff for its essence and 50,000 coins", async (t) => {
+  const I = core.ItemIdentifiers, { ZAFF } = core.NpcIdentifiers;
+  for (const [coins, made] of [[50001, 1], [49999, 0]]) {
+    const { f, inventory } = await trade(t, ZAFF, [], { coins, done: true });
+    inventory.setItem(1, new core.Item(I.BRYOPHYTAS_ESSENCE, 1));
+    f.player.getDialogueManager().reset();
+    await talk(f, ZAFF, new core.Location(3241, 3199));
+    const lines = await converse(f, [/make me a staff/, /^Yes, please/]);
+    assert.equal(inventory.getAmount(I.BRYOPHYTAS_STAFF_UNCHARGED_), made, JSON.stringify(lines));
+    assert.equal(inventory.getAmount(I.BRYOPHYTAS_ESSENCE), 1 - made);
+    assert.equal(inventory.getAmount(I.COINS), made ? 1 : coins);
+    if (!made) assert.match(lines.join(" "), /I don't have enough coins/);
+  }
+});
+
+test("Zaff's other talk stays within reach, with the ring and the battlestaffs only for those who earned them", async (t) => {
+  const I = core.ItemIdentifiers, { ZAFF } = core.NpcIdentifiers;
+  const { f, inventory } = await trade(t, ZAFF, []);
+  assert.ok(options(f).length > 1);
+  assert.ok(!options(f).some((text) => /another ring|extra stock/.test(text)), JSON.stringify(options(f)));
+  inventory.setItem(1, new core.Item(I.BRYOPHYTAS_ESSENCE, 1));
+  f.player.getDialogueManager().reset();
+  await talk(f, ZAFF, new core.Location(3241, 3199));
+  await converse(f, [/something else/]);
+  assert.ok(options(f).some((text) => /^Yes, please!/.test(text)), JSON.stringify(options(f)));
+  const done = await trade(t, ZAFF, [], { done: true });
+  assert.ok(options(done.f).some((text) => /another ring/.test(text)), JSON.stringify(options(done.f)));
+});
+
+test("Lost books come back: Ranulph, Snowflake, Advisor Ghrim, Nomad and Junior Jim", async (t) => {
+  const I = core.ItemIdentifiers;
+  for (const [name, npcId, item, picks, again, tile] of [
+    ["Ranulph", 14576, I.SACRAMENTS_OF_ENT_FOLK, [/another notebook/], false],
+    ["Snowflake", 8433, I.WEISS_FIRE_NOTES, [/another copy of that book/], false],
+    ["Advisor Ghrim", core.NpcIdentifiers.ADVISOR_GHRIM, I.GHRIMS_BOOK, [/manage the kingdom/], false],
+    ["Nomad", 10555, I.SOUL_WARS_GUIDE, [/more about Soul Wars/, /Could I have the book/], false, [2211, 2857]],
+    ["Junior Jim", core.NpcIdentifiers.JUNIOR_JIM, I.CAPTAINS_LOG_2, [/More options/, /another captain's log/], true],
+  ]) {
+    const { f, inventory, lines } = await trade(t, npcId, picks, { done: true, tile });
+    assert.equal(inventory.getAmount(item), 1, `${name}: ${JSON.stringify(lines)} ${JSON.stringify(options(f))}`);
+    if (!again) continue;
+    f.player.getDialogueManager().reset();
+    await talk(f, npcId, new core.Location(3241, 3199));
+    await converse(f, [...picks, /^I'm sure/]);
+    assert.equal(inventory.getAmount(item), 2, name);
+  }
 });

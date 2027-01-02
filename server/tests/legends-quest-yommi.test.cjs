@@ -299,19 +299,17 @@ test("the totem on the pole: the box, then stage 32 and the demon called for at 
   assert.deepEqual(f.messages.at(-1), { tick: f.tick, text: "Nezikchened: And now thou seekst to defile my sanctuary..." });
 });
 
-test("after the fight: the box and the good pole, then a tick on stage 40, the totem gone and Gujuo (t8156-8159)", async (t) => {
+test("after the fight: the box and the good pole, then stage 40, the totem gone and Gujuo on the Continue (e3c9417b t2753-2762)", async (t) => {
   const f = player(t, { stage: STAGE.DEMON_FINAL, items: [ITEM.YOMMI_TOTEM], at: [2851, 2917, 0] });
   const used = await useOn(f, ITEM.YOMMI_TOTEM, LOC.TOTEM_POLE, POLE);
   assert.deepEqual(boxes(f), [TEXT.POLE_REPLACE]);
   assert.deepEqual(shown(f, used), [[0, LOC.TOTEM_POLE_GOOD]]);
   await H.continueLine(f);
-  assert.equal(stage(f), STAGE.DEMON_FINAL);
-  H.tick(f);
   assert.equal(stage(f), STAGE.REPLACED);
   assert.equal(count(f, ITEM.YOMMI_TOTEM), 0);
   const gujuo = common.findSpawn(f.player, NPC.GUJUO);
-  assert.deepEqual(H.xy(gujuo.getLocation()), [POLE[0] + 2, POLE[1] + 2, 0]);
-  assert.equal(H.shown(f), null, "he waits to be talked to (t8161)");
+  assert.deepEqual(H.xy(gujuo.getLocation()), [2849, 2921, 0]);
+  assert.equal(H.shown(f), null);
   H.ticks(f, used + 20 - f.tick);
   assert.deepEqual(shown(f, used).slice(-1), [[19, LOC.TOTEM_POLE]]);
   const looked = await click(f, LOC.TOTEM_POLE, POLE);

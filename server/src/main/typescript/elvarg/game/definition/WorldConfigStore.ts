@@ -23,6 +23,7 @@ export interface WorldConfigLayers {
 
 /** What the page asks to change. `null` means "back to shipped" (the key leaves world.local.json). */
 export interface WorldConfigChanges {
+    zones?: unknown[];
     world?: Record<string, unknown>;
     plugins?: Record<string, boolean | null>;
     pluginConfig?: Record<string, unknown | null>;
@@ -129,6 +130,11 @@ export class WorldConfigStore {
             }
             if (value === null || deepEqual(value, layers.shipped[key])) delete nextLocal[key];
             else nextLocal[key] = value;
+        }
+        if (changes.zones !== undefined) {
+            if (!Array.isArray(changes.zones)) errors.push("zones must be an array");
+            else if (deepEqual(changes.zones, layers.shipped.zones)) delete nextLocal.zones;
+            else nextLocal.zones = changes.zones;
         }
         const applySection = (
             section: "plugins" | "pluginConfig",

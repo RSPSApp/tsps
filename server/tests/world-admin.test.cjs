@@ -1531,3 +1531,19 @@ test("the world admin page can send a type-14 broadcast to every online player",
   assert.equal((await post({ message: "Week one \u0001 feedback" })).status, 400);
   assert.deepEqual(sent, []);
 });
+
+test("zones load on demand and use their own validated settings section", async t => {
+  const { port, state } = await start(t);
+  const local = [{ tags: ["pvp"] }];
+  const bounded = { minX: 1, maxX: 2, minY: 1, maxY: 2, z: 0, tags: ["pvp"] };
+  state.layers.shipped.zones = [{ tags: [] }, bounded];
+  state.layers.local.zones = local;
+  assert.equal((await request(port, { path: "/api/zones" })).status, 401);
+  const result = await request(port, { path: "/api/zones", headers: auth });
+  assert.deepEqual(result.json, { zones: local, defaultPvp: [bounded], localHash: "hash-1" });
+  const preview = zones => request(port, { method: "POST", path: "/api/preview", headers: auth,
+    body: { localHash: "hash-1", changes: { zones } } });
+  assert.equal((await preview([bounded])).status, 200);
+  assert.equal((await preview({})).status, 400);
+  assert.equal((await preview([{ constructor: "bad" }])).status, 400);
+});

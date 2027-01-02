@@ -56,12 +56,17 @@ const effectiveDensity = (density) => freeHost() && DENSITIES[density][1] > DENS
 const effectivePerRegion = (limit) => freeHost() ? Math.min(limit, DENSITIES.busy[1]) : limit;
 const PLAYER_SLOT_RESERVE = 10;
 const keptRow = (row) => (row.keep || row.near) && (row.density !== undefined || row.count > 0);
+const NEAR_HOTSPOT = "wilderness-hotspot";
+const NEAR_PVP_HOTSPOT = "pvp-hotspot";
+const isHotspot = row => row.near === NEAR_HOTSPOT || row.near === NEAR_PVP_HOTSPOT;
+const HOTSPOT_RADIUS = 32;
+const HOTSPOT_WAIT = "A player is near a hotspot";
 const KEEP_EVERY_TICKS = 8;
 const ROAMING_LOGINS_PER_TICK = 8;
 /** How often a run's `randomEvents` and `fullSpeed` are put on its bots: a new bot or a live edit has them within this many ticks. */
 const BOT_RULES_EVERY_TICKS = 5;
 const EMPTY_REGION_MS = 60_000;
-const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
+const maxCount = (row) => (row.near === NEAR_WILDERNESS_PLAYERS ? MAX_NEAR_COUNT : row.spawnHotspot ? 168 : MAX_COUNT);
 
 // The plans the server ships with: the folder the BotScripts plugin names (useShipped), read at the start and on a reload (Plan.prepareShipped). Each plan is
 // one JSON file (a plan object, `requires` listing the scripts, triggers and generators it needs), so a plan
@@ -104,6 +109,7 @@ function pluginsLoaded({ files = [] }) {
     }
   }
   packaged = next;
+  return packaged;
 }
 
 /** The folder of shipped plans, one plan per .json file (any depth): plugins/bots/plans. */
@@ -409,6 +415,9 @@ function substitute(row, values) {
  */
 function expandRows(plan, values) {
   const out = [];
+  // Free browser worlds run high-density hotspots at Busy. Scale at deployment so a downgrade keeps the saved plan.
+  const population = freeHost() ? leaves(plan.rows).reduce((n, row) => n + (row.spawnHotspot && isHotspot(row) ? row.count : 0), 0) : 0;
+  let assigned = 0;
   const walk = (rows, scope, prefix) => rows.forEach((entry, index) => {
     const key = entry.id ?? `${prefix}${index + 1}`;
     let here = scope;
@@ -420,7 +429,16 @@ function expandRows(plan, values) {
       walk(entry.rows, here, `${key}.`);
     } else {
       const { variables: _variables, id: _id, ...raw } = entry;
-      if (raw.spawnHotspot && !raw.location) raw.location = polygonHotspot(raw.spawnHotspot).anchor;
+      if (raw.spawnHotspot) {
+        if (!raw.location) raw.location = polygonHotspot(raw.spawnHotspot).anchor;
+        if (isHotspot(raw) && population >= 61) {
+          const before = assigned;
+          assigned += raw.count;
+          raw.count = Math.round(20 * assigned / population) - Math.round(20 * before / population);
+        }
+        if (isHotspot(raw) && !raw.count) return;
+      }
+      if (raw.spawnArea) raw.params = { ...raw.params, patrolArea: hotspotArea(raw.spawnArea, "Hotspot") };
       out.push({ row: substitute(raw, here), raw, scope: here });
     }
   });
@@ -627,6 +645,21 @@ const MAX_MINUTES = 24 * 60;
 // A player row's `minutes` as the run's time limit for the host's play.
 const timeLimit = (row) => (row.minutes ? { timeoutMs: Math.round(row.minutes * 60_000) } : {});
 
+// Keep the drawn corners in the save. Build the same tile-row index as named hotspots.
+function hotspotArea(input, where) {
+  const world = require("../core/Core.PlayerSdk").core().WorldDefinition;
+  const zone = world.parseWorldZone({ ...input, tags: ["pvp"] }, where);
+  const boundary = zone.polygon && world.polygonBoundary(zone);
+  const minX = boundary?.getX() ?? zone.minX, maxX = boundary?.getX2() ?? zone.maxX;
+  const minY = boundary?.getY() ?? zone.minY, maxY = boundary?.getY2() ?? zone.maxY;
+  if (minX == null || (maxX - minX + 1) * (maxY - minY + 1) > 65536) fail(where + ": draw a hotspot within 65,536 tiles");
+  const rows = [];
+  for (let y = minY; y <= maxY; y++) rows.push(boundary ? boundary.runs(y) : [[minX, maxX]]);
+  const area = { minX, maxX, minY, maxY, z: zone.z, polygon: zone.polygon, rows };
+  if (JSON.stringify(area).length > 30000) fail(where + ": simplify the hotspot outline");
+  return area;
+}
+
 function polygonHotspot(id) {
   const spot = require("../data/DataServer.PlayerSdk").DataServer.wildernessHotspots().find(s => s.id === id);
   if (!spot?.area.polygon) fail(`Unknown polygon hotspot '${id}'`);
@@ -638,8 +671,16 @@ function normalizeLeaf(row, where, known, declared) {
   const params = row?.params ?? {};
   if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
   for (const value of Object.values(params)) declared(value, where);
-  if (row.spawnHotspot !== undefined && (row.players || row.near || typeof row.spawnHotspot !== "string")) {
-    fail(`${where}: spawnHotspot needs a named polygon on a fixed bot row`);
+  if (row.spawnHotspot !== undefined && (row.players || row.near && !isHotspot(row) || typeof row.spawnHotspot !== "string" || row.near && typeof row.count === "string")) {
+    fail(`${where}: spawnHotspot needs a named polygon and a fixed bot count`);
+  }
+  if (row.spawnArea !== undefined) {
+    if (row.players || !isHotspot(row) || row.script !== "pvp_fighter") fail(where + ": a spawn area needs a nearby PvP fighter row");
+    const { minX, minY, maxX, maxY, z } = hotspotArea(row.spawnArea, where);
+    const name = String(row.spawnArea.name ?? "").trim().slice(0, 48);
+    const shape = row.spawnArea.polygon ? { polygon: row.spawnArea.polygon } : { minX, minY, maxX, maxY };
+    const center = { x: Math.floor((minX + maxX) / 2), y: Math.floor((minY + maxY) / 2), z };
+    row = { ...row, spawnArea: { ...shape, z, name }, location: center, nearLocation: center };
   }
   const tileVar = declared(row.location, where) && typeof row.location === "string";
   const script = String(row?.script ?? "");
@@ -670,15 +711,21 @@ function normalizeLeaf(row, where, known, declared) {
   if (row.minutes != null) fail(`${where}: minutes is for a row of players (players: [names]); bots stay for the run`);
   const counted = declared(row.count, where);
   const count = counted ? row.count : Number(row.count ?? 1);
-  if (row.near !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS) fail(`${where}: near can only be "${NEAR_WILDERNESS_PLAYERS}"`);
+  if (row.near !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS && !isHotspot(row)) fail(`${where}: unknown near mode`);
   const max = maxCount(row);
-  if (!counted && (!Number.isInteger(count) || count < 1 || count > max)) fail(`${where}: count must be 1-${max}`);
+  const min = row.spawnHotspot && isHotspot(row) ? 0 : 1;
+  if (!counted && (!Number.isInteger(count) || count < min || count > max)) fail(`${where}: count must be ${min}-${max}`);
   const out = { script, count, params: { ...params } };
   if (row.keep === true || row.near) out.keep = true;
-  if (row.density !== undefined && !row.near) fail(`${where}: density requires a Wilderness roaming row`);
+  if (row.density !== undefined && row.near !== NEAR_WILDERNESS_PLAYERS) fail(`${where}: density requires a Wilderness roaming row`);
   const oldDefault = count === 845 && row.perRegion === 16;
   const fixed = row.count !== undefined || row.perRegion !== undefined;
-  if (row.near && (row.density !== undefined || !fixed || oldDefault)) {
+  if (row.spawnArea) out.spawnArea = row.spawnArea;
+  if (isHotspot(row)) {
+    if (!row.spawnHotspot && !row.location && !row.at) fail(`${where}: a hotspot needs a location`);
+    out.near = row.near;
+    if (row.nearLocation) out.nearLocation = checkTile(row.nearLocation, where);
+  } else if (row.near && (row.density !== undefined || !fixed || oldDefault)) {
     const density = row.density === undefined ? "busy" : row.density;
     if (typeof density !== "string" || !Object.hasOwn(DENSITIES, density)) fail(`${where}: unknown roaming density`);
     delete out.count;
@@ -776,22 +823,25 @@ function normalize(given, known = {}) {
   };
 }
 
-function load() {
+function load(strict = false) {
   if (state.loaded) return;
   state.loaded = true;
   state.file ??= path.join(process.cwd(), "data", "saves", "bot-plans.json");
   try {
     const data = JSON.parse(fs.readFileSync(state.file, "utf8"));
+    if (strict && (!Array.isArray(data.plans) || !Array.isArray(data.removed ?? []))) throw new Error("Invalid saved plans");
     for (const plan of data.plans ?? []) {
       try {
         const checked = normalize(plan);
         state.saved.set(checked.id, checked);
       } catch (error) {
+        if (strict) throw error;
         console.warn(`[sdk.plan] saved plan skipped: ${error.message}`);
       }
     }
     for (const id of data.removed ?? []) state.removed.add(String(id));
   } catch (error) {
+    if (strict && error.code !== "ENOENT") throw error;
     if (error.code !== "ENOENT") console.warn(`[sdk.plan] could not read ${state.file}: ${error.message}`);
   }
 }
@@ -814,6 +864,16 @@ const isSolo = (plan) => {
   return rows.length === 1 && rows[0].count === 1 && !rows[0].near && !rows[0].players;
 };
 
+// Keeper-driven runs wait without a trigger. Setting record.trigger would disable the keeper.
+function nearWait(rows) {
+  if (rows?.some(row => isHotspot(row) && row.count > 0)) return HOTSPOT_WAIT;
+  if (rows?.some(row => row.near === NEAR_WILDERNESS_PLAYERS && keptRow(row))) return "A player enters the Wilderness";
+}
+
+function waitingFor(record) {
+  if (!record.trigger && !record.bots.length && !record.players.length) return nearWait(record.rows);
+}
+
 function list() {
   load();
   const all = new Map();
@@ -830,6 +890,7 @@ function list() {
   return [...all.values()].map((plan) => {
     const instances = instancesOf(plan.id).map(([name, record]) => ({
       name, bots: [...record.bots], players: [...record.players], variables: { ...record.values }, trigger: record.trigger ? { ...record.trigger } : null,
+      waitingFor: waitingFor(record),
       rows: structuredClone(record.rows ?? []), at: record.at ?? null, template: record.template,
     }));
     return {
@@ -991,7 +1052,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   }
   if (record.bots.length || record.players.length || plan.rows.some(keptRow)) state.deployed.set(name, record);
   state.autoPending.delete(plan.id);
-  return { plan: plan.id, instance: name, name: plan.name, bots: record.bots, players: record.players, setUp: record.setUp, variables: values, problems };
+  return { plan: plan.id, instance: name, name: plan.name, bots: record.bots, players: record.players, setUp: record.setUp, variables: values, problems, waiting: waitingFor(record) };
 }
 
 /** Every run that waits for a trigger: { name, plan (its template's id), trigger, rows (variables filled in), record }. */
@@ -1060,7 +1121,8 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
     if (row.persistent) out.persistent = true;
     if (row.brain) out.brain = row.brain;
     if (row.density) return { ...out, near: row.near, density: effectiveDensity(row.density), where: null };
-    if (row.near) Object.assign(out, { near: row.near, perRegion: effectivePerRegion(row.perRegion), where: null });
+    if (isHotspot(row)) out.near = row.near;
+    else if (row.near) Object.assign(out, { near: row.near, perRegion: effectivePerRegion(row.perRegion), where: null });
     if (!Number.isInteger(row.count) || row.count < 0 || row.count > maxCount(row)) problems.push(`row ${index + 1}: count must be 0-${maxCount(row)}`);
     else if (row.count > 0 && !at && !row.near) problems.push(`row ${index + 1} has no location: deploy the plan from a place`);
     return out;
@@ -1069,7 +1131,7 @@ function preview(id, { location, variables = {}, rows: given = null, scripts = n
   const login = rows.reduce((sum, row) => sum + (row.players || row.near ? 0 : Number.isInteger(row.count) ? row.count : 0), 0);
   const players = rows.reduce((sum, row) => sum + (row.players ? row.players.length : 0), 0);
   // With a trigger nothing logs in at once: `bots` is what the trigger can fill up to, `waits` its id.
-  return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, ...(trigger ? { waits: trigger.id } : {}), problems, ok: problems.length === 0 };
+  return { plan: base.id, name: base.name, variables: values, rows, bots: login, players, ...(trigger ? { waits: trigger.id } : !login && !players ? { waitingFor: nearWait(rows) } : {}), problems, ok: problems.length === 0 };
 }
 
 /**
@@ -1132,7 +1194,7 @@ function forget(name) {
 }
 
 /** Logs `count` bots in on row `index` of a deployed plan at `at`, remembering their row. */
-function spawnRow(record, index, at, count, deployBots) {
+function spawnRow(record, index, at, count, deployBots, used) {
   const row = record.rows[index];
   function spawn(location, amount, names) {
     const { spawned } = deployBots({
@@ -1146,10 +1208,10 @@ function spawnRow(record, index, at, count, deployBots) {
     }
     return spawned.length;
   }
-  if (row.spawnHotspot) {
+  if (row.spawnHotspot || row.spawnArea) {
     const spots = require("./pvp/Hotspots.PlanPvp");
-    const { area } = polygonHotspot(row.spawnHotspot);
-    const tiles = spots.polygonSpawns(area, count);
+    const area = row.spawnArea ? row.params.patrolArea : polygonHotspot(row.spawnHotspot).area;
+    const tiles = spots.polygonSpawns(area, count, undefined, used, !!row.spawnArea);
     return tiles.reduce((total, tile, i) => total + spawn(tile, 1, row.names?.slice(i, i + 1)), 0);
   }
   return spawn(at, count, row.names);
@@ -1157,7 +1219,7 @@ function spawnRow(record, index, at, count, deployBots) {
 
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** What makes a row's bots different players (not just a different brain setting): a change here logs them in again. */
-const identityOf = (row) => ({ script: row.script, spawnHotspot: row.spawnHotspot, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, brain: row.brain, prefix: row.prefix, location: row.location, near: row.near, density: row.density, players: undefined });
+const identityOf = (row) => ({ script: row.script, spawnHotspot: row.spawnHotspot, spawnArea: row.spawnArea, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, brain: row.brain, prefix: row.prefix, location: row.location, near: row.near, density: row.density, players: undefined });
 
 /**
  * Brings a running copy in line with a changed plan, live, matching rows by index: a row that is gone loses its bots (and its
@@ -1260,7 +1322,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
         continue;
       }
       let kept = mine;
-      if (!row.near) {
+      if (row.near !== NEAR_WILDERNESS_PLAYERS) {
         if (mine.length > row.count) { for (const bot of mine.slice(row.count)) dropBot(bot); kept = mine.slice(0, row.count); }
         else grow(index, row, row.count - mine.length);
       }
@@ -1285,15 +1347,17 @@ const regionKey = (tile) => `${tile.z ?? 0}:${tile.x >> 6}:${tile.y >> 6}`;
 
 /** The map squares (and the squares around them) a real player in the Wilderness is in. */
 function wildernessPlayerRegions(S) {
+  const positions = [];
   const squares = new Set();
   const near = new Set();
   for (const player of S.realPlayersInWilderness()) {
     const at = S.location(player);
     if (!at) continue;
+    positions.push(at);
     squares.add(regionKey(at));
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) near.add(`${at.z ?? 0}:${(at.x >> 6) + dx}:${(at.y >> 6) + dy}`);
   }
-  return { squares, near, loginsLeft: ROAMING_LOGINS_PER_TICK };
+  return { squares, near, positions, used: new Set(), loginsLeft: ROAMING_LOGINS_PER_TICK };
 }
 
 /** An open Wilderness tile in the map square `key`, or null after a few tries. */
@@ -1319,10 +1383,31 @@ function keepRow(S, deps, record, index, regions, nowMs) {
     if (keeper.died.has(name.toLowerCase())) leave(name);
     else mine.push(name);
   }
-  if (!row.near) {
+  if (row.near !== NEAR_WILDERNESS_PLAYERS) {
     const short = row.count - mine.length;
     const at = row.location ?? record.at;
-    if (short > 0 && at) spawnRow(record, index, at, short, deps.deployBots);
+    if (isHotspot(row)) {
+      const center = row.nearLocation ?? at;
+      const positions = row.near === NEAR_PVP_HOTSPOT ? regions.pvp : row.spawnArea ? regions.all : regions.positions;
+      const area = row.spawnArea && row.params.patrolArea;
+      if (area && short > 0) for (const name of mine) {
+        const player = S.playerNamed(name);
+        const tile = player && S.location(player);
+        if (tile) regions.used.add(tile.z * 268435456 + tile.x * 16384 + tile.y);
+      }
+      const active = center && positions.some(p => (p.z ?? 0) === (center.z ?? 0) &&
+        (area ? area.rows.some((runs, dy) => Math.abs(area.minY + dy - p.y) <= HOTSPOT_RADIUS &&
+          runs.some(([left, right]) => p.x >= left - HOTSPOT_RADIUS && p.x <= right + HOTSPOT_RADIUS))
+          : Math.max(Math.abs(p.x - center.x), Math.abs(p.y - center.y)) <= HOTSPOT_RADIUS));
+      if (!active) {
+        for (const name of mine) if (nowMs - record.nearAt.get(name) >= EMPTY_REGION_MS) leave(name);
+        return;
+      }
+    }
+    if (short > 0 && at) spawnRow(record, index, at, short, deps.deployBots, regions.used);
+    if (isHotspot(row)) {
+      for (const name of record.bots) if (record.rowOf.get(name) === index) record.nearAt.set(name, nowMs);
+    }
     return;
   }
   // Only a few bots log in each tick: one still in line counts in the square it logs in to, or every pass would log in more for it.
@@ -1379,6 +1464,10 @@ function keepPlans(S, deps, nowMs = Date.now()) {
     for (const [index, row] of (record.rows ?? []).entries()) {
       if (!keptRow(row)) continue;
       try {
+        if (row.spawnArea && row.near === NEAR_HOTSPOT && !regions.all) regions.all = S.realPlayers().map(player => S.location(player)).filter(Boolean);
+        if (row.near === NEAR_PVP_HOTSPOT && !regions.pvp) {
+          regions.pvp = S.worldTag("pvp") ? S.realPlayers().map(player => S.location(player)).filter(Boolean) : [];
+        }
         keepRow(S, deps, record, index, regions, nowMs);
       } catch (error) {
         S.log("plan_keep_failed", { plan: id, row: index + 1, error: error.message });
@@ -1461,14 +1550,15 @@ function runOutOfFood(S, deps, isFood = (id) => require("../data/Data.PlayerSdk"
 
 /** Carries out `onOutOfFood` for one bot. A roaming row's bot (`near`) that teleported out or left the Wilderness has no place to return to: it is replaced, as after a death. */
 function outOfFood(S, deps, record, row, bot, list, escaped) {
-  if (row?.near && list.includes("return") && (escaped || !S.wildernessTile(S.location(S.playerNamed(bot))))) {
+  if (row?.near === NEAR_WILDERNESS_PLAYERS && list.includes("return") && (escaped || !S.wildernessTile(S.location(S.playerNamed(bot))))) {
     keeper.died.add(bot.toLowerCase());
     return;
   }
-  const home = row?.near ? null : row?.location ?? record.at;
+  const home = row?.near === NEAR_WILDERNESS_PLAYERS ? null : row?.location ?? record.at;
   for (const action of list) {
     if (action === "restore") deps.restore?.(bot);
     else if (action === "return") {
+      if (row?.spawnHotspot || row?.spawnArea) { keeper.died.add(bot.toLowerCase()); continue; }
       if (home && typeof home === "object") deps.setup({ username: bot, setup: { teleport: { x: home.x, y: home.y, z: home.z ?? 0 } }, script: row?.script, params: row?.params });
     } else deps.setup({ username: bot, setup: action.restock, script: row?.script, params: row?.params });
   }
@@ -1603,6 +1693,7 @@ function deathActions(username) {
     const actions = [];
     for (const action of list) {
       if (action === "regear") { if (row?.setup) actions.push({ type: "regear", setup: row.setup }); }
+      else if (action === "return" && (row?.spawnHotspot || row?.spawnArea)) actions.push({ type: "stop" });
       else if (action === "return") { if (home && typeof home === "object") actions.push({ type: "return", setup: { teleport: { x: home.x, y: home.y, z: home.z ?? 0 } } }); }
       else if (action === "restore") actions.push({ type: "restore" });
       else if (action === "stop") actions.push({ type: "stop" });
@@ -1801,5 +1892,5 @@ module.exports = {
   packagePlans, pluginsLoaded, useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
   triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, runOutOfFood, normalizeOnOutOfFood, BOT_FLAGS, runFlags, botFlag, teamOf, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
-  normalize, reset, effectiveDensity, startKeeper, keepPlans, _state: state, _keeper: keeper,
+  normalize, reset, load, effectiveDensity, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

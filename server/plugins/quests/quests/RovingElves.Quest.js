@@ -37,7 +37,8 @@
  *    stage 4 (A t5804-5815, B t2159-2170).
  *  - Completion closes the chat for the scroll and the rating box. Islwyn's last line comes as the player closes them (A
  *    t6627-6630, B t3093-3095). roving_bowyer (9051) goes to 1 with stage 6: Islwyn in the forest is then the one with
- *    "Trade", as cc85f8366cbe4ddb8112c87238eb0a09 t1728 has him.
+ *    "Trade", as cc85f8366cbe4ddb8112c87238eb0a09 t1728 has him. After Song of the Elves live has 2 there and for Eluned and
+ *    Ilfeen (9050, 9052), Elven Scouts in their place (rsprox.net 2968 and 2972, revision 230): not built.
  *
  * Gaps:
  *  - Ilfeen's chant price follows the Wiki table, shared by bows and shields:

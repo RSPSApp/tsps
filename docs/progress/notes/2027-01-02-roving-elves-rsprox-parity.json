@@ -143,7 +143,8 @@
         ],
         "notes": "The scroll and the rating box open before Islwyn's last line, and he offers Trade after the quest.",
         "uncovered": [
-          "No public recording found of the quest journal or of the shield as the reward."
+          "No public recording found of the quest journal or of the shield as the reward.",
+          "After Song of the Elves live sends 2 for varbits 9050 to 9052, with Elven Scouts in the elves' places (rsprox.net 2968 and 2972, revision 230); here Islwyn, Eluned and Ilfeen stay in the forest."
         ],
         "removeUncovered": [
           "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."

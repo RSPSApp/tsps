@@ -36,6 +36,7 @@ Two public recordings play the quest from its start or its middle to the scroll,
 | Islwyn's reward, the bow | A t6547-6630, B t3031-3099 | the same, with the scroll and the rating box before his last line |
 | Islwyn's reward, the shield; a lost enchanted seed; no spade; the wrong place | no public recording found | the Wiki's words |
 | Islwyn's Trade in the forest | varbit 9051 goes to 1 at A t6627 and B t3093; D t1728 has him with it | the same |
+| The camp after Song of the Elves | varbits 9050 to 9052 are 2: an Elven Scout stands in Islwyn's place (rsprox.net 2968, 2972, revision 230) | Islwyn and Eluned are still there |
 | The Moss Guardian's drop during the quest | the seed alone, A t5566 and B t1372 | the seed and big bones (the Wiki's table) |
 | Varbit 3272 on the way in with the seed | B t2316 | not sent |
 

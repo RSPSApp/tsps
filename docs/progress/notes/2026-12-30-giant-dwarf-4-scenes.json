@@ -1,0 +1,28 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-30, The Giant Dwarf: the short held scenes between Blasidar's commission and the scroll play as recorded (rsprox.com 8017ab22 and 598f5cc8): the climb for the book, Vermundi reading it, the fuel and her machine at work, Thurgo's repair, the way back, the half-built statue and the meeting left out. A scene left early does nothing more and lets go (ours). Verified by server/tests/giant-dwarf-scenes.test.cjs and server/tests/giant-dwarf-scene-exits.test.cjs with real packets. Task statuses unchanged. Not tried in a live client.",
+  "implementedIn": [
+    "server/plugins/quests/giantdwarf/Scenes.GiantDwarf.js",
+    "server/tests/giant-dwarf-scenes.test.cjs",
+    "server/tests/giant-dwarf-scene-exits.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-objectives-and-world-interactions",
+        "state": "rsprox-partial",
+        "audit": {
+          "ref": "docs/quests/giant-dwarf/README.md",
+          "date": "2026-12-30"
+        },
+        "notes": "The ladder, machine, pie, axe repair, return and statue now use the recorded timing. Interruptions and keeping both fuel items when one is gone are local safeguards.",
+        "removeUncovered": [
+          "Not built: the held scenes. The climb for the book (8017ab22 t1032-t1040), Vermundi reading it (t1116-t1119), the fuel (t1145-t1147), her machine at work (t1204-t1218), Thurgo's three boxes over the pie (t1787-t1796), his repair behind a dark screen (t1857-t1862), the fade on the way back (t1877-t1883) and the half-built statue (t1948-t1970) are instant."
+        ],
+        "uncovered": [
+          "The empty chatbox behind Thurgo's repair is not sent."
+        ]
+      }
+    ]
+  }
+}

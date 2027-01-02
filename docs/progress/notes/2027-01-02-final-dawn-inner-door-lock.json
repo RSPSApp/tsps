@@ -1,0 +1,34 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2027-01-02, branch parity/quests-janus-door-lock: the locked door inside Janus's house opens to the name on the dog's tag, entered on the combination lock (809) with the door's own three dials, where a click opened it. The right name plays the lock's sound twice and shows the message box without a Continue while the screen goes black; the door opens and Captain Vibia stands inside three ticks later, and a tick after that the screen comes back and her talk follows the box by itself (rsprox 232/3128 ticks 993-1020, normal world 367; 237/1162 ticks 8572-8592, Leagues; rsprox.com 97fa97e2e9f64f87aeb18a2ae3cc9100 t1880-1903, revision 243). The player is no longer moved. Talking to her again plays the Wiki transcript's shorter request. Ours: a wrong name is answered as the other combination locks answer one. Verified by server/tests/final-dawn-inner-door.test.cjs and in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/finaldawn/InnerDoor.TheFinalDawn.js",
+    "server/tests/final-dawn-inner-door.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "the-final-dawn-janus-house-inner-door",
+        "name": "The locked door inside Janus's house",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "232/3128",
+            "visibility": "local",
+            "revision": 232,
+            "captureDate": null,
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "The lock's setup, the name that opens it, the sounds, the held box, the fades, the door, Captain Vibia and her talk (ticks 993-1020)."
+            ]
+          }
+        ],
+        "notes": "237/1162 (Leagues) has the same sequence at ticks 8572-8592.",
+        "uncovered": [
+          "A wrong name on the lock, and the door clicked before the dog is calmed: no recording found."
+        ]
+      }
+    ]
+  }
+}

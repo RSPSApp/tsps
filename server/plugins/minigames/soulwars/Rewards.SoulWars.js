@@ -10,6 +10,7 @@
  * - imbues: the item is swapped in place for its imbued form (enums 3541-3545);
  * - other: the Soul cape (Prayer 70), the Ectoplasmator (Prayer 40), Spoils of War and the blighted
  *   supplies, one at a time or X ("How many would you like to buy? (1-N)").
+ * The Soul cape's Toggle-colour swaps red and blue, carried or worn (Wiki: Soul cape).
  * His Trade option shows once the player has seen his demonstration (varbit
  * soul_wars_finished_tutorial; Tutorial.SoulWars).
  */
@@ -368,7 +369,17 @@ function collectionLogCount(request) {
   request.count = Math.max(0, Number(request.player.getAttribute(SPOILS_OPENED_ATTRIBUTE)) || 0);
 }
 
+/** Toggle-colour: the red and the blue cape, carried or worn. */
+function toggleCape({ player, item }) {
+  const { SOUL_CAPE, SOUL_CAPE_3 } = Common.core.ItemIdentifiers;
+  item.setId(item.getId() === SOUL_CAPE ? SOUL_CAPE_3 : SOUL_CAPE);
+  player.getInventory().refreshItems();
+  player.getEquipment().refreshItems();
+  player.getUpdateFlag().flag(Common.core.Flag.APPEARANCE);
+}
+
 function attachRewards(api) {
+  api.onItemAction("Soul cape", { "Toggle-colour": toggleCape });
   api.persistAttribute(SPOILS_OPENED_ATTRIBUTE, 0);
   api.onCustomEvent("openable-items:rolled", spoilsRolled);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);

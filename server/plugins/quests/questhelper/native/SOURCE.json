@@ -1,6 +1,6 @@
 {
   "repository": "RSPSApp/tsps-plugins",
-  "revision": "d3db0a80e2ef77c522e36af7eb862f938476b4bc",
+  "revision": "081ebf21c1bec8444d505526305f8c8bfe382d90",
   "source": "plugins/quest-helper/client/engine",
   "sha256": {
     "Advanced.js": "fe68b74c3b8d256335cda6892ef0a572088827be23d534f6a73442158872b37b",
@@ -12,7 +12,7 @@
     "Guide.js": "ccbf54f3cab0c69a65eb4319117194412b42e8f94b06b47729199b710f244afc",
     "HotCold.js": "69cc993b9ce7246ccdee96875ceb356c8cd635bf729893e137fa8bef6d562d8e",
     "NOTICE.json": "e5d04c9c7d69ec6aba247acff3ceed8b3d1fce95d0659f964e0f62d6aa87e8ba",
-    "Present.js": "27bfdb6bab4485e36f514fe78dca7c9cf03eabf7ae3a3078b5b9d29c44eb11b2",
+    "Present.js": "a893e4fddb0bb2c306e1958dc839d35586c0cb93463b60e59827e4857e270cab",
     "PuzzleGrids.js": "21cd777edfce4f90a9f9cd96acfc7b62bf84e7efc34a3887c0af3167cf96c7fe",
     "Puzzles.js": "bb33677be09512c8ac7704cbcf35b706a6c816302dcb1630138479a7578fca32",
     "TowerOfLife.js": "7d9fe3ff2d4baf370d09e5e1f9256c7ef0aacb56b4902583fe5fe1528cc997f4",

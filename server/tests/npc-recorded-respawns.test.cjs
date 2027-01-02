@@ -17,7 +17,7 @@ const League = require("../plugins/modes/league/Common.LeagueMode");
 const RECORDED = require("../data/definitions/npc-captured-respawns.json").npcs;
 const HAND_SET = require("../data/definitions/npc-combat-defs.json").npcs;
 const SCRIPT = path.resolve(__dirname, "../../scripts/rsprox-npc-respawns.mjs");
-const RAT = 2854, MAN = 3106, MOSS_GIANT = 2091, NECHRYAEL = 7278, SMOKE_DEVIL = 498, UNRECORDED = 2855;
+const RAT = 2854, MAN = 3106, MOSS_GIANT = 2091, NECHRYAEL = 7278, SMOKE_DEVIL = 498, UNRECORDED = 2855, CHAOS_FANATIC = 6619;
 const TILE = [3222, 3214];
 
 before(async () => {
@@ -63,6 +63,12 @@ test("a killed rat, man, moss giant and greater nechryael are back on the record
     assert.equal(await wait(t, s, id), league, `${name}, league`);
     world.mock.restore();
   }
+});
+
+test("the Chaos Fanatic respawns in 15 ticks (Wiki), so he is gone for 14", async (t) => {
+  const s = await scenario(t, { at: [TILE[0], TILE[1] - 3] });
+  assert.equal(RECORDED[CHAOS_FANATIC], undefined, "no recorded wait to use instead");
+  assert.equal(await wait(t, s, CHAOS_FANATIC), 14);
 });
 
 /** A transcript with one NPC per wait: it dies, goes two ticks later and is back `wait` ticks after that. */

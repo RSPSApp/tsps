@@ -96,6 +96,33 @@ function present(graph, index, request, memory = {}) {
         }
         return result;
     }
+    /** QuestStep, DetailedQuestStep and ConditionalStep.makeOverlayHint: the on-screen panel's lines. */
+    function overlayPanel(text) {
+        const line = (left, leftColor) => ({ kind: "line", left, ...(leftColor && { leftColor }) });
+        const body = (values) => values.filter(Boolean).map(value => line(personalize(value), "#bebebe"));
+        // The steps that lead to this one put their text before it, and their requirements after its own.
+        const outer = path.filter(i => i !== index).map(i => graph.nodes[i]).filter(n => n.type !== "steps.PuzzleWrapperStep");
+        const listed = (title, refs = []) => {
+            const lines = refs.filter(Boolean).filter((r, i, all) => all.findIndex(other => other.ref === r.ref) === i).flatMap(ref => {
+                const [row] = requirements([ref]), r = node(ref);
+                if (!row)
+                    return [];
+                const coloured = (left) => ({ ...line(left), state: row.state });
+                return [coloured(row.name),
+                    ...(r.mustBeEquipped ? [coloured("(equipped)")] : r.mustBeUnequipped ? [coloured("(unequipped)")] : []),
+                    ...(row.ids && row.tooltip && !row.met ? [line("- " + row.tooltip, "#808080")] : [])];
+            });
+            return lines.length ? [line(title), ...lines] : [];
+        };
+        return [
+            line(graph.name ?? questKey), ...body(outer.flatMap(n => n.text ?? [])), ...(text[0] ? [line("")] : []),
+            ...body(step.overlayText?.length ? step.overlayText : text),
+            ...(step.hideRequirements ? [] : [
+                ...listed("Requirements:", [...(step.requirements ?? []), ...outer.flatMap(n => n.requirements ?? [])]),
+                ...listed("Recommended:", step.recommended), ...listed("Teleports:", step.teleport),
+            ]),
+        ];
+    }
     const required = requirements(step.requirements);
     const mapPoint = point(node(step.definedPoint)?.worldPoint);
     const id = kind === "npc" ? step.npcID : kind === "object" ? step.objectID : undefined;
@@ -204,11 +231,12 @@ function present(graph, index, request, memory = {}) {
             ...(p.panelDetails && { children: rows(p.panelDetails).map(section) }),
         };
     }
+    const replaced = (0, Evaluate_1.eventText)(graph, snapshot, index, memory);
     const panels = rows(graph.panels).filter(p => typeof p.header === "string");
     return {
         protocol: 1, session, sequence, questKey, sourceCommit: graph.sourceCommit, status: "active", diagnostics: [],
         activeStep: {
-            id: "com.questhelper." + step.type + ":" + (step.id ?? index), text: ((0, Evaluate_1.eventText)(graph, snapshot, index, memory) ?? shown.text ?? []).map(personalize), targets, mapPoint,
+            id: "com.questhelper." + step.type + ":" + (step.id ?? index), text: (replaced ?? shown.text ?? []).map(personalize), targets, mapPoint,
             requirements: required, recommended: requirements(step.recommended), teleports: requirements(step.teleport),
             hideWorldArrow: !!step.hideWorldArrow, hideRequirements: !!step.hideRequirements,
             dialogueChoices: puzzle.choices.length ? puzzle.choices.map(text => ({ text })) : rows(node(step.choices)?.choices).map(c => ({ text: personalize(c.choice ?? String(c.choiceById)) })),
@@ -218,6 +246,7 @@ function present(graph, index, request, memory = {}) {
         },
         panels: panels.map(p => ({ title: p.header, text: rows(p.steps).flatMap(s => s.text ?? []) })),
         sections: panels.map(section),
+        overlayPanel: overlayPanel(replaced ?? step.text ?? []),
         ...(request.bankTab === true && { bankTab: (0, Bank_1.bankTab)(graph, panels, snapshot, view, check) }),
         overview: {
             name: graph.name ?? questKey, generalRequirements: requirements(graph.requires),

@@ -1,0 +1,8 @@
+{
+  "item": "Minigames/Soul Wars",
+  "note": "2027-01-01, branch fix/mutagens-and-soul-cape: the Soul cape's Toggle-colour swaps the red and the blue cape, carried or worn (Wiki: Soul cape). It did nothing. Verified by server/tests/mutagens-and-soul-cape.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/soulwars/Rewards.SoulWars.js",
+    "server/tests/mutagens-and-soul-cape.test.cjs"
+  ]
+}

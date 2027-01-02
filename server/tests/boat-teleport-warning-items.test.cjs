@@ -232,6 +232,10 @@ const CASES = [
     went: (f) => { settle(); return f.p.getLocation().getX() !== START[0]; },
   },
   {
+    name: "a Hallowed crystal shard", give: (f) => { questComplete(["sins_of_the_father"]); return give(f, I.HALLOWED_CRYSTAL_SHARD, 2); },
+    start: (f, id) => use(f, id, "Activate"),
+  },
+  {
     name: "the Archivist's folio", give: (f) => charged(f, I.ARCHIVISTS_FOLIO, "fractured-archive:folio-charges", 5),
     start: (f, id) => use(f, id, "Read"),
   },

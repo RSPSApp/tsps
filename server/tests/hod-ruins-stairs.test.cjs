@@ -5,6 +5,7 @@
 // captured re-entry line plays instead of a descent; after the quest the click is left to
 // the generic climb, where the declared pair in data/climb-links.json carries the player
 // into the ruins.
+// The quest's journal is here too: after Fides sends the player below it has to send them to these stairs.
 // The ruins' Climb-up stairs (54526) open only south, into a walled row: no floor tile routes
 // to the open face, so the quest routes the Climb-up from the player's own tile instead.
 const assert = require("node:assert/strict");
@@ -94,6 +95,52 @@ test("pre-quest the ruins entrance is sealed with a message, not a silent no-op"
   const { handled, messages } = climb(0);
   assert.equal(handled, true);
   assert.deepEqual(messages, [SEALED_MESSAGE]);
+});
+
+/** The open part of each stage's journal page ends with these words (the Wiki's Transcript:The Heart of Darkness/Journal). */
+const JOURNAL_ENDINGS = [
+  [0, "to have completed Twilight's Promise."],
+  [2, "a plan for dealing with the Twilight Emissaries. I should discuss this with Itzla."], // The Queen has yet to arrive.
+  [6, "failing to stop the attack on the Teomat. I should discuss this with Itzla."],
+  [8, "A Contact of his will meet me there."],
+  [12, "I should wait in the room for Itzla's Contact to arrive."],
+  [14, "I should meet with Itzla's Contact in the room."],
+  [18, "As such, I should speak to him about joining."],
+  [20, "I should let Itzla know."],
+  [22, "I can find the Temple east of Quetzacalli Gorge."],
+  [24, "Itzla suggested I speak to the other Recruits."],
+  [26, "I should discuss this with Itzla."],
+  [28, "We should head inside and speak to him."],
+  [30, "we need to overcome various Trials within the Tower."],
+  [34, "We successfully completed the first Trial, but three more remain."],
+  [38, "We successfully completed the two Trials, but two more remain."],
+  [42, "We successfully completed the three Trials, but one more remains."],
+  [46, "We should speak to Forebearer Janus about this."],
+  [48, "We should wear our Cultist Robes for the Ceremony."],
+  [52, "I should discuss this with Itzla."],
+  [54, "we should talk to Forebearer Fides in the Temple about our first duties."],
+  [56, "We should head down into the Ruins when we're ready."],
+  [58, "I'll need to help mine through a Blockage in the Ruins."],
+  [62, "meet up with Itzla further ahead."],
+  [68, "We should see where it leads."],
+  [74, "I should head for the Sunrise Palace in Civitas illa Fortis to let them know what happened."],
+  [76, "QUEST COMPLETE!"],
+];
+
+test("each stage's journal shows its own page of the transcript, the finished parts struck out above it", () => {
+  const quest = runtime.getRegisteredQuests().find(({ key }) => key === "the_heart_of_darkness");
+  const plain = (lines) => lines.join(" ").replace(/<[^>]*>/g, "");
+  let struckBefore = 0;
+  for (let stage = 0; stage <= 76; stage += 2) {
+    const lines = quest.buildJournal(climber(stage).player, quest);
+    const ending = JOURNAL_ENDINGS.findLast(([from]) => stage >= from)[1];
+    const struck = lines.filter((text) => text.startsWith("<str>"));
+    const open = lines.slice(struck.length);
+    assert.ok(open.every((text) => !text.startsWith("<str>")), `stage ${stage}: nothing struck below the open part`);
+    assert.ok(plain(open).endsWith(ending), `stage ${stage}: ${plain(open)}`);
+    assert.ok(struck.length >= struckBefore, `stage ${stage}: keeps what is done`);
+    struckBefore = struck.length;
+  }
 });
 
 test("banished from Tapoyauik (stage 74) the stairs play the captured re-entry line and do not descend", () => {

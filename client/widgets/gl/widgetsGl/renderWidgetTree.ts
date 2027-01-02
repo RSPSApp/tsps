@@ -65,6 +65,7 @@ import { drawWorldMapLabelGL, getWorldMapFlashTexture } from "./worldMapLabels";
 import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
 import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
+import type { WidgetPressMenu } from "../../../game/input/TouchPressMenu";
 import { rectangleAlphas } from "./rectFill";
 import { isLivePlayerModel, isPlayerModelWidget, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
 import { ObjStackability } from "../../../rs/config/objtype/ObjStackability";
@@ -353,7 +354,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const osrsClientRef = (opts.game as any)?.osrsClient ?? null;
         (glr.canvas as any).__osrsClient = osrsClientRef;
         (glr as any).osrsClient = osrsClientRef;
-        input.setMenuHandler((x: number, y: number) => {
+        // The menu an interface has at a point, or null where the world's menu applies.
+        const menuAt = (x: number, y: number): any => {
             const canvas = glr.canvas as HTMLCanvasElement & { __ui?: any };
             const ui = (canvas.__ui = canvas.__ui || {});
             // A click-through chatbox's message area belongs to the world menu, which carries
@@ -398,7 +400,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const getWidgetOpMask = osrsClientRef?.widgetManager
                 ? (w: any) => osrsClientRef.widgetManager.getWidgetOpMask(w)
                 : undefined;
-            const openWorldMapIconMenu = (entries: any[]) => {
+            const worldMapIconMenu = (entries: any[]) => {
                 const menuState = new MenuState();
                 for (const entry of entries) {
                     const idx = menuState.add({
@@ -412,7 +414,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     });
                     entry.menuStateIndex = idx;
                 }
-                ui.menu = {
+                return {
                     open: true,
                     follow: false,
                     x: x | 0,
@@ -421,10 +423,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     targetWidget: null,
                     source: "worldmap",
                     menuState,
-                } as any;
-                try {
-                    (ui as any).closeWorldMenu?.();
-                } catch {}
+                };
             };
             try {
                 const hover = clicks?.getHoverTarget?.();
@@ -446,8 +445,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         return !!lower && lower !== "cancel";
                     });
                     if (real) {
-                        openWorldMapIconMenu(entries);
-                        return;
+                        return worldMapIconMenu(entries);
                     }
                 }
             } catch {}
@@ -532,7 +530,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                             ?.debugId,
                                     },
                                 });
-                                ui.menu = {
+                                return {
                                     open: true,
                                     follow: false,
                                     x: x | 0,
@@ -541,11 +539,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                     targetWidget: w,
                                     source: "widgets",
                                     menuState,
-                                } as any;
-                                try {
-                                    (ui as any).closeWorldMenu?.();
-                                } catch {}
-                                return;
+                                };
                             }
                         }
                     }
@@ -610,7 +604,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         includeExamineIds: !!(opts.game as any)?.osrsClient?.debugId,
                     },
                 });
-                ui.menu = {
+                return {
                     open: true,
                     follow: false,
                     x: x | 0,
@@ -619,12 +613,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     targetWidget: chosen,
                     source: "widgets",
                     menuState,
-                } as any;
-                try {
-                    // Ensure any world menu state is closed so interaction sampling isn't locked
-                    (ui as any).closeWorldMenu?.();
-                } catch {}
-                return;
+                };
             }
             // No actionable widget entries. If the click still landed on UI that
             // blocks the world (panels, modals), show a Cancel-only menu - a
@@ -654,7 +643,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         includeExamineIds: !!(opts.game as any)?.osrsClient?.debugId,
                     },
                 });
-                ui.menu = {
+                return {
                     open: true,
                     follow: false,
                     x: x | 0,
@@ -663,15 +652,40 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     targetWidget: blockingWidget ?? null,
                     source: "widgets",
                     menuState,
-                } as any;
-                try {
-                    (ui as any).closeWorldMenu?.();
-                } catch {}
-                return;
+                };
             }
             // Otherwise, let the map renderer own pinned menu population (world options).
             // It will write to __ui.menu later in the frame.
-        });
+            return null;
+        };
+        // A script may have hidden, rebuilt or refilled the pressed element during the hold: its menu is made anew.
+        const isPressCurrent = (pressed: WidgetPressMenu): boolean => {
+            const target = pressed.menu.targetWidget;
+            const manager = osrsClientRef?.widgetManager;
+            // A world map menu has no element to check, and the map may have closed.
+            if (!target) return false;
+            if (!manager) return true;
+            return manager.getWidgetByUid(target.uid) === target
+                && !manager.isEffectivelyHidden(target.uid)
+                && target.itemId === pressed.itemId;
+        };
+        input.setMenuHandler(
+            (x, y, pressed) => {
+                if (pressed === null) return;
+                const menu = pressed && isPressCurrent(pressed) ? pressed.menu : menuAt(x, y);
+                if (!menu) return;
+                const ui = ((glr.canvas as any).__ui ??= {});
+                ui.menu = menu;
+                try {
+                    // Ensure any world menu state is closed so interaction sampling isn't locked
+                    ui.closeWorldMenu?.();
+                } catch {}
+            },
+            (x, y) => {
+                const menu = menuAt(x, y);
+                return menu && { menu, itemId: menu.targetWidget?.itemId };
+            },
+        );
     } catch {}
     const scheduleRender = () => {
         if (ui.raf) return;

@@ -277,6 +277,22 @@ for (const wave of [5, 69]) {
   }
 }
 
+test("moved out by something else: task and saved wave cleared where they landed, no TokKul or dialogue", async t => {
+  const leaves = [];
+  PM.createApi("inferno-moved-out-test").onCustomEvent("slayer:leave-task-area", event => leaves.push(event));
+  const { player } = await inRun(12);
+  await ticks(2);
+  const tokkulBefore = amount(player, I.TOKKUL);
+  moved(player);
+  await ticks(3);
+  assert.equal(playing(player), false, "the run ended");
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3222, 3218], "still where they were moved");
+  assert.equal(player.getAttribute("inferno:wave"), null, "no saved wave to resume");
+  assert.deepEqual(amount(player, I.TOKKUL), tokkulBefore, "no exit TokKul");
+  assert.ok(!player.getDialogueManager().getCurrent(), "no exit dialogue");
+  assert.equal(leaves.filter(event => event.player === player).length, 1, "the task is cleared once");
+});
+
 test("a logout and a server stop inside keep the run: player_in_inferno is 1 again only with it", async t => {
   const last = watchInside(t);
   for (const stop of [false, true]) {

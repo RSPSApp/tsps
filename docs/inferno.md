@@ -193,7 +193,10 @@ to the cape (waves 1, 2, 62, 63 and 66-69, Zuk killed).
 - **Zuk gives 101,890 Slayer XP**, not his 1,200 hitpoints, with "You are granted an extra reward of 100k Slayer XP
   for slaying TzKal-Zuk." (rsprox 199: one drop of 101,890 x16, on the tick of his kill count line, after it). The
   credit comes with the kill count line through `slayer:credit-kill`, and his death event gives no second one.
-- **A lost run ends it** - a death, the leave prompt or the escape crystal - without using points: "You no longer
+- **A lost run ends it** - a death, the leave prompt, the escape crystal, or being moved out of the arena by
+  something else (a command teleport, another plugin's move: the run ends where they landed, with no exit
+  move, TokKul or dialogue, `player_in_inferno` 0 and the task gone, as in the Fight Caves' area hook; a win
+  already earned is paid where they landed) - without using points: "You no longer
   have a slayer task as you left the Inferno." (ours, the Fight Cave's line; no recording loses a task). A win takes
   one kill off a task of 2 or 3.
 
@@ -318,9 +321,6 @@ ten, which is what the recordings show, and every combat stat drops by one when 
   player covered on 5358 within 2 tiles of the glyph's middle.
 - **One kill.** Every Zuk figure comes from a single kill; the transition, the blast geometry and the
   heal thresholds are one sample each.
-- **A command out mid-run.** Players can't teleport out, but nothing ends the run or a TzKal-Zuk task when a
-  command such as `::tele` moves the player out of the arena. The next login drops the saved run, not the task. The
-  Fight Cave's area hook ends both.
 - **Four accepted differences.** The exit's music: live restarts the Inferno track there and our
   ~501-tick replay brings it back a wave-message later. The boss HUD's varps 1682/1683 are the
   pre-existing `BossHud.plugin.js`. One eat sound (`skeleton_killerwatt` 560) is the engine's. And the

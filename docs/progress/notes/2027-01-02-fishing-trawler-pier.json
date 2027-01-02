@@ -1,0 +1,42 @@
+{
+  "item": "Minigames/Fishing Trawler",
+  "note": "2027-01-02, branch fix/fishing-trawler-part-2: the Murphy on the pier calls the countdown with the one on the deck, and says so when the last passenger leaves before the trawler sails. Boarding while a trip is out gives the recorded line and message box, the tick after boarding. The calls and the box are from the maintainer's recording 1002378, which we did not read; its ticks and words are as given in the review of #11943. The called-off line is the Wiki's (Transcript:Murphy, overhead dialogue at port). A line is heard only on its own tick: none waits for the next player to come near. Verified by server/tests/fishing-trawler-pier.test.cjs, fishing-trawler-pier-kept-call.test.cjs and fishing-trawler-owned-calls.test.cjs. Task statuses unchanged.",
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-team-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "241/1002378",
+            "visibility": "local",
+            "revision": 241,
+            "captureDate": "2026-10-05",
+            "worldActivity": "normal world 370",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Read by the maintainer in review of #11943, who calls world 370 the official Trawler world. With the player ashore, Murphy 5607 calls the minute at t254, then 50, 40 and 30 seconds at t270, t286 and t302.",
+              "Read by the maintainer in review of #11943. Boarding while a trip is out, t12, the tick after boarding: the game message and a two-line 229 box. Continue at t15 closes it.",
+              "Read by the maintainer in review of #11943. A late joiner gets the remaining calls, t313 to t334."
+            ]
+          }
+        ],
+        "notes": "Both Murphys call every 16 ticks. Boarding while a trip is out says so in the chat and in a box. Wiki, Transcript:Murphy: the pier Murphy's line when the only person waiting crosses back.",
+        "removeUncovered": [
+          "Late joiners, empty-deck resets and waiting for another voyage are inferred."
+        ],
+        "uncovered": [
+          "Empty-deck resets, the new full countdown after a trip, and the called-off line after a teleport, a death or a logout are inferred.",
+          "Cross on the docked deck's gangplank (4978) leaves the player aboard; live puts them on the pier.",
+          "Boarding: live walks two tiles up the gangplank and lands on deck three ticks after the click (rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5 t1805-1809); ours lands the tick after it.",
+          "Departure: the trawler status, music 147, jingle 172, the closed side tabs and the move off the deck come with the journey (rsprox.com:82b648e3ebe242ae9bef9c7fbc40a9f5 t1905, rsprox.com:f918e1293cbf419f9d0074755fabbae4 t2005); ours sets the status 21 ticks later and sends none of the rest.",
+          "Arrival at sea: live lands on the lower deck (1886, 4825, 0) with two camera shakes; ours lands on the upper deck without them.",
+          "Murphy's overhead lines while the trip is out, back in port and after a wreck (Wiki, Transcript:Murphy) are not built."
+        ]
+      }
+    ]
+  },
+  "implementedIn": [
+    "server/tests/fishing-trawler-pier.test.cjs"
+  ]
+}

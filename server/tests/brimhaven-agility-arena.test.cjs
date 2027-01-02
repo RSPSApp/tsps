@@ -201,7 +201,7 @@ test("tagging the active dispenser pays a ticket, a voucher and scaled XP once p
   assert.equal(p.inventory.get(VOUCHER), 1);
   assert.ok(p.messages.includes("You have received an Agility Arena Ticket and Brimhaven Voucher!"));
   assert.equal(p.getAttribute(LAPS_ATTRIBUTE), 1);
-  assert.ok(p.messages.includes("Your Agility Arena lap count is: <col=ff0000>1</col>."), "the count comes first (rsprox 75)");
+  assert.ok(p.messages.includes("Your Agility Arena Total Ticket count is: <col=ff0000>1</col>."), "the count comes first (rsprox ece29d84)");
   assert.equal(p.dialogues.length, 1, "the ticket's item box");
 
   tagDispenser(event);

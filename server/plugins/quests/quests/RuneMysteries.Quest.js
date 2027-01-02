@@ -28,7 +28,7 @@ function grantRunecraftExperience(api, player, _quest, options = {}) {
 
 module.exports = function registerRuneMysteriesQuest(api) {
   const { Animation, ItemIdentifiers, NpcIdentifiers } = api.core;
-  const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, questStartMessage, loadTranscripts } = require("../QuestRuntime");
   /** Chat heads of the player's lines here, kept apart so they don't change other talks' heads. */
   const PLAYER_CHATHEADS = require("../data/rune-mysteries-chatheads.json").player;
 
@@ -106,6 +106,11 @@ module.exports = function registerRuneMysteriesQuest(api) {
   const TELEPORT_OPTION = "Can you teleport me to the Rune Essence Mine?";
   const WHO_ELSE_OPTION = "Who else knows the teleport to the Rune Essence Mine?";
   const TOWER_OPTION = "Could you tell me about the old Wizards' Tower?";
+  const DUKE_QUESTS_OPTION = "Have you any quests for me?";
+  const DUKE_AGAIN_OPTION = "What did you want me to do again?";
+  /** The Duke's answers once the talisman is delivered and once the quest is done (Transcript:Duke Horacio). */
+  const DUKE_DELIVERED_LINE = "The only job I had was the delivery of that talisman, so I'm afraid not.";
+  const DUKE_NOTHING_LINE = "No, all is well for me.";
   const thanksOption = {
     text: "Thanks for the information.",
     steps: [{ player: "Thanks for the information." }, { npc: "My pleasure." }],
@@ -480,8 +485,33 @@ module.exports = function registerRuneMysteriesQuest(api) {
   }
 
   function handleMenu(notice) {
+    if (notice.npcId === DUKE_HORACIO_NPC_ID) answerDukeQuests(notice);
     if (AUBURY_NPC_IDS.has(notice.npcId)) offerPackageFirst(notice);
     if (SEDRIDOR_NPC_IDS.has(notice.npcId) && notice.chosen === TOWER_OPTION) offerAfterTowerStory(notice);
+  }
+
+  /**
+   * While another quest owns the Duke's conversation (Dragon Slayer I for as long as no anti-dragon shield is carried,
+   * The Lost Tribe), its page and his own hold an older copy of this quest's offer, with no start and no hand-over, which
+   * played at every stage. His answer comes from this quest's own steps and stage instead.
+   */
+  function answerDukeQuests(notice) {
+    if (notice.playing?.page === PAGE_RUNE_MYSTERIES) return;
+    const asked = notice.options?.find((option) => option.text === DUKE_QUESTS_OPTION);
+    const answer = asked && dukeQuestsOption(quest.getStage(notice.player));
+    if (answer) notice.options = notice.options.map((option) => (option === asked ? answer : option));
+  }
+
+  function dukeQuestsOption(stage) {
+    if (stage >= STAGE_GIVEN_TALISMAN) {
+      const line = stage >= STAGE_COMPLETE ? DUKE_NOTHING_LINE : DUKE_DELIVERED_LINE;
+      return { text: DUKE_QUESTS_OPTION, steps: [{ player: DUKE_QUESTS_OPTION }, { npc: line }, { type: "end" }] };
+    }
+    const [variant, text] = stage === STAGE_NOT_STARTED
+      ? [VARIANT_DUKE_STARTING, DUKE_QUESTS_OPTION]
+      : [VARIANT_DUKE_AGAIN, DUKE_AGAIN_OPTION];
+    const menu = loadTranscripts(api)?.[PAGE_RUNE_MYSTERIES]?.variants?.[variant]?.find((step) => step.type === "choice");
+    return menu?.options.find((option) => option.text === text);
   }
 
   /** Live offers the package above the shop (rsprox 105338, 105488, 105577); the Wiki lists it second. */
@@ -554,12 +584,13 @@ module.exports = function registerRuneMysteriesQuest(api) {
       player.getPacketSender().sendVarbit(TALISMAN_VARBIT, 1);
       event.box = { items: [AIR_TALISMAN_ITEM_ID] }; return;
     }
-    // Duke replaces a lost talisman (the hand-over message still prints).
+    // Duke replaces a lost talisman. Without room the talk ends, so no box claims a hand-over.
     if (stepId === STEP_REPLACE_TALISMAN) {
       event.box = { items: [AIR_TALISMAN_ITEM_ID] };
       if (stage === STAGE_STARTED && !hasItem(player, AIR_TALISMAN_ITEM_ID)) {
         if (player.getInventory().isFull()) {
           player.sendMessage("Make some room and I will replace the talisman for you.");
+          event.end = true;
         } else {
           player.getInventory().adds(AIR_TALISMAN_ITEM_ID, 1);
         }
@@ -589,6 +620,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
       if (!hasItem(player, RESEARCH_PACKAGE_ITEM_ID)) {
         if (player.getInventory().isFull()) {
           player.sendMessage("Make some room in your inventory and speak to me again for the package.");
+          event.end = true;
         } else {
           player.getInventory().adds(RESEARCH_PACKAGE_ITEM_ID, 1);
           player.setAttribute(PACKAGE_ATTRIBUTE, 1);
@@ -616,6 +648,7 @@ module.exports = function registerRuneMysteriesQuest(api) {
       if (!hasItem(player, RESEARCH_NOTES_ITEM_ID)) {
         if (player.getInventory().isFull()) {
           player.sendMessage("Make some room in your inventory and speak to me again for the notes.");
+          event.end = true;
         } else {
           player.getInventory().adds(RESEARCH_NOTES_ITEM_ID, 1);
           player.setAttribute(NOTES_ATTRIBUTE, 1);

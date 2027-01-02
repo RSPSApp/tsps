@@ -107,9 +107,9 @@ test("the pizza is made of the pair that was clicked, three ticks later", async 
   assert.deepEqual(s.pack(), { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PINEAPPLE_PIZZA });
 });
 
-test("one pair clicked twice makes one pizza, two pairs make two", async (t) => {
+test("a lone pair clicked again makes one pizza, two pairs make two", async (t) => {
   const pack = { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PLAIN_PIZZA, 3: ITEM.PINEAPPLE_CHUNKS };
-  const once = await cook(t, pack);
+  const once = await cook(t, { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS });
   const start = once.experience();
   once.write.useItemOnItem(1, 0);
   once.write.useItemOnItem(1, 0);
@@ -130,7 +130,18 @@ test("one pair clicked twice makes one pizza, two pairs make two", async (t) => 
   assert.equal(both.experience() - from, gained * 2);
 });
 
-test("a dragged pair still makes its pizza, a step does not stop it, and a dropped one takes no other", async (t) => {
+test("the same pizza clicked again with a second pair in the pack makes two pizzas, as on main", async (t) => {
+  for (const second of [1, 3]) {
+    const s = await cook(t, { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PLAIN_PIZZA, 3: ITEM.PINEAPPLE_CHUNKS });
+    s.write.useItemOnItem(1, 0);
+    await s.ticks(1);
+    s.write.useItemOnItem(second, 0);
+    await s.ticks(PIZZA_TICKS + 2);
+    assert.equal(s.count(ITEM.PINEAPPLE_PIZZA), 2, `chunks of slot ${second}`);
+  }
+});
+
+test("a dragged pair still makes its pizza, a step does not stop it, and a spare one takes the place of a dropped one", async (t) => {
   const s = await cook(t, { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS });
   s.write.useItemOnItem(1, 0);
   await s.ticks(1);
@@ -144,7 +155,7 @@ test("a dragged pair still makes its pizza, a step does not stop it, and a dropp
   await dropped.ticks(1);
   dropped.write.dropItem(0);
   await dropped.ticks(PIZZA_TICKS + 1);
-  assert.deepEqual(dropped.pack(), { 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PLAIN_PIZZA });
+  assert.deepEqual(Object.values(dropped.pack()), [ITEM.PINEAPPLE_PIZZA]);
 });
 
 test("no pizza is finished outside the Mess", async (t) => {

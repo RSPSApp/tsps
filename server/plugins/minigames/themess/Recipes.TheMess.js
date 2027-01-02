@@ -9,7 +9,7 @@
  * burning at 53/58/68 (raw meat at 34; the chart alone reaches it there).
  *
  * A click spends the items it was made on, also when their menu or the pizza's three ticks end
- * later. They may be dragged meanwhile; once they are gone, no other copy takes their place (ours).
+ * later and they were dragged meanwhile. Once one is gone, the first of its kind takes its place (ours).
  *
  * The Wiki does not record what a burnt servery dish becomes; the generic burnt pie, stew,
  * pizza and meat stand in.
@@ -97,10 +97,11 @@ function firstCarried(player, id) {
 }
 
 function slotOf(player, { item, id }) {
-  return item.getId() === id && item.getAmount() > 0 ? player.getInventory().getItems().indexOf(item) : -1;
+  const slot = item.getId() === id && item.getAmount() > 0 ? player.getInventory().getItems().indexOf(item) : -1;
+  return slot >= 0 ? slot : player.getInventory().getSlotForItemId(id);
 }
 
-/** Spends these very items, wherever they lie by now; false and no change unless all are still carried. */
+/** Spends these items, wherever they lie by now, or others like them; false and no change unless all are carried. */
 function spend(player, ...items) {
   const slots = items.map((entry) => slotOf(player, entry));
   if (slots.includes(-1)) return false;

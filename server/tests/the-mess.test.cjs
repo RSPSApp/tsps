@@ -63,6 +63,7 @@ function player({ cooking = 99, items = {} } = {}) {
       getAmount: held,
       contains: (id) => held(id) > 0,
       getItems: () => carried,
+      getSlotForItemId: (id) => carried.findIndex((item) => item?.getId() === id),
       getFreeSlots: () => 28 - carried.filter(Boolean).length,
       deleteAtSlot: remove,
       deleteNumber: (id, n) => { for (; n > 0; n--) remove(carried.findIndex((item) => item?.getId() === id)); },

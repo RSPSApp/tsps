@@ -300,3 +300,5 @@ module.exports = function attach(pluginApi) {
   pluginApi.onCustomEvent("npc-dialogue:line", rewardLine);
   pluginApi.onPlayerLogin(restoreQuiz);
 };
+module.exports.casesDone = casesDone;
+module.exports.caseCount = QUIZ.cases.length;

@@ -111,7 +111,7 @@ test("Noranna does not offer the noted essence, which is not built", async (t) =
 });
 
 test("the information clerk says whether the player's Kudos would do for the dig", async (t) => {
-  const says = async (kudos) => (await converse(t, 1909, { "museum:kudos": kudos }, ["Find out about Kudos."])).said
+  const says = async (kudos) => (await converse(t, 1909, { "museum:kudos": kudos, "museum:clerk-rewards": { claimed: 3, granted: 3 } }, ["Find out about Kudos."])).said
     .find((line) => /^(?:Unfortunately|Why yes|Most definitely)/.test(line)).split(/[!,]/)[0];
   assert.deepEqual([await says(99), await says(100), await says(242), await says(243)], ["Unfortunately", "Why yes", "Why yes", "Most definitely"]);
 });

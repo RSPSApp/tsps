@@ -1,0 +1,10 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2027-01-02, branch fix/museum-clerk-and-kit: the Varrock Museum's Information clerk pays her Kudos rewards at 51, 101 and 151 (Wiki: Kudos), each once, with the XP after the talk, and says how far along the player is with the Dig Site, Timeline and Natural History exhibits. The six archaeologists see whether the cleaning kit is held and worn. They and Mourning's End Part I's Mourners always greet and then ask: the transcripts had the player's own options among the random greetings, so half the talks opened with one of them. Verified by server/tests/museum-information-clerk.test.cjs and server/tests/dialogue-conditions-answered.test.cjs. Not checked in a running client. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/museum/InformationClerk.Museum.js",
+    "server/plugins/world/Museum.plugin.js",
+    "server/plugins/npcs/DialogueHandouts.plugin.js",
+    "server/data/definitions/npc-dialogues.json"
+  ]
+}

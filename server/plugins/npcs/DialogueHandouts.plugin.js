@@ -632,9 +632,12 @@ function answerCondition(event) {
     return !/non-deadman/i.test(event.text);
   }
   if (page === MUSEUM) {
-    // Kudos skill rewards are not built here, so the clerk never has one to give.
-    if (event.stepId === MUSEUM_HAS_REWARDS) return false;
-    if (event.stepId === MUSEUM_NO_REWARDS) return true;
+    if (event.stepId === MUSEUM_HAS_REWARDS || event.stepId === MUSEUM_NO_REWARDS) {
+      // The members Museum answers; a free world has no reward to give.
+      const query = { player, has: false };
+      pluginApi?.emitCustomEvent?.("museum:clerk-has-rewards", query);
+      return query.has === (event.stepId === MUSEUM_HAS_REWARDS);
+    }
     if (!MUSEUM_KUDOS.has(event.stepId)) return null;
     const [from, below] = MUSEUM_KUDOS.get(event.stepId);
     const query = { player, kudos: 0 };

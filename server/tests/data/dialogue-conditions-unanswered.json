@@ -580,12 +580,6 @@
     "If Forgettable Tale... is in progress": 1
    }
   },
-  "Barnabus Hurma": {
-   "items": {
-    "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
-    "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
-   }
-  },
   "Bartender (Blue Moon Inn)": {
    "scene": {
     "When given a reward casket:": 1,
@@ -757,12 +751,6 @@
    "items": {
     "If there is insufficient room in your bank to store the contents of your cargo hold:": 1,
     "If there is sufficient room in your bank to store the contents of your cargo hold:": 1
-   }
-  },
-  "Caden Azro": {
-   "items": {
-    "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
-    "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
    }
   },
   "Cadmus": {
@@ -2230,25 +2218,6 @@
     "If the player has asked a question (replaces 'I'll be back later'):": 2
    }
   },
-  "Information clerk": {
-   "quest": {
-    "If the player has between 101-150 Kudos:": 1,
-    "If the player has between 51-100 Kudos:": 1,
-    "If the player has completed The Dig Site quest, and has completed the exhibit:": 1,
-    "If the player has completed The Dig Site quest, and has partially completed the exhibit:": 1,
-    "If the player has completed The Dig Site quest, but has not helped with the exhibit:": 1,
-    "If the player has completed at least one display case:": 1,
-    "If the player has completed timeline exhibit:": 1,
-    "If the player has over 150 Kudos, and has claimed the previous rewards:": 1,
-    "If the player has over 150 Kudos, but has not claimed any of the previous rewards:": 1
-   },
-   "state": {
-    "If the player has contributed to the timeline exhibit:": 1,
-    "If the player has corrected all of the display cases:": 1,
-    "If the player has not contributed to the timeline exhibit:": 1,
-    "If the player has not corrected any of the display cases:": 1
-   }
-  },
   "Into the Tombs": {
    "items": {
     "If the player has enough inventory space:": 1,
@@ -2821,12 +2790,6 @@
     "If the player is purchasing a rake:": 1,
     "If the player is purchasing a seed dibber:": 1,
     "If the player is purchasing a watering can:": 1
-   }
-  },
-  "Marius Giste": {
-   "items": {
-    "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
-    "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
    }
   },
   "Marwolaeth Dawnsio": {
@@ -4027,12 +3990,6 @@
     "If the player does not have a Pharaoh's sceptre in their inventory:": 1
    }
   },
-  "Sinco Doar": {
-   "items": {
-    "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
-    "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
-   }
-  },
   "Sir Pear Visor": {
    "state": {
     "If the player has materials to turn in": 1,
@@ -4473,12 +4430,6 @@
     "After choosing a top:": 1
    }
   },
-  "Thias Leacke": {
-   "items": {
-    "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
-    "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
-   }
-  },
   "Thirus": {
    "quest": {
     "If the player does not have the required amount of Lovakengj favour:": 1,
@@ -4525,12 +4476,6 @@
     "If the result is an iron scimitar:": 1,
     "If the result is an iron sword:": 1,
     "If the result is nothing:": 2
-   }
-  },
-  "Tinse Torpe": {
-   "items": {
-    "If the player doesn't meet of the following criteria: a trowel, a rock pick and a specimen brush in their inventory; leather boots and leather gloves equipped:": 1,
-    "If the player has a trowel, a rock pick and a specimen brush in their inventory and also have leather boots and leather gloves equipped:": 1
    }
   },
   "Tomas Lawry": {

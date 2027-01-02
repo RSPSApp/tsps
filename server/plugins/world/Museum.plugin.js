@@ -46,6 +46,7 @@
 const runtime = require("../quests/QuestRuntime");
 const FossilDisplays = require("./museum/FossilDisplays.Museum");
 const MuseumMap = require("./museum/Map.Museum");
+const NaturalHistoryQuiz = require("./museum/NaturalHistoryQuiz.Museum");
 const Kudos = require("./museum/Kudos.Museum");
 const ArriveDelay = require("../objects/ArriveDelay");
 
@@ -798,6 +799,10 @@ function innerItem(text) {
 function answerArtefactCondition({ player, npcId, text }) {
   if (!NPC.ARCHAEOLOGISTS.has(npcId)) return null;
   const lower = String(text ?? "").toLowerCase();
+  // "Yes, how can I help out?": the kit held and worn, or not.
+  if (lower.includes("a trowel, a rock pick and a specimen brush")) {
+    return hasCleaningTools(player) === lower.startsWith("if the player has");
+  }
   if (lower.startsWith("if the player doesn't have any of the above")) {
     return ASSESSMENT_ORDER.every((itemId) => !has(player, itemId));
   }
@@ -1271,7 +1276,17 @@ module.exports = {
     pluginApi.registerArea(createMuseumArea(pluginApi.core));
     pluginApi.onPlayerLogin(handleLogin);
     pluginApi.onCustomEvent("player:bootstrap-complete", handleBootstrap);
-    require("./museum/NaturalHistoryQuiz.Museum")(pluginApi);
+    NaturalHistoryQuiz(pluginApi);
+    require("./museum/InformationClerk.Museum")(pluginApi, {
+      kudosOf,
+      digSiteDone: (player) => isQuestComplete(player, DIG_SITE_KEY),
+      findsDisplayed: (player) => digOf(player).displayed?.length ?? 0,
+      finds: ARTEFACTS.size,
+      reports: (player) => reportedOf(player).length,
+      allReports: MINAS_QUESTS.size + 2, // and What Lies Below and the Curse of the Empty Lord
+      casesDone: NaturalHistoryQuiz.casesDone,
+      cases: NaturalHistoryQuiz.caseCount,
+    });
     require("./museum/NaturalHistorians.Museum")(pluginApi);
     require("./museum/SalvagingRelics.Museum")(pluginApi);
     require("./museum/StorageCrate.Museum")(pluginApi);

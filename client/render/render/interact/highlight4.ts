@@ -74,6 +74,7 @@ import { OverlayManager } from "../../../ui/devoverlay/OverlayManager";
 import type { TileMarkerOverlay } from "../../../ui/devoverlay/TileMarkerOverlay";
 import { TileTextOverlay } from "../../../ui/devoverlay/TileTextOverlay";
 import { WidgetsOverlay } from "../../../ui/devoverlay/WidgetsOverlay";
+import { MenuAction as RuneLiteMenuAction } from "@runelite/api/MenuAction";
 import { MENU_ACTION_DEPRIORITIZE_OFFSET, MenuAction, menuAction } from "../../../ui/menu/MenuAction";
 import { worldEntriesToSimple } from "../../../ui/menu/MenuBridge";
 import type { MenuClickContext, SimpleMenuEntry } from "../../../ui/menu/MenuEngine";
@@ -239,6 +240,8 @@ export function updateInteractHighlightHoverTarget(host: WebGLOsrsRendererHost, 
     
 }
 
+const EXAMINES: ReadonlySet<number> = new Set([RuneLiteMenuAction.EXAMINE_OBJECT, RuneLiteMenuAction.EXAMINE_NPC, RuneLiteMenuAction.EXAMINE_ITEM_GROUND]);
+
 export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost, 
         entry: SimpleMenuEntry | undefined,
         clickedTile?: { tileX: number; tileY: number; plane?: number },
@@ -257,7 +260,8 @@ export function onInteractHighlightEntryInvoked(host: WebGLOsrsRendererHost,
             entry.targetType === MenuTargetType.NPC ||
             entry.targetType === MenuTargetType.OBJ
         ) {
-            if (optionLower === "examine") {
+            // A plugin can give an Examine another name.
+            if (optionLower === "examine" || EXAMINES.has((entry.opcode ?? 0) % MENU_ACTION_DEPRIORITIZE_OFFSET)) {
                 return;
             }
             const target = host.resolveInteractHighlightTargetFromEntry(entry, clickedTile);

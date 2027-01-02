@@ -127,6 +127,8 @@ const CLICKS = {
   "a glory rubbed": packed(1712, 4),
   "a worn item removed": worn(1),
   "a walk": () => ({ type: "move", worldX: 2506, worldY: 4717, modifierFlags: 0 }),
+  // The row does nothing under a held box, so the chant's box must not still count under the menu.
+  "a quest list row": () => ({ ...button(399, 7, 1), buttonNum: 2 }),
 };
 for (const [name, click] of Object.entries(CLICKS)) test(`${name} closes the quantity menu`, async () => {
   const f = await asked();
@@ -146,8 +148,6 @@ const LEAVES = {
   "an item examined": packed(1321, 10),
   "a worn item examined": worn(10),
   "a tab stone": () => button(161, 62),
-  // As before #11981: the chant's box is a held one, and a row does nothing while one counts as open. No recording has the click.
-  "a quest list row": () => ({ ...button(399, 7, 28), buttonNum: 2 }),
 };
 for (const [name, click] of Object.entries(LEAVES)) test(`${name} leaves the quantity menu, which is answered once`, async () => {
   const f = await asked();

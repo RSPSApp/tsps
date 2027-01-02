@@ -108,4 +108,7 @@ test("the quantity menu is opened once, with no chatbox close", async () => {
   const count = (packet) => sent.filter((other) => packet.equals(other)).length;
   assert.equal(count(encodeWidgetOpenSub(CHAT, 270, 0)), 1);
   assert.equal(count(encodeWidgetCloseSub(CHAT)), 0);
+  // The menu is then the prayer's open chatbox: a click that closes a chat closes it.
+  assert.equal(chat(f), 270);
+  assert.equal(f.player.getPacketSender().isChatboxHeld(), false);
 });

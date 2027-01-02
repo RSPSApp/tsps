@@ -113,9 +113,8 @@ function askHowMany(player, statue, scene) {
     Scenes.release(scene);
     scene.menu = menu;
   }
-  // The menu opens over the chant's box with no close between (1a591ab3 t3012). That box still counts as the open chatbox,
-  // so a click that closes a chat closes the menu.
-  player.getPacketSender().sendCreationMenu(menu);
+  // The menu takes the chant's place as the prayer's open chatbox (1a591ab3 t3012), so a click that closes a chat closes it.
+  player.getPacketSender().sendCreationMenu(menu, scene);
   if (scene) Scenes.remember(scene);
 }
 

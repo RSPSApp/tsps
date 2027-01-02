@@ -1,5 +1,5 @@
-// The items of the Mess's kitchen, clicked as a client clicks them in the real hall: a click spends the items it was made on, the bowl comes
-// back out of the dough, and a pizza's three ticks belong to its own pair. Run after `yarn build`.
+// The items of the Mess's kitchen, clicked as a client clicks them in the real hall: the bowl comes back out of the dough, nothing is made
+// or taken outside the hall, and clicking one slot again and again works through the pack. Run after `yarn build`.
 const assert = require("node:assert/strict");
 const { test, before } = require("node:test");
 const { scenario, boot } = require("./helpers/scenario.cjs");
@@ -37,13 +37,17 @@ async function cook(t, pack, level = 99) {
       write.clickDialog(options.indexOf(text));
       await s.ticks(1);
     },
-    async useOn(slot, name) {
+    clickLoc(slot, name) {
       const loc = read.getNearbyLocs({ radius: 20 }).find((near) => near.name === name);
       assert.ok(loc, `${name} in sight`);
-      const was = inventory.getItems()[slot];
-      const id = was.getId(), said = messages.length;
       write.useItemOnLoc(slot, loc.x, loc.y, loc.id);
-      for (let tick = 0; tick < WALK_TICKS && was.getId() === id && messages.length === said; tick++) await s.ticks(1);
+    },
+    /** Uses a slot on a station and waits until it says something. */
+    async useOn(slot, name) {
+      const said = messages.length;
+      this.clickLoc(slot, name);
+      for (let tick = 0; tick < WALK_TICKS && messages.length === said; tick++) await s.ticks(1);
+      assert.ok(messages.length > said, `${name} answers`);
     },
   };
 }
@@ -57,16 +61,12 @@ test("dough gives its bowl back, with a full pack too", async (t) => {
   assert.deepEqual(s.messages, []);
 });
 
-test("the pizza base gives its bowl back as well, and the menu spends the pair that was clicked, also dragged", async (t) => {
-  const s = await cook(t, { 0: ITEM.FLOUR, 1: ITEM.BOWL_OF_WATER, 2: ITEM.FLOUR, 3: ITEM.BOWL_OF_WATER });
-  const [flour, water] = s.inventory.getItems();
-  s.write.useItemOnItem(2, 3);
-  await s.ticks(1);
-  s.write.moveInventoryItem(2, 10);
+test("the pizza base gives its bowl back as well", async (t) => {
+  const s = await cook(t, { 0: ITEM.FLOUR, 1: ITEM.BOWL_OF_WATER });
+  s.write.useItemOnItem(0, 1);
   await s.ticks(1);
   await s.answer(BASE);
-  assert.ok(s.inventory.getItems()[0] === flour && s.inventory.getItems()[1] === water, "the other pair is untouched");
-  assert.deepEqual(s.pack(), { 0: ITEM.FLOUR, 1: ITEM.BOWL_OF_WATER, 2: ITEM.PIZZA_BASE, 3: ITEM.BOWL });
+  assert.deepEqual(s.pack(), { 0: ITEM.PIZZA_BASE, 1: ITEM.BOWL });
 });
 
 test("a boost that ran out while the menu was open makes no pizza base", async (t) => {
@@ -80,31 +80,46 @@ test("a boost that ran out while the menu was open makes no pizza base", async (
   assert.match(s.messages.at(-1), /level of at least 65/);
 });
 
-test("item on item spends the clicked slots", async (t) => {
-  for (const [first, second, product] of [
-    [ITEM.PASTRY_DOUGH, ITEM.DISH, ITEM.PIE_SHELL],
-    [ITEM.PIZZA_BASE, ITEM.TOMATO, ITEM.INCOMPLETE_PIZZA],
-    [ITEM.COOKED_MEAT, ITEM.BOWL_OF_WATER, ITEM.STEW_MEAT],
-  ]) {
-    const s = await cook(t, { 0: first, 1: second, 2: first, 3: second });
-    s.write.useItemOnItem(3, 2);
-    await s.ticks(1);
-    assert.deepEqual(s.pack(), { 0: first, 1: second, 2: product });
+/** Slot 0 holds the tool, if any. The slots after it hold `copies` of what is clicked, and the last of them is clicked each time. */
+const SAME_SLOT = [
+  { name: "knife on pineapple", on: ITEM.PINEAPPLE, tool: ITEM.KNIFE, makes: ITEM.PINEAPPLE_CHUNKS },
+  { name: "dough on dish", on: ITEM.PASTRY_DOUGH, with: ITEM.DISH, makes: ITEM.PIE_SHELL },
+  { name: "flour on water", level: 30, on: ITEM.FLOUR, with: ITEM.BOWL_OF_WATER, makes: ITEM.PASTRY_DOUGH },
+  { name: "chunks on pizza", on: ITEM.PINEAPPLE_CHUNKS, with: ITEM.PLAIN_PIZZA, makes: ITEM.PINEAPPLE_PIZZA },
+  { name: "bowl at the sink", on: ITEM.BOWL, at: "Sink" },
+  { name: "raw meat on the oven", on: ITEM.RAW_MEAT, at: "Clay oven" },
+  { name: "stew on the buffet", on: ITEM.STEW, at: "Buffet table" },
+];
+
+// A station is walked to, so of several clicks on it in one tick the last one counts.
+test("one slot clicked three or five times uses that many of its kind", async (t) => {
+  for (const one of SAME_SLOT) for (const clicks of [3, 5]) for (const apart of [0, 1]) {
+    const copies = clicks + (one.at ? 1 : 0);
+    const ids = [...(one.tool ? [one.tool] : []), ...Array(copies).fill(one.on), ...Array(one.with ? copies : 0).fill(one.with)];
+    const s = await cook(t, { ...ids }, one.level);
+    const slot = ids.lastIndexOf(one.on), other = one.tool ? 0 : ids.length - 1;
+    if (one.at) await s.useOn(slot, one.at); // the walk there, with a copy of its own
+    const left = s.count(one.on);
+    for (let click = 0; click < clicks; click++) {
+      if (one.at) s.clickLoc(slot, one.at);
+      else s.write.useItemOnItem(slot, other);
+      await s.ticks(apart);
+    }
+    await s.ticks(PIZZA_TICKS + 2);
+    const used = one.at && apart === 0 ? 1 : clicks;
+    assert.equal(left - s.count(one.on), used, `${one.name}, ${clicks} clicks, ${apart} ticks apart`);
+    if (one.makes) assert.equal(s.count(one.makes), used, one.name);
   }
-  const s = await cook(t, { 0: ITEM.PINEAPPLE, 1: ITEM.KNIFE, 2: ITEM.PINEAPPLE });
-  s.write.useItemOnItem(1, 2);
-  await s.ticks(1);
-  assert.deepEqual(s.pack(), { 0: ITEM.PINEAPPLE, 1: ITEM.KNIFE, 2: ITEM.PINEAPPLE_CHUNKS });
 });
 
-test("the pizza is made of the pair that was clicked, three ticks later", async (t) => {
-  const s = await cook(t, { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PLAIN_PIZZA, 3: ITEM.PINEAPPLE_CHUNKS });
+test("a pineapple pizza is ready three ticks after the click", async (t) => {
+  const s = await cook(t, { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS });
   const before = s.pack();
-  s.write.useItemOnItem(3, 2);
+  s.write.useItemOnItem(1, 0);
   await s.ticks(PIZZA_TICKS);
   assert.deepEqual(s.pack(), before, "not yet");
   await s.ticks(1);
-  assert.deepEqual(s.pack(), { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PINEAPPLE_PIZZA });
+  assert.deepEqual(s.pack(), { 0: ITEM.PINEAPPLE_PIZZA });
 });
 
 test("a lone pair clicked again makes one pizza, two pairs make two", async (t) => {
@@ -128,17 +143,6 @@ test("a lone pair clicked again makes one pizza, two pairs make two", async (t) 
   await both.ticks(PIZZA_TICKS + 2);
   assert.equal(both.count(ITEM.PINEAPPLE_PIZZA), 2);
   assert.equal(both.experience() - from, gained * 2);
-});
-
-test("the same pizza clicked again with a second pair in the pack makes two pizzas, as on main", async (t) => {
-  for (const second of [1, 3]) {
-    const s = await cook(t, { 0: ITEM.PLAIN_PIZZA, 1: ITEM.PINEAPPLE_CHUNKS, 2: ITEM.PLAIN_PIZZA, 3: ITEM.PINEAPPLE_CHUNKS });
-    s.write.useItemOnItem(1, 0);
-    await s.ticks(1);
-    s.write.useItemOnItem(second, 0);
-    await s.ticks(PIZZA_TICKS + 2);
-    assert.equal(s.count(ITEM.PINEAPPLE_PIZZA), 2, `chunks of slot ${second}`);
-  }
 });
 
 test("a dragged pair still makes its pizza, a step does not stop it, and a spare one takes the place of a dropped one", async (t) => {
@@ -183,21 +187,6 @@ test("an amount typed after being moved out of the Mess takes no meat", async (t
     await s.ticks(1);
     assert.equal(s.count(ITEM.RAW_MEAT), away ? 0 : 3);
   }
-});
-
-test("the sink, the oven and the buffet take the item that was used on them", async (t) => {
-  const sink = await cook(t, { 0: ITEM.BOWL, 1: ITEM.BOWL, 2: ITEM.BOWL });
-  await sink.useOn(1, "Sink");
-  assert.equal(sink.count(ITEM.BOWL_OF_WATER), 1);
-  assert.equal(sink.pack()[1], ITEM.BOWL_OF_WATER);
-
-  const oven = await cook(t, { 0: ITEM.RAW_MEAT, 1: ITEM.RAW_MEAT });
-  await oven.useOn(1, "Clay oven");
-  assert.deepEqual(oven.pack(), { 0: ITEM.RAW_MEAT, 1: ITEM.COOKED_MEAT });
-
-  const buffet = await cook(t, { 0: ITEM.STEW, 1: ITEM.STEW });
-  await buffet.useOn(1, "Buffet table");
-  assert.deepEqual(buffet.pack(), { 0: ITEM.STEW });
 });
 
 test("the soldiers' own dishes made elsewhere are refused in the Wiki's words", async (t) => {

@@ -8,9 +8,6 @@
  * the same formula Woodcutting.plugin.js uses (successes out of 256), and the dishes stop
  * burning at 53/58/68 (raw meat at 34; the chart alone reaches it there).
  *
- * A click spends the items it was made on, also when their menu or the pizza's three ticks end
- * later and they were dragged meanwhile. Once one is gone, the first of its kind takes its place (ours).
- *
  * The Wiki does not record what a burnt servery dish becomes; the generic burnt pie, stew,
  * pizza and meat stand in.
  */
@@ -37,8 +34,8 @@ const COMBINES = Object.freeze([
  * Strategies, oldid 15437394).
  */
 const FLOUR_WATER = Object.freeze({
-  PASTRY: { product: ITEM.PASTRY_DOUGH, level: 20, returns: ITEM.BOWL },
-  PIZZA: { product: ITEM.PIZZA_BASE, level: 65, returns: ITEM.BOWL },
+  PASTRY: { product: ITEM.PASTRY_DOUGH, level: 20 },
+  PIZZA: { product: ITEM.PIZZA_BASE, level: 65 },
 });
 
 /** Pineapple pizza: chunks on a plain pizza, 3 ticks and 5 XP (Wiki). */
@@ -85,27 +82,11 @@ function refuseLevel(player, level) {
   return false;
 }
 
-/** An item as it was clicked: a spent Item can get another id later, so the id is kept beside it. */
-function clicked(item) {
-  return { item, id: item.getId() };
-}
-
-/** The first one carried of this id, for an option that names no slot; null without one. */
-function firstCarried(player, id) {
-  const item = player.getInventory().getItems().find((held) => held?.getId() === id && held.getAmount() > 0);
-  return item ? clicked(item) : null;
-}
-
-function slotOf(player, { item, id }) {
-  const slot = item.getId() === id && item.getAmount() > 0 ? player.getInventory().getItems().indexOf(item) : -1;
-  return slot >= 0 ? slot : player.getInventory().getSlotForItemId(id);
-}
-
-/** Spends these items, wherever they lie by now, or others like them; false and no change unless all are carried. */
-function spend(player, ...items) {
-  const slots = items.map((entry) => slotOf(player, entry));
-  if (slots.includes(-1)) return false;
-  for (const slot of slots) player.getInventory().deleteAtSlot(slot, 1);
+/** Removes one of each id; false and no change unless all are held. */
+function consume(player, ...ids) {
+  const inventory = player.getInventory();
+  for (const id of ids) if (!inventory.contains(id)) return false;
+  for (const id of ids) inventory.deleteNumber(id, 1);
   return true;
 }
 
@@ -114,33 +95,36 @@ function give(player, id, amount = 1) {
 }
 
 /** Water + flour: pastry dough below 65, a dough/pizza-base choice at 65+. */
-function flourWater(player, pair) {
+function flourWater(player) {
   if (Shared.level(player) < FLOUR_WATER.PASTRY.level) {
     return refuseLevel(player, FLOUR_WATER.PASTRY.level);
   }
   if (Shared.level(player) >= FLOUR_WATER.PIZZA.level) {
     Shared.api().sendMultiChatboxPrompt(player, "What would you like to make?",
-      "Servery pastry dough.", () => makeFlourWater(player, FLOUR_WATER.PASTRY, pair),
-      "Servery pizza base.", () => makeFlourWater(player, FLOUR_WATER.PIZZA, pair));
+      "Servery pastry dough.", () => makeFlourWater(player, FLOUR_WATER.PASTRY),
+      "Servery pizza base.", () => makeFlourWater(player, FLOUR_WATER.PIZZA));
     return true;
   }
-  return makeFlourWater(player, FLOUR_WATER.PASTRY, pair);
+  return makeFlourWater(player, FLOUR_WATER.PASTRY);
 }
 
 /** The level is asked again: a boost can run out while the menu is open. */
-function makeFlourWater(player, dough, pair) {
+function makeFlourWater(player, dough) {
   if (Shared.level(player) < dough.level) return refuseLevel(player, dough.level);
-  if (!spend(player, ...pair)) return false;
+  if (!consume(player, ITEM.BOWL_OF_WATER, ITEM.FLOUR)) return false;
   give(player, dough.product);
-  give(player, dough.returns);
+  give(player, ITEM.BOWL);
   return true;
 }
 
-/** Chunks on a plain pizza, three ticks after the click (Wiki). Nobody finishes one outside the Mess (ours). */
-function assemblePineapplePizza(player, pair) {
+/**
+ * Chunks on a plain pizza; the 3-tick auto-create of the Wiki's recipe. Nobody finishes one outside the
+ * hall: food is cooked "within the Mess kitchen area" (Wiki: Mess, oldid 15437394).
+ */
+function assemblePineapplePizza(player) {
   if (!Shared.inMess(player)) return false;
   if (Shared.level(player) < PINEAPPLE_PIZZA.level) return refuseLevel(player, PINEAPPLE_PIZZA.level);
-  if (!spend(player, ...pair)) return false;
+  if (!consume(player, PINEAPPLE_PIZZA.a, PINEAPPLE_PIZZA.b)) return false;
   give(player, PINEAPPLE_PIZZA.product);
   player.getSkillManager().addExperiences(Shared.core().Skill.COOKING, PINEAPPLE_PIZZA.xp);
   return true;
@@ -151,14 +135,16 @@ function cookSuccess(recipe, level, random = Math.random) {
   return random() < Cooking.successChance(recipe.low, recipe.high, level);
 }
 
-/** Cooks this item; returns false (with a message) when the level is too low. */
-function cook(player, recipe, raw, random = Math.random) {
+/** Cooks one item; returns false (with a message) when the level is too low. */
+function cook(player, recipe, random = Math.random) {
+  const inventory = player.getInventory();
+  if (!inventory.contains(recipe.raw)) return false;
   const cookingLevel = Shared.level(player);
   if (cookingLevel < recipe.level) {
     player.sendMessage(`You need a Cooking level of at least ${recipe.level} to cook this.`);
     return false;
   }
-  if (!spend(player, raw)) return false;
+  inventory.deleteNumber(recipe.raw, 1);
   if (cookSuccess(recipe, cookingLevel, random)) {
     give(player, recipe.cooked);
     player.getSkillManager().addExperiences(Shared.core().Skill.COOKING, recipe.xp);
@@ -173,18 +159,17 @@ function cook(player, recipe, raw, random = Math.random) {
 /** Item-on-item: every servery pair, the knife-sliced pineapple and the pizza assembly. */
 function combine(event) {
   const { player, usedItemId, usedWithItemId } = event;
-  const pair = () => [clicked(event.usedItem), clicked(event.usedWithItem)];
 
   if (pairMatches(usedItemId, usedWithItemId, ITEM.KNIFE, ITEM.PINEAPPLE)) {
     event.handled = true;
-    if (!spend(player, pair().find(({ id }) => id === ITEM.PINEAPPLE))) return;
+    if (!consume(player, ITEM.PINEAPPLE)) return;
     give(player, ITEM.PINEAPPLE_CHUNKS);
     return;
   }
 
   if (pairMatches(usedItemId, usedWithItemId, ITEM.BOWL_OF_WATER, ITEM.FLOUR)) {
     event.handled = true;
-    flourWater(player, pair());
+    flourWater(player);
     return;
   }
 
@@ -194,8 +179,7 @@ function combine(event) {
       refuseLevel(player, PINEAPPLE_PIZZA.level);
       return;
     }
-    const spent = pair();
-    later(PINEAPPLE_PIZZA.ticks, () => assemblePineapplePizza(player, spent));
+    later(PINEAPPLE_PIZZA.ticks, () => assemblePineapplePizza(player));
     return;
   }
 
@@ -206,7 +190,7 @@ function combine(event) {
     refuseLevel(player, recipe.level);
     return;
   }
-  if (!spend(player, ...pair())) return;
+  if (!consume(player, recipe.a, recipe.b)) return;
   give(player, recipe.product);
 }
 
@@ -218,9 +202,7 @@ module.exports = {
   COOK_BY_RAW,
   later,
   pairMatches,
-  clicked,
-  firstCarried,
-  spend,
+  consume,
   give,
   flourWater,
   makeFlourWater,

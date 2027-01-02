@@ -37,8 +37,6 @@ const {
   leaveMess,
 } = TheMess._test;
 
-const { firstCarried } = require("../plugins/minigames/themess/Recipes.TheMess");
-
 const prompts = [];
 init({
   core: PluginManager.getCoreApi(),
@@ -50,10 +48,8 @@ init({
 });
 
 function player({ cooking = 99, items = {} } = {}) {
-  const entry = (id) => ({ getId: () => id, getAmount: () => 1 });
-  const carried = Object.entries(items).flatMap(([id, amount]) => Array.from({ length: amount }, () => entry(Number(id))));
-  const held = (id) => carried.filter((item) => item?.getId() === id).length;
-  const remove = (slot) => { carried[slot] = null; };
+  const amounts = new Map(Object.entries(items).map(([id, amount]) => [Number(id), amount]));
+  const held = (id) => amounts.get(id) ?? 0;
   const inventory = { get: held, has: (id) => held(id) > 0 };
   const sender = {};
   const p = {
@@ -62,12 +58,9 @@ function player({ cooking = 99, items = {} } = {}) {
     getInventory: () => ({
       getAmount: held,
       contains: (id) => held(id) > 0,
-      getItems: () => carried,
-      getSlotForItemId: (id) => carried.findIndex((item) => item?.getId() === id),
-      getFreeSlots: () => 28 - carried.filter(Boolean).length,
-      deleteAtSlot: remove,
-      deleteNumber: (id, n) => { for (; n > 0; n--) remove(carried.findIndex((item) => item?.getId() === id)); },
-      addItem: (item) => { for (let n = item.getAmount(); n > 0; n--) carried.push(entry(item.getId())); },
+      getFreeSlots: () => 28 - [...amounts.values()].reduce((sum, n) => sum + n, 0),
+      deleteNumber: (id, n) => amounts.set(id, held(id) - n),
+      addItem: (item) => amounts.set(item.getId(), held(item.getId()) + item.getAmount()),
     }),
     getSkillManager: () => ({
       getCurrentLevel: () => cooking,
@@ -93,18 +86,14 @@ function player({ cooking = 99, items = {} } = {}) {
   return p;
 }
 
-/** The first one carried of an id, or one that is not carried. */
-const itemOf = (player, id) => player.getInventory().getItems().find((item) => item?.getId() === id) ?? { getId: () => id, getAmount: () => 1 };
-const cookFirst = (player, recipe, random) => cook(player, recipe, firstCarried(player, recipe.raw), random);
-
 function use(player, itemId, objectId) {
-  const event = { player, objectId, item: itemOf(player, itemId), itemId, handled: false };
+  const event = { player, objectId, itemId, handled: false };
   useOnObject(event);
   return event;
 }
 
 function step(player, a, b) {
-  const event = { player, usedItem: itemOf(player, a), usedItemId: a, usedWithItem: itemOf(player, b), usedWithItemId: b, handled: false };
+  const event = { player, usedItemId: a, usedWithItemId: b, handled: false };
   combine(event);
   return event;
 }
@@ -118,7 +107,7 @@ beforeEach(() => {
 
 test("the sink fills bowls and flour makes dough, or offers the pizza base at 65", () => {
   const p = player({ items: { [ITEM.BOWL]: 1, [ITEM.FLOUR]: 1 } });
-  fillBowl({ player: p, item: itemOf(p, ITEM.BOWL) });
+  fillBowl({ player: p });
   assert.equal(p.inventory.get(ITEM.BOWL), 0);
   assert.equal(p.inventory.get(ITEM.BOWL_OF_WATER), 1);
 
@@ -146,7 +135,7 @@ test("the meat pie chain consumes and produces the right items", () => {
   assert.equal(p.inventory.get(ITEM.PASTRY_DOUGH), 0);
   assert.equal(p.inventory.get(ITEM.DISH), 0);
 
-  cookFirst(p, COOK_BY_RAW.get(ITEM.RAW_MEAT), () => 0);
+  cook(p, COOK_BY_RAW.get(ITEM.RAW_MEAT), () => 0);
   assert.equal(p.inventory.get(ITEM.COOKED_MEAT), 1);
   assert.equal(p.inventory.get(ITEM.RAW_MEAT), 0);
   assert.equal(p.xp, 1);
@@ -156,7 +145,7 @@ test("the meat pie chain consumes and produces the right items", () => {
   assert.equal(p.inventory.get(ITEM.COOKED_MEAT), 0);
   assert.equal(p.inventory.get(ITEM.PIE_SHELL), 0);
 
-  cookFirst(p, COOK_BY_RAW.get(ITEM.UNCOOKED_PIE), () => 0);
+  cook(p, COOK_BY_RAW.get(ITEM.UNCOOKED_PIE), () => 0);
   assert.equal(p.inventory.get(ITEM.MEAT_PIE), 1);
   assert.equal(p.xp, 1 + 3);
 });
@@ -180,7 +169,7 @@ test("the knife slices the pineapple and the pizza assembles with its 5 XP", () 
   step(p, ITEM.KNIFE, ITEM.PINEAPPLE);
   assert.equal(p.inventory.get(ITEM.PINEAPPLE_CHUNKS), 1);
   assert.equal(p.inventory.get(ITEM.KNIFE), 1, "the knife is kept");
-  assemblePineapplePizza(p, [firstCarried(p, ITEM.PINEAPPLE_CHUNKS), firstCarried(p, ITEM.PLAIN_PIZZA)]);
+  assemblePineapplePizza(p);
   assert.equal(p.inventory.get(ITEM.PINEAPPLE_PIZZA), 1);
   assert.equal(p.xp, 5);
 });
@@ -209,7 +198,7 @@ test("the oven's chart roll burns until the dish's stop-burn level", () => {
   assert.equal(cookSuccess(COOK_BY_RAW.get(ITEM.RAW_MEAT), 1, () => 0.99), false);
 
   const p = player({ cooking: 20, items: { [ITEM.UNCOOKED_PIE]: 2 } });
-  cookFirst(p, pie, () => 0.99);
+  cook(p, pie, () => 0.99);
   assert.equal(p.inventory.get(ITEM.UNCOOKED_PIE), 1);
   assert.equal(p.inventory.get(ITEM.BURNT_PIE), 1);
   assert.equal(p.xp, 0);
@@ -409,8 +398,7 @@ test("native Mess visitors share appreciation and keep personal serving outcomes
   }
   function usePie(p) {
     const inventory = p.getInventory();
-    // A pie that is gone by now: the slot no longer holds the clicked one.
-    const item = inventory.getItems().find(entry => entry?.getId() === ITEM.MEAT_PIE) ?? new core.Item(ITEM.MEAT_PIE, 1);
+    const item = inventory.getItems().find(entry => entry?.getId() === ITEM.MEAT_PIE);
     return PluginManager.emitItemOnObject({ player: p, object: table, objectId: table.getId(), itemId: ITEM.MEAT_PIE, item, handled: false });
   }
   const xp = actor => actor.p.getSkillManager().getExperience(core.Skill.COOKING) - actor.xp;

@@ -202,6 +202,17 @@ test("a real death in the cellar, and down again: the same fight, twice over", a
   }
 });
 
+test("the trapdoor clicked twice in one tick opens one cellar, with one set of guards", async (t) => {
+  const f = actor(t);
+  const click = { type: "object_option", id: 15765, x: 3230, y: 3286, clickType: 1 };
+  await send(f, click);
+  await send(f, click);
+  until(f, () => area(f), "the cellar", 8);
+  go(f, 3);
+  assert.equal(cast(f, N.GUARD, N.ZANIK_10, N.SIGMUND_2).length, 5);
+  assert.deepEqual(at(f, f.player), [2024, 5088]);
+});
+
 test("the first visit is as it was: Sigmund has his say, and the fight starts after it", async (t) => {
   const f = actor(t, { stage: STAGE.REVIVED, mask: 0 });
   await down(f);

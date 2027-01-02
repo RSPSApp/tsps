@@ -77,7 +77,10 @@ function eat(sdk, state, profile, { f2p = false, nowMs }) {
   const plain = slots.find((slot) => !sdk.data.server.isComboFood(items[slot].id));
   const combo = slots.find((slot) => sdk.data.server.isComboFood(items[slot].id));
   const biggest = slots.reduce((best, slot) => (best === undefined || heal(slot) > heal(best) ? slot : best), undefined);
-  const first = !sdk.client.queries.onCooldown(me, "food") && (followUp ? biggest : plain) !== undefined ? (followUp ? biggest : plain) : combo;
+  const next = followUp ? biggest : plain;
+  const ready = !sdk.client.queries.onCooldown(me, "food");
+  // Between two bites it keeps its combo food for danger, or the karambwans go first and it dies holding sharks.
+  const first = ready && next !== undefined ? next : critical || next === undefined ? combo : undefined;
   if (first === undefined || !Gear.use(sdk, first)) return false;
   state.f2pWaiting = null;
   let comboed = false;

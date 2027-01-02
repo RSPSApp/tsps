@@ -162,7 +162,8 @@ export class TouchGestureRecognizer {
         if (this.phase !== "pending" || this.orbitOnly) {
             return [];
         }
-        if (timeMs - this.startTimeMs < this.config.holdMs) {
+        // Compared as a sum: the difference of two fractional times can round to just under the hold.
+        if (timeMs < this.startTimeMs + this.config.holdMs) {
             return [];
         }
         this.phase = "longPressed";

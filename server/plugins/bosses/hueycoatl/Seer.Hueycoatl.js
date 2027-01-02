@@ -8,7 +8,7 @@
 const Shared = require("./Shared.Hueycoatl");
 
 /** Her runs, as captured tile by tile. */
-const TO_BODY = Object.freeze([[1530, 3282], [1529, 3278], [1527, 3276]]);
+const TO_BODY = Object.freeze([[1530, 3282], [1530, 3280], [1529, 3278], [1527, 3276]]);
 const TO_GATE = Object.freeze([[1525, 3275], [1523, 3273], [1521, 3272], [1519, 3272], [1518, 3271]]);
 const TO_PILLARS = Object.freeze([[1516, 3271], [1512, 3271], [1510, 3272], [1510, 3284], [1508, 3286], [1506, 3288]]);
 const STEADY_TICKS = 5;
@@ -26,6 +26,8 @@ function seerOf(session) {
 function spawn(session) {
   const seer = session.spawnNpc(Shared.NPC.ARENA_SEER, Shared.SEER_TILE);
   seer.setMovementSteps(2);
+  // She runs straight through players standing on her route (captured: rsprox 3399 t862+5).
+  seer.setFlag("movement:ignore-clipping");
   return seer;
 }
 

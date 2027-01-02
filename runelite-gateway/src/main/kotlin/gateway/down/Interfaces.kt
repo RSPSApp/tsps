@@ -139,7 +139,7 @@ class Interfaces(
     private fun setRoot(group: Int) {
         val from = tree.root
         val welcome = welcomeShown
-        welcomeShown = group == WELCOME_SCREEN
+        welcomeShown = group == InterfaceTree.WELCOME_SCREEN
         if (welcome) send(IfCloseSub(InterfaceTree.LOGIN_ROOT, InterfaceTree.WELCOME_SLOT))
         tree.setRoot(if (welcomeShown) InterfaceTree.LOGIN_ROOT else group)
         // The client's window mode has to match the layout: fixed in a 765x503 canvas, resizable
@@ -151,7 +151,7 @@ class Interfaces(
         // The browser moves tsps's mounts to a new root itself; the official client needs each one
         // moved, as live does on Play and on a game client layout change.
         for ((source, target) in tree.moves(from)) send(IfMoveSub(source ushr 16, source and 0xFFFF, target ushr 16, target and 0xFFFF))
-        if (welcomeShown) openSub((InterfaceTree.LOGIN_ROOT shl 16) or InterfaceTree.WELCOME_SLOT, WELCOME_SCREEN, MODAL)
+        if (welcomeShown) openSub((InterfaceTree.LOGIN_ROOT shl 16) or InterfaceTree.WELCOME_SLOT, InterfaceTree.WELCOME_SCREEN, MODAL)
     }
 
     /** Whether the welcome screen is up; Upstream turns closing it into Play. */
@@ -274,7 +274,6 @@ class Interfaces(
 
         /** Live's inventory events beyond tsps's: Use on ground items, NPCs, locs, players, items and components (11-16), and being a target (21). */
         const val INVENTORY_TARGET_EVENTS = (0x3F shl 11) or (1 shl 21)
-        const val WELCOME_SCREEN = 378
         const val SET_LAYOUT_SCRIPT = 3998
 
         /** Each gameframe root's layout, as script 3998 takes it. */

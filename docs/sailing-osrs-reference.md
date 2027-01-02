@@ -128,7 +128,7 @@ The gangplank's Board (op 1) opens the boat selection interface when you own sev
    - 937:10 slots 0-1, target player;
    - 937:38 slots 0-3, op 1.
 8. The sails play their "down" animation: raft 13367, plus 13875 on the linen sail.
-9. Fade in: script 948 `[0, 0, 0, 255, 15]`, minimap state 0.
+9. Fade in: script 948 `[0, 0, 0, 255, 15]`, minimap state 0. The next tick the fade closes (`if_closesub` 174), here and after every trip below (rsprox 3455 t102-105, rev 235; rsprox.com d26d02cf88f94aa1a61b1f17e6565043 t1380-1383, rev 243, normal world). Left open it keeps an area's darkness and smoke off the screen.
 
 **Disembarking** (captured at the shipyard's gangplank):
 - the player teleports back ashore;
@@ -278,7 +278,7 @@ The player stays aboard and the boat stays where it is. At sea, the `port` varbi
 **Disembark** at a port's gangplank, from the boat, here about 9 tiles away:
 1. fade out;
 2. next tick: "You disembark at Port Sarim." (spam filter), the boarded and sidepanel varbits cleared, the player moved to the landing, and sound 10754;
-3. the tick after: fade in.
+3. the tick after: fade in, and the tick after that the fade closes. Once (948 t16317) it waited for the castaway's last line, which here is gone before the player is ashore.
 
 The boat stays where it was docked.
 
@@ -363,7 +363,7 @@ Transcript:Junior Jim).
   2. sets the part, with no refund of the old one;
   3. closes 939, clears varp 5190 and varbit 19525, and opens the message box (229) "With the help of some workers, you swap out the hull of your boat." with **no** "Click here to continue", then fades out;
   4. next tick, rebuilds the boat from its new template column and plays sounds 2104 and 2103 (delay 15);
-  5. 4 ticks after the build, fades back in, gives the Construction XP and reopens the message box, now with "Click here to continue". Continuing closes it and the fade overlay.
+  5. 4 ticks after the build, fades back in, gives the Construction XP and reopens the message box, now with "Click here to continue". The fade overlay closes with that box, and not before the second tick.
 - The message names the part: "the hull of", "the keel of" and "the trim of your boat", but "the helm on", "the mast and sails on", "the flag on" and "the brazier on your boat" (rsprox 908, 934, 937, 3461).
 - A new hull or keel leaves the boat undamaged, also a keel that adds no hitpoints; new sails don't (rsprox.com, normal worlds: 7fcb1387b9424ebf9195eef3778122fa, rev 242, t6066, 70 of 80 to 95 of 95; e648697243264f219a2878e7c2640553, rev 242, t17764, 85 to 95 of 95; c397a48a0a214ac1be3a218ffbbd5bb1, rev 243, t541, still 90 of 110). The Wiki dates it to 3 December 2025; the rev 235 recordings above are older and keep the damage (934: 104 of 135 to 149 of 180). The new maximum shows a tick after the build and the hitpoints a tick later (243/920886 t9436-t9438 and seven more builds, rev 241 to 243; rev 235 sent both together). Ours: a lower tier heals too.
 - An unpainted trim follows the hull: the hull swap moves the per-boat trim varbit with it. Lower tiers can be built too (downgrades).

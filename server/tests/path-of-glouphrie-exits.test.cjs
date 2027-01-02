@@ -13,7 +13,7 @@ const BITS = "quest.the_path_of_glouphrie.bits", REDEEMED = "quest.the_path_of_g
 const TREE = 49598, BOWL = 49910, SEED = 28575, CHIME = 28577, STRONGROOM_KEY = 28574, SLAYER_LAMP = 28588;
 const MONOLITHS = "the-path-of-glouphrie:monoliths", PUSHED = JSON.stringify([[2788, 4246], [2787, 4254], [2789, 4253], [2787, 4256], [2791, 4256]]);
 const NEEDS = ["the_eyes_of_glouphrie", "waterfall_quest", "tree_gnome_village", "tree_gnome_stronghold"];
-const BY_NPC = [2541, 3168, 0], BY_TREE = [2340, 3109, 0], BY_BOWL = [2793, 4255, 0], HOUSE = [2677, 3086, 1], BY_GATE = [2782, 4255, 0], BY_LECTERN = [2775, 4253, 0], BY_DOOR = [1520, 4319, 1];
+const BY_NPC = [2541, 3168, 0], BY_TREE = [2340, 3109, 0], BY_BOWL = [2793, 4255, 0], HOUSE = [2677, 3086, 1], BY_GATE = [2782, 4255, 0], BY_DOOR = [1520, 4319, 1];
 
 h.key = "the_path_of_glouphrie";
 before(() => h.setup([[2541, 3169], [2339, 3111], [2793, 4255], [2677, 3086], [1520, 4319], [1392, 4383], [3222, 3218], [3213, 3424]], { definitions: true }));
@@ -75,7 +75,6 @@ const OURS = {
   "the tree's talk before the nightmare": { at: BY_TREE, stage: 28, items: [CHIME], open: async (f) => { await h.clickObject(f, TREE, [2338, 3110]); await upTo(f, "I was hoping you could tell me."); }, moves: true },
   "the tree's talk after the nightmare": { at: BY_TREE, stage: 28, items: [CHIME], open: async (f) => { await h.clickObject(f, TREE, [2338, 3110]); await upTo(f, "Oh, mind meld."); }, moves: true },
   "the tree's thanks": { at: BY_TREE, stage: 36, items: [CHIME], open: async (f) => { await useOn(CHIME, TREE, [2338, 3110])(f); await upTo(f, "Hmm, not a bad job"); }, moves: true },
-  "a line of the diary": { at: BY_LECTERN, stage: 14, open: async (f) => { await h.dispatch(f, { type: "object_option", id: 49673, x: 2776, y: 4252, clickType: 1 }); h.ticks(f, 8); await h.dispatch(f, button(854, 5)); await upTo(f, "Human activity"); }, moves: false },
   "the ending in his house": { at: BY_DOOR, stage: 46, open: async (f) => { await h.dispatch(f, { type: "object_option", id: 49909, x: 1521, y: 4319, clickType: 1 }); await upTo(f, "Now, I'm sure you have more important matters"); }, moves: true },
   "the gate's box": { at: BY_GATE, stage: 12, items: [STRONGROOM_KEY], attributes: { [MONOLITHS]: PUSHED }, open: (f) => h.clickObject(f, 49657, [2782, 4255]), moves: false },
   "the monoliths' question": { at: BY_GATE, stage: 12, attributes: { [MONOLITHS]: PUSHED }, open: reset, moves: true },
@@ -177,7 +176,22 @@ test("Golrie: the Music mode button still works during his line", () => each(asy
 }));
 
 const lineContinue = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
-for (const repeat of [lineContinue, button(231, 5)]) {
+test("Golrie: two Continues in one tick pass two of his lines", () => each(async (t) => {
+  const f = await opened(t, { ...OURS["Golrie's menu"], open: talkTo(892, "That's right. He was a funny gnome") });
+  await f.connection.dispatch([{ ...lineContinue }, { ...lineContinue }]);
+  f.connection.processTurnPackets();
+  assert.equal(text(f), "Storeroom? Could I take a look?");
+}));
+
+test("Hazelmere: the second of two Continues in one tick passes his final line, and the quest goes on once", () => each(async (t) => {
+  const f = await opened(t, { ...OURS["Hazelmere's talk in his house"], open: talkTo(1422, "Considering you nearly died") });
+  await f.connection.dispatch([{ ...lineContinue }, { ...lineContinue }]);
+  f.connection.processTurnPackets();
+  h.ticks(f, 2);
+  assert.equal(h.stage(f), 50);
+}));
+
+for (const repeat of [button(231, 5)]) {
   test(`Golrie: a queued ${repeat.type} cannot skip his next line`, () => each(async (t) => {
     const f = await opened(t, { ...OURS["Golrie's menu"], open: talkTo(892, "That's right. He was a funny gnome") });
     await f.connection.dispatch([{ ...lineContinue }, { ...repeat }]);

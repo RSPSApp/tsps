@@ -1,0 +1,103 @@
+{
+  "item": "World, NPCs & transport/Boats & Sailing routes",
+  "note": "2027-01-01, branch fix/followups-2027-01-01: a trip over a gangplank or to and from the shipyard closes its fade a tick after the screen is back, as live does (rsprox 3455 t102-105, rev 235; rsprox.com d26d02cf88f94aa1a61b1f17e6565043 t1380-1383, rev 243, normal world). It stayed mounted for the rest of the session and kept the darkness and the smoke of every area off the screen. The same for the gemstone crab's caves, the Doors of Dinh, Tempoross's boats, the Fortis Colosseum, the Doom of Mokhaiotl, Zulrah's shrine, a shipyard swap, a crew's recruiting, Charles's lectures and Yama's league exit, at the recorded tick or with the message box; the Colosseum's, the Doom's and Yama's ticks come from Leagues VI recordings. Some other trips still leave theirs open (listed under uncovered). Verified by server/tests/trip-fade-closes.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/trip-fade-closes.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "trip-fade-closes",
+        "name": "A trip over a gangplank, to the shipyard or by conversation closes its fade",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "3455",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-19",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Over a gangplank: out t102, in t104, closed t105; the same at t310-313 and t589-592."
+            ],
+            "excerptRef": "https://rsprox.net/download/3455"
+          },
+          {
+            "id": "948",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-12-01",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Gangplank trips close a tick after the fade in, but t16317, which waits for a castaway's last line. Charles's lecture: the fade closes with the conversation (t21290-21405)."
+            ],
+            "excerptRef": "https://rsprox.net/download/948"
+          },
+          {
+            "id": "3461",
+            "visibility": "public",
+            "revision": 235,
+            "captureDate": "2025-11-19",
+            "worldActivity": "normal world 367",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Gangplank trips close a tick after the fade in. A boat swapped at the shipyard (t2335-2337, t2869-2873) and a crew member recruited (t8741-8743): the fade closes with the message box, two ticks after the fade in at the earliest."
+            ],
+            "excerptRef": "https://rsprox.net/download/3461"
+          },
+          {
+            "id": "rsprox.com:d26d02cf88f94aa1a61b1f17e6565043",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 563",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Boarding: out t1380, in t1382, closed t1383."
+            ]
+          },
+          {
+            "id": "rsprox.com:6f2d023600734880a699d8888b341693",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 489",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Boarding: out t26010, in t26012, closed t26013."
+            ]
+          },
+          {
+            "id": "rsprox.com:aa14f7f9df924c9895512ea89f0d51f3",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-12",
+            "worldActivity": "normal world 342",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Boarding: out t16512, in t16514, closed t16515."
+            ]
+          },
+          {
+            "id": "rsprox.com:5821fc6772a14121b93ddb0fe2b9ac10",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-12",
+            "worldActivity": "normal world 597",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "A boat swapped at the shipyard: in t623, the box and the fade closed t626."
+            ]
+          }
+        ],
+        "notes": "A trip closes its own fade once the screen is back; the other trips named in the note have notes of their own.",
+        "uncovered": [
+          "A trip refused in the dark, a player moved, dead or logged out during the fade, and a next fade over it: no public recording.",
+          "Fades that still stay open, no public recording of their close found: Nex's frozen door, Echo Cerberus's failed entries, the Sailing bank-cargo crew, Defender of Varrock on leaving the invaded palace or dying on the way, the return in Black Knights' Fortress and three in Below Ice Mountain."
+        ]
+      }
+    ]
+  }
+}

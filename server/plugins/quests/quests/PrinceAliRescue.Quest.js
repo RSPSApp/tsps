@@ -3,6 +3,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const { ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, Location, GameObject, Animation, Skill, Task, TaskManager, StatementDialogue, Item } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { journalLines } = require("../princealirescue/Journal.PrinceAliRescue");
+  const { createExchanges } = require("../princealirescue/Exchange.PrinceAliRescue");
 
   const VARP_PRINCE_ALI_RESCUE = 273;
   const STAGE_STARTED = 10;
@@ -75,8 +76,12 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const SKIN_PASTE_ITEM_ID = ItemIdentifiers.PASTE;
 
   const KEY_REPLACEMENT_COST = 15;
+  /** With each of Joe's two item boxes (f5089c30 t3535, 46bc97e1 t21859 and t21875, 04a1ebe9 t9240 and t9261). */
+  const BEER_SOUND_ID = 2401;
   /** human_furnace: played as Smelt makes the key (rev 242 capture). */
   const FURNACE_ANIMATION_ID = 899;
+  /** With the animation, for Smelt (f5089c30 t3437) and for Use (011907e1 t1069, 02f343d4 t1238). */
+  const FURNACE_SOUND_ID = 2725;
 
   /** Quest transcript step ids whose action we execute. */
   const LEELA_GIVES_KEY = "NVdPNU";
@@ -88,6 +93,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   const NED_GIVES_WIG_TEXT = "Ned gives you a pretty good wig.";
   const AGGIE_TAKES_INGREDIENTS = "NxwQUL";
   const AGGIE_GIVES_PASTE = "pJjbEz";
+  const KELI_SHOWS_KEY = "y-zvZE";
   const KELI_TAKES_IMPRINT = "yhHGpM";
   const KELI_TIED_UP = "aw4xu7";
   const JOE_TAKES_ONE_BEER = "TDhBVe";
@@ -101,8 +107,7 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   let quest;
   const accepted = new WeakSet();
   const pastePending = new WeakSet();
-  const tying = new WeakSet();
-  const escaping = new WeakSet();
+  const { exchange, cancel: cancelExchange } = createExchanges({ Task, TaskManager, stageOf: (player) => quest.getStage(player) });
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const waterItem = (player) =>
@@ -401,6 +406,12 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(menu));
   }
 
+  function leave({ player }) {
+    cancelExchange(player);
+    pastePending.delete(player);
+    accepted.delete(player);
+  }
+
   function later(player, ticks, action) {
     const task = new Task(ticks, player, false);
     task.execute = () => { task.stop(); if (player.isRegistered?.() !== false) action(); };
@@ -436,10 +447,23 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     }
 
     if (stepId === LEELA_GIVES_REPLACEMENT_KEY) {
-      if (held(player, COINS_ITEM_ID, KEY_REPLACEMENT_COST) && !held(player, BRONZE_KEY_ITEM_ID)) {
-        player.getInventory().deleteNumber(COINS_ITEM_ID, KEY_REPLACEMENT_COST);
-        player.getInventory().adds(BRONZE_KEY_ITEM_ID, 1);
+      const inventory = player.getInventory();
+      const stage = quest.getStage(player);
+      if (stage < STAGE_KEY_CLAIMED || stage >= STAGE_PRINCE_SAVED || held(player, BRONZE_KEY_ITEM_ID)
+        || !held(player, COINS_ITEM_ID, KEY_REPLACEMENT_COST)) {
+        event.handled = true;
+        event.end = true;
+        return;
       }
+      // Spending the last 15 coins frees a slot even in a full pack.
+      if (inventory.isFull() && inventory.getAmount(COINS_ITEM_ID) > KEY_REPLACEMENT_COST) {
+        player.sendMessage("You need a free inventory space for the key.");
+        event.handled = true;
+        event.end = true;
+        return;
+      }
+      inventory.deleteNumber(COINS_ITEM_ID, KEY_REPLACEMENT_COST);
+      inventory.adds(BRONZE_KEY_ITEM_ID, 1);
       event.box = { statement: true };
       event.end = false;
       return;
@@ -471,10 +495,15 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     }
 
     if (npcId === NED_NPC_ID && event.text === NED_GIVES_WIG_TEXT) {
-      if (!held(player, BALL_OF_WOOL_ITEM_ID, 3)) return;
+      if (!held(player, BALL_OF_WOOL_ITEM_ID, 3) || !nedVariant(player, quest.getStage(player))) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
       player.getInventory().deleteNumber(BALL_OF_WOOL_ITEM_ID, 3);
       player.getInventory().adds(GREY_WIG_ITEM_ID, 1);
-      event.box = { statement: true };
+      // f5089c30 t3121: the grey wig beside Ned's message.
+      event.box = { items: [GREY_WIG_ITEM_ID] };
       event.end = false;
       return;
     }
@@ -495,11 +524,26 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       return;
     }
 
-    if (stepId === KELI_TAKES_IMPRINT) {
-      if (!held(player, SOFT_CLAY_ITEM_ID)) return;
+    // Keli only shows the original (f5089c30 t3359). The player
+    // receives the print at t3375, after asking to touch the key.
+    if (stepId === KELI_SHOWS_KEY && LADY_KELI_NPC_IDS.has(npcId)) {
+      event.box = { items: [BRONZE_KEY_ITEM_ID] };
+      event.end = false;
+      return;
+    }
+
+    if (stepId === KELI_TAKES_IMPRINT && LADY_KELI_NPC_IDS.has(npcId)) {
+      const stage = quest.getStage(player);
+      if (stage < STAGE_SPOKEN_TO_OSMAN || stage >= STAGE_GUARD_DRUNK
+        || !held(player, SOFT_CLAY_ITEM_ID) || held(player, KEY_PRINT_ITEM_ID)) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
       player.getInventory().deleteNumber(SOFT_CLAY_ITEM_ID, 1);
       player.getInventory().adds(KEY_PRINT_ITEM_ID, 1);
-      event.box = { statement: true };
+      event.text = event.text?.replace("using your", "using<br>your");
+      event.box = { items: [KEY_PRINT_ITEM_ID] };
       event.end = false;
       return;
     }
@@ -510,7 +554,15 @@ module.exports = function registerPrinceAliRescueQuest(api) {
       return;
     }
 
-    if (stepId === JOE_TAKES_ONE_BEER) {
+    // f5089c30 t3535 and t3557: one beer beside the first
+    // handover, then one on either side of the second.
+    if (stepId === JOE_TAKES_ONE_BEER && JOE_NPC_IDS.has(npcId)) {
+      const stage = quest.getStage(player);
+      if (stage !== STAGE_PREPARATION_COMPLETE && stage !== STAGE_FIRST_BEER) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
       if (!held(player, BEER_ITEM_ID)) {
         player.sendMessage("It seems you don't have any beer.");
         event.handled = true;
@@ -518,34 +570,40 @@ module.exports = function registerPrinceAliRescueQuest(api) {
         return;
       }
       player.getInventory().deleteNumber(BEER_ITEM_ID, 1);
-      if (quest.getStage(player) === STAGE_PREPARATION_COMPLETE) quest.setStage(player, STAGE_FIRST_BEER);
-      event.box = { statement: true };
+      if (stage === STAGE_PREPARATION_COMPLETE) quest.setStage(player, STAGE_FIRST_BEER);
+      player.getPacketSender().sendSound(BEER_SOUND_ID, 1, 0);
+      event.box = { items: [BEER_ITEM_ID] };
       event.end = false;
       return;
     }
 
-    if (stepId === JOE_TAKES_TWO_BEERS) {
-      if (!held(player, BEER_ITEM_ID, 2)) return;
+    if (stepId === JOE_TAKES_TWO_BEERS && JOE_NPC_IDS.has(npcId)) {
+      if (quest.getStage(player) !== STAGE_FIRST_BEER || !held(player, BEER_ITEM_ID, 2)) {
+        event.handled = true;
+        event.end = true;
+        return;
+      }
       player.getInventory().deleteNumber(BEER_ITEM_ID, 2);
       quest.setStage(player, STAGE_GUARD_DRUNK);
-      event.box = { statement: true };
+      event.text = event.text?.replace("a sip of one", "a sip<br>of one");
+      player.getPacketSender().sendSound(BEER_SOUND_ID, 1, 0);
+      event.box = { items: [BEER_ITEM_ID, BEER_ITEM_ID] };
       event.end = false;
       return;
     }
 
+    // The statement comes first; the disguise and the stage follow three ticks later (f5089c30 3616-3619).
     if (stepId === PRINCE_ESCAPES) {
       if (quest.getStage(player) !== STAGE_KELI_TIED) return;
       if (!held(player, BRONZE_KEY_ITEM_ID) || !hasDisguise(player)) return;
-      if (escaping.has(player)) { event.handled = true; return; }
-      escaping.add(player);
-      later(player, 3, () => {
-        escaping.delete(player);
-        if (quest.getStage(player) !== STAGE_KELI_TIED || !hasDisguise(player)) return;
-        player.getInventory().deleteNumber(BLONDE_WIG_ITEM_ID, 1);
-        player.getInventory().deleteNumber(PINK_SKIRT_ITEM_ID, 1);
-        player.getInventory().deleteNumber(SKIN_PASTE_ITEM_ID, 1);
+      const disguise = [BLONDE_WIG_ITEM_ID, PINK_SKIRT_ITEM_ID, SKIN_PASTE_ITEM_ID];
+      if (!exchange(player, 3, [...disguise, BRONZE_KEY_ITEM_ID], inventory => {
+        for (const id of disguise) inventory.deleteNumber(id, 1);
         quest.setStage(player, STAGE_PRINCE_SAVED);
-      });
+      })) {
+        event.handled = true;
+        return;
+      }
       event.box = { statement: true };
       event.end = false;
       return;
@@ -633,49 +691,51 @@ module.exports = function registerPrinceAliRescueQuest(api) {
     }
   }
 
+  /** The rope and the stage follow the statement by three ticks (f5089c30 3583-3586). */
   function tieKeli(player, slot) {
-    if (quest.getStage(player) !== STAGE_GUARD_DRUNK || !held(player, ROPE_ITEM_ID) || tying.has(player)) return false;
-    // Using a rope selects a particular item. The dialogue route has no selection.
-    const selected = slot === undefined ? undefined : player.getInventory().get(slot);
-    if (slot !== undefined && selected?.getId() !== ROPE_ITEM_ID) return false;
-    tying.add(player);
-    later(player, 3, () => {
-      tying.delete(player);
-      if (quest.getStage(player) !== STAGE_GUARD_DRUNK || !held(player, ROPE_ITEM_ID)) return;
-      const inventory = player.getInventory();
-      if (slot === undefined) {
-        inventory.deleteNumber(ROPE_ITEM_ID, 1);
-      } else {
-        if (inventory.get(slot) !== selected || selected.getId() !== ROPE_ITEM_ID || selected.getAmount() <= 0) return;
-        inventory.deleteAtSlot(slot, 1);
-      }
+    if (quest.getStage(player) !== STAGE_GUARD_DRUNK) return false;
+    return exchange(player, 3, [ROPE_ITEM_ID], inventory => {
+      if (slot === undefined) inventory.deleteNumber(ROPE_ITEM_ID, 1);
+      else inventory.deleteAtSlot(slot, 1);
       quest.setStage(player, STAGE_KELI_TIED);
-    });
-    return true;
+    }, slot);
   }
 
   const isFurnace = (definition) => String(definition?.getName?.() ?? "").toLowerCase().includes("furnace");
 
-  /** Live: the furnace animation, then the key and 2 Crafting XP a tick later; no prompt or message. */
-  function createKey(player) {
-    player.performAnimation(new Animation(FURNACE_ANIMATION_ID));
-    later(player, 1, () => {
-      if (!held(player, KEY_PRINT_ITEM_ID) || !held(player, BRONZE_BAR_ITEM_ID)) return;
-      player.getInventory().deleteNumber(KEY_PRINT_ITEM_ID, 1);
-      player.getInventory().deleteNumber(BRONZE_BAR_ITEM_ID, 1);
-      player.getInventory().adds(BRONZE_KEY_ITEM_ID, 1);
+  /** Live: the furnace animation, then the key and 2 Crafting XP a tick later, without a message. */
+  function createKey(player, slotNow) {
+    const started = exchange(player, 1, [KEY_PRINT_ITEM_ID, BRONZE_BAR_ITEM_ID], inventory => {
+      if (!slotNow) inventory.deleteNumber(KEY_PRINT_ITEM_ID, 1);
+      else inventory.deleteAtSlot(slotNow(), 1);
+      inventory.deleteNumber(BRONZE_BAR_ITEM_ID, 1);
+      inventory.adds(BRONZE_KEY_ITEM_ID, 1);
       player.getSkillManager().addExperiences(Skill.CRAFTING, 2);
-    });
+    }, slotNow);
+    if (!started) return;
+    player.performAnimation(new Animation(FURNACE_ANIMATION_ID));
+    player.getPacketSender().sendSound(FURNACE_SOUND_ID, 1, 0);
   }
 
-  /** A key print used on a furnace makes the key while it is still needed, as Smelt does below. */
+  /**
+   * A key print used on a furnace makes the key while it is still needed. Live asks first (rsprox.com
+   * 011907e123d7459d82d33f4e76907333 t1063, 02f343d46534479c9c5e0da30d1b49c3 t1232); Smelt, below, does not.
+   */
   function makeKey(event) {
     if (event.itemId !== KEY_PRINT_ITEM_ID || !isFurnace(event.definition ?? event.object?.getDefinition?.())) return;
     const stage = quest.getStage(event.player);
     if (!held(event.player, KEY_PRINT_ITEM_ID) || stage < STAGE_SPOKEN_TO_OSMAN || stage >= STAGE_PRINCE_SAVED) return;
     event.handled = true;
     if (!held(event.player, BRONZE_BAR_ITEM_ID)) { event.player.sendMessage("You need a bronze bar to make the key."); return; }
-    createKey(event.player);
+    // The walk-to check compares ids. The print used can have gone, or changed places with another, on the way.
+    if (event.item && !event.player.getInventory().getItems().includes(event.item)) return;
+    const { player, item } = event;
+    api.sendMultiChatboxPrompt(player, "Create a key using the key print?", "Yes", () => {
+      // The print may be dragged to another slot while the question is up, and while the furnace works.
+      const slotNow = item ? () => player.getInventory().getItems().indexOf(item) : undefined;
+      if (slotNow?.() === -1 || quest.getStage(player) !== stage) return;
+      createKey(player, slotNow);
+    }, "No", () => {});
   }
 
   /**
@@ -754,9 +814,12 @@ module.exports = function registerPrinceAliRescueQuest(api) {
   /** A quest reset (::quest, stage 0) forgets Leela's first visit, so a restart hears the plan again. */
   function handleStageChanged(event) {
     if (event?.key !== "prince_ali_rescue" || !event.player) return;
+    cancelExchange(event.player);
     if ((event.stage | 0) === 0) event.player.setAttribute(LEELA_MET_ATTRIBUTE, false);
   }
 
+  api.onPlayerDisconnect?.(leave);
+  api.onPlayerLogout?.(leave);
   api.persistAttribute(LEELA_MET_ATTRIBUTE, false);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);

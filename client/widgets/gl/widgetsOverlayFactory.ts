@@ -9,12 +9,13 @@ import type { NpcModelLoader } from "../../rs/config/npctype/NpcModelLoader";
 import { ChatheadFactory } from "../../render/ChatheadFactory";
 import { PlayerChatheadFactory } from "../../render/PlayerChatheadFactory";
 import { WIDGET_MODEL_TYPE_LOC, WIDGET_MODEL_TYPE_NPC, widgetLocModel } from "../../render/render/init/widgetLocModel";
-import { ItemIconRenderer } from "../../ui/item/ItemIconRenderer";
+import { itemIconSource } from "../../ui/item/itemIconSource";
 import { WidgetsOverlay, WidgetsContext } from "../../ui/devoverlay/WidgetsOverlay";
 import { Model2DRenderer } from "../../ui/model/Model2DRenderer";
 import { layoutWidgets } from "../../widgets/layout/WidgetLayout";
 import { prepareViewportFittedRoots } from "../../widgets/layout/fitWidgetToBounds";
 import { WidgetManager } from "../../widgets/WidgetManager";
+import { isPlayerModelWidget } from "./widgetsGl/playerPose";
 import { createSharedFontLoader } from "./sharedFontLoader";
 
 export interface WidgetsOverlayRenderMetrics {
@@ -75,21 +76,10 @@ function fitPortraitParams(model: any, params: any): any {
 export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
     try {
                         // Get required loaders from OsrsClient
-                        const objLoader = host.osrsClient.objTypeLoader;
                         const modelLoader = host.osrsClient.modelLoader;
                         const textureLoader = host.osrsClient.textureLoader;
                         const idkLoader = host.osrsClient.idkTypeLoader;
 
-                        // Create item icon renderer if we have the necessary loaders
-                        // Will be reinitialized in initOverlays() if not available now
-                        if (objLoader && modelLoader && textureLoader && !host.itemIconRenderer) {
-                            host.itemIconRenderer = new ItemIconRenderer(
-                                objLoader,
-                                modelLoader,
-                                textureLoader,
-                                host.osrsClient.cacheSystem,
-                            );
-                        }
                         if (modelLoader && textureLoader && idkLoader) {
                             host.playerChatheadFactory = new PlayerChatheadFactory(
                                 modelLoader,
@@ -251,32 +241,15 @@ export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
                                         width?: number,
                                         height?: number,
                                     ) => {
-                                        // Use ItemIconRenderer to render item icons. Create it lazily:
-                                        // loaders can become ready after the overlay is built (WebGPU
-                                        // builds it in initCache; WebGL used to re-create it in initOverlays).
-                                        if (
-                                            !host.itemIconRenderer &&
-                                            host.osrsClient.objTypeLoader &&
-                                            host.osrsClient.modelLoader &&
-                                            host.osrsClient.textureLoader
-                                        ) {
-                                            host.itemIconRenderer = new ItemIconRenderer(
-                                                host.osrsClient.objTypeLoader,
-                                                host.osrsClient.modelLoader,
-                                                host.osrsClient.textureLoader,
-                                                host.osrsClient.cacheSystem,
-                                            );
-                                        }
-                                        if (host.itemIconRenderer) {
-                                            return host.itemIconRenderer.renderToCanvas(itemId, qty ?? 1, {
-                                                outline,
-                                                shadow,
-                                                quantityMode,
-                                                width,
-                                                height,
-                                            });
-                                        }
-                                        return undefined;
+                                        // Made lazily: loaders can become ready after the overlay is built
+                                        // (WebGPU builds it in initCache; WebGL used to re-create it in initOverlays).
+                                        return itemIconSource(host)?.renderToCanvas(itemId, qty ?? 1, {
+                                            outline,
+                                            shadow,
+                                            quantityMode,
+                                            width,
+                                            height,
+                                        });
                                     },
                             getObjLoader: () => {
                                 // Return the object loader from OsrsClient
@@ -296,11 +269,7 @@ export function createWidgetsOverlay(host: WidgetsOverlayHost): WidgetsOverlay {
                                     }
 
                                     if (params.widget) {
-                                        const isPlayerModelWidget =
-                                            ((params.widget.contentType ?? 0) | 0) === 328 ||
-                                            ((params.widget.modelType ?? 0) | 0) === 7 ||
-                                            (params.widget as any).isPlayerModel === true;
-                                        if (isPlayerModelWidget) {
+                                        if (isPlayerModelWidget(params.widget)) {
                                             const haveLoaders =
                                                 host.osrsClient.modelLoader &&
                                                 host.osrsClient.textureLoader &&

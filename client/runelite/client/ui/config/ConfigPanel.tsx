@@ -8,6 +8,7 @@ import {
 import { parseConfigValue } from "@runelite/client/config/ConfigManager";
 import { FontType } from "@runelite/client/config/FontType";
 import { Keybind, keybindLike } from "@runelite/client/config/Keybind";
+import { Notification } from "@runelite/client/config/Notification";
 import type { ConfigManager } from "@runelite/client/config/ConfigManager";
 import { runeliteImage } from "../runeliteImages";
 
@@ -165,11 +166,11 @@ function ConfigField({
         );
     }
 
-    if (typeof item.default === "boolean") {
+    if (typeof item.default === "boolean" || item.default instanceof Notification) {
         return row(
             <input
                 type="checkbox"
-                checked={value === true}
+                checked={value === true || value === Notification.ON}
                 disabled={disabled}
                 onChange={(event) => update(event.target.checked)}
             />,

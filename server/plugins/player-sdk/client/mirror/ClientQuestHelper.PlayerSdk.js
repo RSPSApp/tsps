@@ -6,6 +6,26 @@
 // error. Large replies come in chunks (Chunks.QuestHelper.js, the client's ChunkedPluginMessages); they are put back together here as
 // the client's panel does. Nothing else is read: no server object, only the bytes the client was sent.
 
+// A local guide is the SDK run’s own notebook. Keep only its latest screen, separate from
+// incoming packets so it cannot look like an acknowledgement for a different session.
+const localScreens = new WeakMap();
+function remember(sdk, result) {
+  if (result) localScreens.set(sdk, { result });
+  else localScreens.delete(sdk);
+}
+function recordChoice(sdk, text) {
+  const screen = localScreens.get(sdk);
+  if (screen && text) screen.choice = text.replace(/<[^>]*>/g, "");
+}
+function localScreen(sdk) {
+  const result = localScreens.get(sdk)?.result;
+  if (!result) return null;
+  const {guides,sourceCommit} = require("../../../quests/questhelper/native/Guide");
+  const progress = new Map(result.questProgress.map(row => [row.questKey, row]));
+  const quests = guides.map(({requiredVarbits, ...guide}) => ({...guide, ...progress.get(guide.questKey)}));
+  return structuredClone({ catalog: {protocol:1, sourceCommit, quests, diagnostics:[]}, result, results:[result], error:null });
+}
+
 const CHANNEL = "quest-helper";
 const MAX_RESULTS = 8;
 
@@ -56,4 +76,4 @@ function accept(state, payload, tick = 0) {
   return true;
 }
 
-module.exports = { CHANNEL, newQuestHelper, accept, decode };
+module.exports = { localScreen, remember, recordChoice, lastChoice: sdk => localScreens.get(sdk)?.choice, CHANNEL, newQuestHelper, accept, decode };

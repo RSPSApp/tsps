@@ -1,5 +1,5 @@
 "use strict";
-// Quest Helper and RuneLite: building them, keeping them in step with updates, and playing with RuneLite.
+// RuneLite: building the gateway and keeping it in step with updates, and playing with RuneLite.
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
@@ -22,9 +22,6 @@ async function run(root, file, args, { env, log, failure }) {
   if (code !== 0) throw new PlayerError(failure, { fix: "Check your internet connection, then run Setup again.", logFile });
 }
 
-const buildQuestHelper = root => run(root, process.execPath, ["scripts/quest-helper-bridge-setup.mjs"],
-  { env: toolEnv(root, { java: 21 }), log: "quest-helper.log", failure: "Quest Helper didn't build." });
-
 /** Gradle's own launcher program, not gradlew.bat: a .bat needs a shell, which breaks on odd folder names. */
 function buildGateway(root) {
   const env = toolEnv(root, { java: 17 });
@@ -33,17 +30,11 @@ function buildGateway(root) {
 }
 
 const EXTRAS = {
-  questHelper: { name: "Quest Helper", tree: "bridgeTree", folder: "tools/quest-helper-bridge" },
   runelite: { name: "RuneLite", tree: "gatewayTree", folder: "runelite-gateway" },
 };
 /** Which version of an extra's source this checkout has. Null for a ZIP that isn't connected yet. */
 const treeOf = (root, key) => isClone(root) ? gitIn(root).text("rev-parse", `HEAD:${EXTRAS[key].folder}`) : null;
 const record = (root, key) => writeInstall(root, { [EXTRAS[key].tree]: treeOf(root, key) });
-
-async function addQuestHelper(root) {
-  await buildQuestHelper(root);
-  record(root, "questHelper");
-}
 
 async function addRunelite(root) {
   await buildGateway(root);
@@ -58,7 +49,7 @@ async function addRunelite(root) {
 }
 
 /** After an update: rebuilds the added extras whose source changed. A repair names the ones to build `again`. One that fails keeps its old build. */
-async function refreshExtras(root, { again = [], build = { questHelper: buildQuestHelper, runelite: buildGateway } } = {}) {
+async function refreshExtras(root, { again = [], build = { runelite: buildGateway } } = {}) {
   const notes = [];
   for (const [key, { name, tree }] of Object.entries(EXTRAS)) {
     const installed = readInstall(root);
@@ -100,4 +91,4 @@ async function playRunelite(root) {
   console.log("(Tested with RSProx 1.0.6. If yours is older and doesn't connect, open it once so it updates itself.)");
 }
 
-module.exports = { addQuestHelper, addRunelite, refreshExtras, playRunelite };
+module.exports = { addRunelite, refreshExtras, playRunelite };

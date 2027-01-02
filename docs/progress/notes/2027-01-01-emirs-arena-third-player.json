@@ -1,0 +1,47 @@
+{
+  "item": "Minigames/Emir's Arena (Duel Arena)",
+  "note": "2027-01-01, branch fix/emirs-arena-third-player-loadouts: the two limitations left by 2027-01-01-emirs-arena-busy-players.json. (1) An old unranked challenge that a third player answers while the challenger shares load-outs with somebody else no longer closes that window for both: the one who answers hears \"That player is currently busy.\" and the challenge can be answered once the load-outs are closed, until it runs out. Somebody whose own shared load-outs opened while they walked up hears \"You cannot do that right now.\" Load-outs on a player who shares theirs with another gives the busy line; it said nothing. (2) Picking either kind of duel after the target's fight has begun gives the busy line; it said nothing. With this, a third player's challenge, trade request or load-outs option, new or as an answer, ends none of these for two others: the invitation, a duel's screens (unranked and Legacy), shared load-outs or an open trade. During a fight the two are out of sight on an arena of their own. Inferred: no public recording of an unranked challenge, of its screen, of load-out sharing or of a challenge to somebody who is busy was found on rsprox.com or rsprox.net (rsprox.net 1591-1604 have Legacy Duel challenges, each between two players who are free), so both lines are ones this server already used. Left open: on normal worlds live has \"Trade with\" as the fourth player option, where this server has Load-outs (docs/emirs-arena.md). Verified by server/tests/emirs-arena-challenge.test.cjs: decoded client packets, three players, two login orders. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/minigames/duelarena/UnrankedDuel.DuelArena.js",
+    "server/plugins/minigames/duelarena/Loadouts.DuelArena.js",
+    "server/plugins/minigames/DuelArena.plugin.js",
+    "server/tests/emirs-arena-challenge.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "entry-lobby-and-matchmaking-rules",
+        "state": "rsprox-partial",
+        "rsprox": [
+          {
+            "id": "rsprox.com:82ff82a5edc74a4eadcdd4629179d92a",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-03",
+            "worldActivity": "normal world 359",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Player option 1 reads \"Challenge\" on entering the Arena (t2316) and is empty on leaving it (t2323)."
+            ]
+          },
+          {
+            "id": "rsprox.com:b5d86f7de4cb48b5b2da602037b4677b",
+            "visibility": "public",
+            "revision": 242,
+            "captureDate": "2026-11-04",
+            "worldActivity": "normal world 395",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Player option 1 reads \"Challenge\" on entering the Arena (t5351) and is empty on leaving it (t5361)."
+            ]
+          }
+        ],
+        "notes": "Two short visits; neither shows a challenge.",
+        "uncovered": [
+          "What is said when a player who is fighting, sharing load-outs or trading is challenged, or asked to share load-outs: no public recording found.",
+          "Live sends \"Trade with\" as player option 4 on normal worlds (82ff82a5edc74a4eadcdd4629179d92a t2317, b5d86f7de4cb48b5b2da602037b4677b t5352); this server has it as option 2 and Load-outs as option 4."
+        ]
+      }
+    ]
+  }
+}

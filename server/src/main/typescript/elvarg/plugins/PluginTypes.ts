@@ -101,6 +101,7 @@ export type PluginSocialPacketEvent = {
 };
 
 export interface PluginServerLifecycleEvent {
+  waitUntil?: (work: Promise<unknown>) => void;
   timestamp: number;
 }
 
@@ -2001,6 +2002,8 @@ export interface PluginCoreApi {
   CreationMenu: any;
   PlayerRights: any;
   PlayerRanks: any;
+  /** Password rules, hashing and the random password of a reset. */
+  PasswordUtil: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;
@@ -2015,6 +2018,9 @@ export interface PluginCoreApi {
   releasePlayerControl: (player: any) => boolean;
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
+  /** Records what a client watching the player would be sent, until stopped (net/ClientRecorder.ts). */
+  recordClient: typeof import("../net/ClientRecorder").recordClient;
+  recordArea: typeof import("../net/ClientRecorder").recordArea;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
   /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
   attachBotInput: (player: any) => boolean;

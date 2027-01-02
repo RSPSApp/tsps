@@ -58,7 +58,8 @@ The plugin follows the recorded route. The tests
   (722). The scene leaves area music and recent quest updates to the existing systems.
 - **inferred** A death, teleport, disconnect, shutdown, displacement or replacement window interrupts
   the holiday without advancing it. Bob can tell the story again. We have no public recording of
-  an interruption. The tests cover shutdown even when the server stays online.
+  an interruption. The tests cover shutdown even when the server stays online. A save made inside
+  one of the scene's copies and then a crash bring the player back outside Unferth's house.
 - **checked against the recordings** The start line and message, Hild's enchantment, Reldo's reading,
   Unferth's hair, the chatheads and line breaks, the scroll, the present and its lamps.
 - **ours** What cuts a talk short (a death, a move, a teleport, a logout, a window): the talk is over

@@ -1,3 +1,4 @@
+import { cp1252Byte } from "../../common/cp1252";
 import { CacheIndex } from "../cache/CacheIndex";
 import { CacheSystem } from "../cache/CacheSystem";
 import { IndexType } from "../cache/IndexType";
@@ -267,7 +268,7 @@ export class BitmapFont {
         let w = 0;
         let prev = -1;
         for (let i = 0; i < text.length; i++) {
-            let ch = text.charCodeAt(i) & 0xff;
+            let ch = cp1252Byte(text.charCodeAt(i));
             if (ch === 160) ch = 32;
             w += this.advances[ch] || this.widths[ch] || 0;
             if (this.kerning && prev !== -1) {
@@ -503,7 +504,7 @@ export class BitmapFont {
                 // Skip characters inside a tag until we hit the closing '>'
                 if (tagStart !== -1) continue;
 
-                let code = text.charCodeAt(i) & 0xff;
+                let code = cp1252Byte(text.charCodeAt(i));
                 if (code === 160) code = 32;
                 if (this.kerning && prev !== -1) {
                     penX += this.kerning[(prev << 8) + code] || 0;
@@ -584,7 +585,7 @@ export class BitmapFont {
         }
 
         for (let i = 0; i < text.length; i++) {
-            let ch = text.charCodeAt(i) & 0xff;
+            let ch = cp1252Byte(text.charCodeAt(i));
             if (ch === 160) ch = 32;
             if (this.kerning && prev !== -1) penX += this.kerning[(prev << 8) + ch] || 0;
 

@@ -29,8 +29,13 @@ Checked in game over the agent MCP: the first hit landed the tick after the use,
 (25 then 14 of 60; 13 then 7 of 150), a hit landing inside the 8 ticks did 0 and the first one after did damage,
 and the next normal swing came 4 ticks after the special (the cache gives the weapon speed 5).
 
+## Where it can be used
+
+Daimon's Crater, Castle Wars, Clan Wars, Soul Wars, the Fight Pit and the combat rings (Wiki, [Vesta's spear
+(bh)](https://oldschool.runescape.wiki/w/Vesta%27s_spear_(bh))). `plugins/items/BountyHunterWeapons.plugin.js` refuses an
+attack anywhere else, as for the other (bh) weapons on its list.
+
 ## Not covered
 
-- The weapon's area restriction (Daimon's Crater, Castle Wars, Clan Wars, Soul Wars, the Fight Pit, the POH and
-  Clan Hall combat rings) is not enforced.
+- A combat ring in the Clan Hall: only the player-owned house has one here.
 - Vesta's spear (Deadman Mode) keeps its own special file; this change does not touch it.

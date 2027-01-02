@@ -2,8 +2,8 @@ import { MenuTargetType, type OsrsMenuEntry } from "../../rs/MenuEntry";
 import { ClientState } from "../../game/ClientState";
 import { MenuAction, inferMenuAction } from "./MenuAction";
 import type { MenuClickContext, SimpleMenuEntry } from "./MenuEngine";
-import { normalizeMenuEntries } from "./MenuEngine";
-import { MenuState } from "./MenuState";
+import { normalizeMenuEntries, withSubOp } from "./MenuEngine";
+import { inferMenuOpcode, MenuState } from "./MenuState";
 import { applyMenuTransform } from "./menuTransforms";
 import { preparePluginMenu } from "./menuEvents";
 import { filterMinimenuEntries } from "./minimenuFilters";
@@ -232,6 +232,8 @@ export function worldEntriesToSimple(
         const action = e.spellCast ? MenuAction.Cast : inferMenuAction(e.option, e.targetType);
         // osrsTargetLabel already includes the level text for NPCs/players
         const label = osrsTargetLabel(e, opts.label) || undefined;
+        // As the game, a sub-op's row has its op's own action, and its number in the top byte of the id.
+        const opcode = e.subEntries && inferMenuOpcode({ option: e.option, action, targetType: e.targetType, actionIndex: e.actionIndex, opcode: e.opcode });
         return {
             option: e.option,
             target: label,
@@ -255,7 +257,15 @@ export function worldEntriesToSimple(
                     ? e.playerServerId
                     : ((e.spellCast?.playerServerId as number | undefined) ?? undefined),
             // A loc's cache sub-ops (a fairy ring's favourites) open a nested menu.
-            subEntries: e.subEntries?.map(toSimple),
+            subEntries: e.subEntries?.map((sub) => {
+                const row = toSimple(sub);
+                if (sub.subOp === undefined) return row;
+                return {
+                    ...row, opcode, identifier: (sub.subOp << 24) | (sub.targetId ?? 0),
+                    // At the top of the menu (an older plugin hook's copy), menuAction sends the click.
+                    onClick: (gx, gy, ctx) => void (ctx?.worldMenuStateDispatch || row.onClick?.(gx, gy, ctx)),
+                };
+            }),
             subOp: typeof e.subOp === "number" ? e.subOp : undefined,
             onClick: (gx?: number, gy?: number, ctx?: MenuClickContext) => {
                 const evt = typeof toEvt === "function" ? toEvt(gx, gy) : undefined;
@@ -306,6 +316,7 @@ export function worldEntriesToSimple(
                 actionIndex: entry.actionIndex,
                 opcode: entry.opcode,
                 handler: entry.onClick,
+                source: entry,
             });
             entry.menuStateIndex = idx;
         }
@@ -454,7 +465,7 @@ export function widgetEntriesToSimple(
                 ? MenuAction.Examine : inferMenuAction(e.option),
             targetType: target ? MenuTargetType.ITEM : MenuTargetType.NONE,
             opcode: e.opcode,
-            identifier: e.opIndex ?? (e.opcode === 25 ? 0 : 1),
+            identifier: withSubOp(e.opIndex ?? (e.opcode === 25 ? 0 : 1), pinnedSubIndex),
             opIndex: e.opIndex,
             param0: e.widgetAction?.slot ?? (e.widget ?? chosenWidget)?.childIndex ?? -1,
             param1: (e.widget ?? chosenWidget)?.uid ?? -1,
@@ -472,6 +483,11 @@ export function widgetEntriesToSimple(
                 .map((subText, subIdx) => ({
                     option: subText,
                     target: "",
+                    opcode: mapped.opcode,
+                    identifier: withSubOp(mapped.identifier!, subIdx + 1),
+                    param0: mapped.param0,
+                    param1: mapped.param1,
+                    itemId: mapped.itemId,
                     onClick: buildOnClick(e, subText, "", subIdx + 1),
                 }))
                 .filter((sub) => sub.option.length > 0);

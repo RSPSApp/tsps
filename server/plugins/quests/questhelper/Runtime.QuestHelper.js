@@ -30,7 +30,7 @@ const MAX_EVENTS=1024;
 const WIDGET_CHILD_KEYS=['children','staticChildren','dynamicChildren','nestedChildren'];
 /**
  * Puts the authoritative journal into the snapshot's widget tree. The browser nests an open journal
- * under its own roots and the bridge indexes nested widgets first, keeping the first widget per id,
+ * under its own roots and the engine indexes nested widgets first, keeping the first widget per id,
  * so a journal the client sent for another quest would otherwise win. Overlay the text on the
  * matching widget wherever it sits, keeping its metadata, and add whatever the tree does not have.
  */
@@ -82,7 +82,7 @@ function breakChatLines(widgets,wrap){
 // One round per value the helper discovers, because SnapshotClient.varbit() throws on the first
 // missing id: Ernest's six-lever condition tree needs six rounds in a single call. The bound is
 // above the largest number of distinct varbits any single helper file reads (55, Mourning's End
-// Part II), and it exists only so a bridge that keeps asking cannot spin forever.
+// Part II), and it exists only so a engine that keeps asking cannot spin forever.
 const MAX_REQUEST_ROUNDS=64;
 // Snapshot sections a browser sends once and then names by digest (client QuestHelperReuse): the
 // scene's objects and terrain, the widget tree and the cache definitions. Held per browser session.
@@ -114,19 +114,19 @@ const cachedDigests=state=>Object.fromEntries([...(state.cache??new Map())].map(
 const validEvents=events=>Array.isArray(events)&&events.length<=MAX_EVENTS&&events.every(event=>record(event)&&typeof event.type==='string'&&event.type.length<=128);
 
 class QuestHelperRuntime {
- constructor({getQuests,bridge,send,nativeResult,projectState,varbitDefinition,eligibility,contract,fillRequests,wrapChat,worldTile}){this.wrapChat=wrapChat;this.worldTile=worldTile;this.getQuests=getQuests;this.bridge=bridge;this.send=send;this.nativeResult=nativeResult;this.projectState=projectState;this.varbitDefinition=varbitDefinition;this.eligibility=eligibility;this.contract=contract;this.fillRequests=fillRequests;this.players=new Map();this.agents=new Map();this.catalogData=null;}
+ constructor({getQuests,engine,send,nativeResult,projectState,varbitDefinition,eligibility,contract,fillRequests,wrapChat,worldTile}){this.wrapChat=wrapChat;this.worldTile=worldTile;this.getQuests=getQuests;this.engine=engine;this.send=send;this.nativeResult=nativeResult;this.projectState=projectState;this.varbitDefinition=varbitDefinition;this.eligibility=eligibility;this.contract=contract;this.fillRequests=fillRequests;this.players=new Map();this.agents=new Map();this.catalogData=null;}
  progress(player){const eligibility=this.eligibility?.(player);return this.getQuests().map(q=>({questKey:q.key,status:status(q,player),stage:q.getStage(player),...(eligibility?{eligibility:eligibility.get(q.key)}:{})}));}
  quests(){return this.getQuests().map(q=>({key:q.key,name:q.name}));}
  describe(player,questKey){const quest=this.getQuests().find(q=>q.key===questKey);if(!quest)return null;const wire=this.wire(player,quest),complete=quest.isComplete(player);return {questKey:quest.key,name:quest.name,status:status(quest,player),stage:quest.getStage(player),complete,wire,contract:this.contract?.(quest.name,wire,complete)??null};}
  /** The progress varp/varbit a quest mirrors its stage to, plus the value the client would hold. */
  wire(player,quest){const stage=quest.getStage(player);if(quest.varbitId!==undefined){const definition=this.varbitDefinition?.(quest.varbitId);return {kind:'varbit',id:quest.varbitId,value:quest.varbitValue(stage,player),...(definition?{varp:definition.baseVar,lsb:definition.startBit,msb:definition.endBit}:{})};}if(quest.varpId!==undefined)return {kind:'varp',id:quest.varpId,value:quest.varpValue(stage,player)};return null;}
  emit(player,data){for(const frame of encodeChunkedPluginMessage(data))this.send(player,frame);}
- async catalog(){if(!this.catalogPromise)this.catalogPromise=this.bridge.catalog().catch(error=>{this.catalogPromise=null;throw error;});this.catalogData=await this.catalogPromise;return this.catalogData;}
+ async catalog(){if(!this.catalogPromise)this.catalogPromise=this.engine.catalog().catch(error=>{this.catalogPromise=null;throw error;});this.catalogData=await this.catalogPromise;return this.catalogData;}
  helperVariants(questKey){const mapping=this.catalogData?.quests.find(q=>q.questKey===questKey);return mapping?[mapping.helperVariant,...(mapping.variants||[]).map(v=>v.helperVariant)].filter(v=>typeof v==='string'):[];}
  /** Select-time checks tolerate a catalog that has not loaded yet; evaluation does not. */
  checkVariant(questKey,variant,strict){if(variant===undefined)return;const mapping=this.catalogData?.quests.find(q=>q.questKey===questKey);if(!mapping){if(strict)throw new Error('Unknown helper variant');return;}if(!this.helperVariants(questKey).includes(variant))throw new Error('Unknown helper variant');}
- async close(player){const state=this.players.get(player);if(!state)return;this.players.delete(player);state.active=false;state.assembler.clear();await this.bridge.close(state.engineSession).catch(()=>{});}
- async closeAgent(player){const state=this.agents.get(player);if(!state)return;this.agents.delete(player);await this.bridge.close(state.engineSession).catch(()=>{});}
+ async close(player){const state=this.players.get(player);if(!state)return;this.players.delete(player);state.active=false;state.assembler.clear();}
+ async closeAgent(player){const state=this.agents.get(player);if(!state)return;this.agents.delete(player);}
  async closePlayer(player){await this.close(player);await this.closeAgent(player);}
  async shutdown(){const players=new Set([...this.players.keys(),...this.agents.keys()]);await Promise.all([...players].map(p=>this.closePlayer(p)));}
  /** The last result a connected client received, or the last headless one. Read by the agent MCP. */
@@ -139,11 +139,15 @@ class QuestHelperRuntime {
   const snapshot=this.authoritative(player,data.snapshot,quest.key);
   return {quest,request:{protocol:1,session:state.engineSession,sequence:data.sequence,questKey:quest.key,helperVariant:data.helperVariant,snapshot,events:data.events,config:helperConfig(data.config),lockSection:lockSection(data.lockSection),...(data.bankTab===true?{bankTab:true}:{})}};
  }
- /** The server's own renderers, or null when only the Java bridge can answer. */
- nativeOf(quest,request,player,state){const response=quest.key==='learning_the_ropes'?tutorialResult(request,quest.getStage(player)):(this.nativeResult?.(request,player)??null);return response&&state?finishNative(state,response,quest.name):response;}
+ /** The server's own renderers, or null when the shared evaluator should handle the request. */
+ nativeOf(quest,request,player,state){
+  const response=quest.key==='learning_the_ropes'?tutorialResult(request,quest.getStage(player)):
+   this.nativeResult?.(request,player)??null;
+  return response&&state?finishNative(state,response,quest.name):response;
+ }
  async compute(player,state,data){
   const {quest,request}=this.requestFor(player,state,data);
-  return this.nativeOf(quest,request,player,state)??await this.bridge.evaluate(request);
+  return this.nativeOf(quest,request,player,state)??await this.engine.evaluate(request,state,player,this.fillRequests);
  }
  /**
   * Evaluate a quest for an agent with no client attached. `snapshot` is built from server state;
@@ -176,14 +180,14 @@ class QuestHelperRuntime {
    for(;;){
     const data={questKey:quest.key,helperVariant:variant,snapshot,events:options.events??[],config:options.config,lockSection:options.lockSection,bankTab:options.bankTab,sequence:state.sequence+1};
     state.sequence=data.sequence;
-    // The native routes never touch the bridge, so they must not depend on it having started.
+    // Tutorial and Recipe for Disaster have dedicated renderers.
     response=this.nativeOf(quest,this.requestFor(player,state,data).request,player,state);
     if(response===null){
-     const catalogError=await this.catalog().then(()=>null,error=>error);
+     await this.catalog();
      this.checkVariant(quest.key,data.helperVariant,true);
      // rebuilt: authoritative() writes the catalogue's numeric quest ids into questStates.
      const request=this.requestFor(player,state,data).request;
-     response=await this.bridge.evaluate(request).catch(error=>{throw catalogError??error;});
+     response=await this.engine.evaluate(request,state,player,this.fillRequests);
     }
     if(this.agents.get(player)!==state)throw new Error('Quest Helper session was closed while evaluating');
     // The agent tool reports a finished quest as "complete": the panel's shut down ("closed")
@@ -216,7 +220,7 @@ class QuestHelperRuntime {
    let data=state.assembler.accept(frame);if(!data)return;
    if(data.type==='close'){await this.close(player);return;}
    if(data.type==='catalog'){
-    if(!this.catalogPromise)this.catalogPromise=this.bridge.catalog().catch(error=>{this.catalogPromise=null;throw error;});const catalog=await this.catalogPromise;if(this.players.get(player)!==state)return;this.catalogData=catalog;
+    const catalog=await this.catalog();if(this.players.get(player)!==state)return;
     const mapped=new Map(catalog.quests.map(q=>[q.questKey,q]));
     const progress=new Map(this.progress(player).map(q=>[q.questKey,q]));
     this.emit(player,{...catalog,type:'catalog',protocol:1,session:state.session,quests:this.getQuests().map(q=>({...mapped.get(q.key),questKey:q.key,name:q.name,supported:mapped.get(q.key)?.supported===true,...progress.get(q.key)}))});return;
@@ -225,8 +229,8 @@ class QuestHelperRuntime {
    if(!quest)throw new Error('Unknown quest');
    if(data.type==='select'){
     this.checkVariant(quest.key,data.helperVariant,false);
-    const old=state.engineSession;state.engineSession=randomUUID();state.questKey=quest.key;state.helperVariant=data.helperVariant;state.sequence=0;state.generation=(state.generation||0)+1;state.busy=false;
-    await this.bridge.close(old).catch(()=>{});return;
+    state.guide=undefined;state.engineSession=randomUUID();state.questKey=quest.key;state.helperVariant=data.helperVariant;state.sequence=0;state.generation=(state.generation||0)+1;state.busy=false;
+    return;
    }
    if(data.type!=='evaluate'||quest.key!==state.questKey)throw new Error('Select a quest before evaluating');
    if(!Number.isSafeInteger(data.sequence)||data.sequence<=state.sequence||state.busy)return;

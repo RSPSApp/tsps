@@ -54,23 +54,44 @@ function sendProjectile(npc, target, projectile) {
 
 /**
  * A combat method that plays `choose(npc, target)`'s attack. `reach` is how far the NPC attacks
- * from (melee only: 1); `onAttack(npc, attack)` runs as an attack starts.
+ * from (melee only: 1); `onAttack(npc, attack)` runs as an attack starts. `reachFor(attack)` makes
+ * the reach follow the attack about to be used: the pick is made (and kept) the first time the
+ * reach is asked with a target in hand, so a melee pick walks the NPC in instead of swinging from
+ * `reach` tiles away, while an attack picked that reaches further is used from there. The pick is
+ * spent by `start` and dropped when the combat ends. `stillValid(attack, npc, target)` may reject a
+ * kept pick whose conditions have changed since it was made (Kree'arra's claw depends on nobody
+ * targeting her *now*): it is then re-picked, both when the reach is asked and at `start`.
  */
-function createMethod({ choose, reach = 1, onHit = null, onAttack = null }) {
+function createMethod({ choose, reach = 1, reachFor = null, stillValid = null, onHit = null, onAttack = null }) {
   const { CombatMethod, CombatType, CombatFactory, PendingHit, Animation } = Common.core;
   return class GodWarsCombatMethod extends CombatMethod {
     constructor() {
       super();
       this.attack = null;
+      this.pending = null;
       this.landing = new Map();
     }
 
     type() {
-      return CombatType[this.attack?.style ?? "MELEE"];
+      return CombatType[(this.pending ?? this.attack)?.style ?? "MELEE"];
     }
 
-    attackDistance() {
+    attackDistance(npc) {
+      if (!reachFor) return reach;
+      const target = npc?.getCombat?.()?.getTarget?.();
+      if (!target) return this.pending ? reachFor(this.pending) : reach;
+      if (!this.pending || (stillValid && !stillValid(this.pending, npc, target))) {
+        this.pending = choose(npc, target);
+      }
+      return reachFor(this.pending);
+    }
+
+    aggressionReach() {
       return reach;
+    }
+
+    onCombatEnded() {
+      this.pending = null;
     }
 
     accuracyDefenceType(type) {
@@ -78,11 +99,13 @@ function createMethod({ choose, reach = 1, onHit = null, onAttack = null }) {
     }
 
     start(npc, target) {
-      const attack = choose(npc, target);
+      if (this.pending && stillValid && !stillValid(this.pending, npc, target)) this.pending = choose(npc, target);
+      const attack = this.pending ?? choose(npc, target);
+      this.pending = null;
       this.attack = attack;
       this.landing.clear();
       if (!attack) return;
-      onAttack?.(npc, attack);
+      onAttack?.(npc, attack, target);
       npc.performAnimation(new Animation(attack.anim));
       if (attack.npcGfx) npc.performGraphic(Common.graphic(attack.npcGfx[0], { height: attack.npcGfx[1] ?? 0 }));
       if (attack.sound) Common.areaSound(npc, attack.sound);

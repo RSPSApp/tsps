@@ -262,7 +262,9 @@ test('Prince Ali key can be made at a furnace without Osman and Leela accepts th
   assert.deepEqual(p.messages, ['You need a bronze bar to make the key.']); assert.equal(p.items.get(2423), 1);
   p.items.set(2349, 1);
   q.call('onItemOnObject', { player: p, itemId: 2423, objectId: 24009, object: { getDefinition: () => furnace } });
-  assert.equal(q.prompts.length, 0); q.tick(1);
+  // Use asks first; Smelt (above) does not.
+  assert.equal(q.prompts.length, 1); assert.equal(q.prompts[0].title, 'Create a key using the key print?');
+  q.tick(1); assert.equal(p.items.get(2418) ?? 0, 0); q.prompts[0].options[1](); q.tick(1);
   assert.equal(p.items.get(2418), 1); assert.equal(q.quest.getStage(p), 20); assert.deepEqual(p.xp, [[core.Skill.CRAFTING.getIndex(), 2]]);
   for (const id of [2419, 1013, 2424, 954]) p.items.set(id, 1);
   const leela = () => q.hooks.get('onNpcDialogueVariant')[0]({ player: p, npcId: core.NpcIdentifiers.LEELA }).variant;
@@ -779,7 +781,7 @@ test('all registered quests leave Ned’s 15-coin purchase to Prince Ali and the
 test('X Marks lamp uses the shared native picker and grants 300 XP once while checking the selected inventory item', () => {
   const q=register('XMarksTheSpot','x_marks_the_spot'),p=player();q.quest.setStage(p,6);p.items.set(23072,1);
   const lamp={getId:()=>23072},inventory=p.getInventory();let selected=lamp,experience=0,request;
-  inventory.get=()=>selected;inventory.deleteAtSlot=()=>{inventory.deleteNumber(23072,1);selected=null;};
+  inventory.get=()=>selected;inventory.getItems=()=>[selected];inventory.deleteAtSlot=()=>{inventory.deleteNumber(23072,1);selected=null;};
   const skills={getExperience:()=>experience,addExperience:(_skill,amount)=>{experience+=amount;}};p.getSkillManager=()=>skills;
   q.custom.set('xpreward:open',[(event)=>{request=event;}]);
   q.call('onItemAction',{player:p,itemId:23072,item:lamp,slot:0,option:'Rub'});

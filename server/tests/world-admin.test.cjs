@@ -679,6 +679,22 @@ test("live tools persist the selected player, return partial give counts and val
     body: { action: "give", itemId: 2, quantity: 1 } })).status, 409);
 });
 
+test("the web route unlocks or resets every quest and refuses an unknown mode", async t => {
+  const { state, core } = playerToolsFixture(t);
+  const sent = [];
+  const { port } = await start(t, {}, { core, onCustomEvent(name, event) {
+    if (name !== "quests:admin") return;
+    sent.push(event.action);
+    Object.assign(event, { handled: true, message: "Quests changed." });
+  } });
+  const action = mode => request(port, { path: "/api/players/action?name=Alice", method: "POST", headers: auth,
+    body: { action: "quest-bulk", mode } });
+  for (const mode of ["complete-all", "reset-all"]) assert.equal((await action(mode)).status, 200, mode);
+  assert.equal((await action("complete")).status, 400);
+  assert.deepEqual(sent, ["complete-all", "reset-all"]);
+  assert.equal(state.saves.length, 2);
+});
+
 test("player tools can be switched off without removing moderation", async t => {
   const fixture = playerToolsFixture(t);
   const { port } = await start(t, {}, { core: fixture.core, playerTools: false });
@@ -686,6 +702,68 @@ test("player tools can be switched off without removing moderation", async t => 
   assert.equal((await request(port, { path: "/api/players/action?name=Alice", method: "POST", headers: auth,
     body: { action: "give", itemId: 2, quantity: 1 } })).status, 409);
   assert.equal((await request(port, { path: "/api/players", headers: auth })).status, 200);
+});
+
+test("a password reset works for an offline player, without player tools, and shows the new password once", async t => {
+  const { PasswordUtil } = require("../dist/util/PasswordUtil");
+  const { core } = playerToolsFixture(t);
+  core.PasswordUtil = PasswordUtil;
+  const store = core.GameConstants.PLAYER_PERSISTENCE, changes = [];
+  store.changeAccountPassword = async (name, hash) => { changes.push({ name, hash }); };
+  store.load = () => ({ getPasswordHashWithSalt: () => "salt:hash" });
+  const { port, logs } = await start(t, {}, { core, playerTools: false });
+  const reset = (headers, name = "Offline") => request(port, { path: `/api/players/action?name=${name}`, method: "POST", headers, body: { action: "reset-password" } });
+  assert.equal((await reset({})).status, 401);
+  assert.equal((await reset({ ...auth, Origin: "https://untrusted.invalid" })).status, 403);
+  store.exists = () => false;
+  assert.equal((await reset(auth, "Nobody")).status, 404);
+  store.exists = () => true;
+  assert.equal(changes.length, 0);
+
+  const first = await reset(auth), second = await reset(auth);
+  for (const [i, result] of [first, second].entries()) {
+    assert.equal(result.status, 200);
+    assert.match(result.json.password, /^[a-z0-9]{10}$/);
+    assert.equal(changes[i].name, "Offline");
+    assert.ok(await PasswordUtil.passwordsMatch(result.json.password, changes[i].hash));
+  }
+  assert.notEqual(first.json.password, second.json.password);
+  assert.ok(!logs.join("\n").includes(first.json.password), "the log never has it");
+
+  store.changeAccountPassword = async () => { throw new Error("fixture disk full"); };
+  const failed = await reset(auth);
+  assert.equal(failed.status, 500);
+  assert.equal(failed.json.password, undefined);
+  assert.match(failed.json.error, /Reset it again/);
+});
+
+test("a password reset is refused for a bot's own account, and not for a player's account a bot plays", async t => {
+  const { core, player } = playerToolsFixture(t);
+  core.PasswordUtil = require("../dist/util/PasswordUtil").PasswordUtil;
+  const store = core.GameConstants.PLAYER_PERSISTENCE, changes = [];
+  store.changeAccountPassword = async name => { changes.push(name); };
+  const { port } = await start(t, {}, { core });
+  const reset = name => request(port, { path: `/api/players/action?name=${name}`, method: "POST", headers: auth, body: { action: "reset-password" } });
+  const hash = value => () => value;
+  player.isPlayerBot = () => true;
+
+  store.load = () => ({ getPasswordHashWithSalt: hash("bot:0123") });
+  const offline = await reset("Offline");
+  assert.equal(offline.status, 409);
+  assert.match(offline.json.error, /bot's own account/);
+  store.load = (_name, profile = "main") => profile === "main" ? null : { getPasswordHashWithSalt: hash("bot:0123") };
+  core.GameConstants.WORLD_PROFILE = "league";
+  assert.equal((await reset("Offline")).status, 409, "a save of this world's profile only");
+  core.GameConstants.WORLD_PROFILE = "main";
+  store.load = () => null;
+  player.getPasswordHashWithSalt = hash("bot:0123");
+  assert.equal((await reset("Alice")).status, 409, "in the world");
+  assert.deepEqual(changes, []);
+
+  store.load = () => ({ getPasswordHashWithSalt: hash("salt:hash") });
+  player.getPasswordHashWithSalt = hash("salt:hash");
+  assert.equal((await reset("Alice")).status, 200);
+  assert.deepEqual(changes, ["Alice"]);
 });
 
 test("a bot with a saved player's name leaves offline moderation available", async t => {
@@ -1452,4 +1530,20 @@ test("the world admin page can send a type-14 broadcast to every online player",
   assert.equal((await post({ message: "Quest | raid poll is open! Click here to vote.", kind: "poll" })).status, 400);
   assert.equal((await post({ message: "Week one \u0001 feedback" })).status, 400);
   assert.deepEqual(sent, []);
+});
+
+test("zones load on demand and use their own validated settings section", async t => {
+  const { port, state } = await start(t);
+  const local = [{ tags: ["pvp"] }];
+  const bounded = { minX: 1, maxX: 2, minY: 1, maxY: 2, z: 0, tags: ["pvp"] };
+  state.layers.shipped.zones = [{ tags: [] }, bounded];
+  state.layers.local.zones = local;
+  assert.equal((await request(port, { path: "/api/zones" })).status, 401);
+  const result = await request(port, { path: "/api/zones", headers: auth });
+  assert.deepEqual(result.json, { zones: local, defaultPvp: [bounded], localHash: "hash-1" });
+  const preview = zones => request(port, { method: "POST", path: "/api/preview", headers: auth,
+    body: { localHash: "hash-1", changes: { zones } } });
+  assert.equal((await preview([bounded])).status, 200);
+  assert.equal((await preview({})).status, 400);
+  assert.equal((await preview([{ constructor: "bad" }])).status, 400);
 });

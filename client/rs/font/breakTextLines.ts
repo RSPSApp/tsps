@@ -1,3 +1,5 @@
+import { cp1252Byte } from "../../common/cp1252";
+
 /**
  * What line breaking needs to know about a font. Character codes are single bytes (the font's
  * 256 glyphs); a non-breaking space measures as a space.
@@ -49,7 +51,7 @@ export function breakTextLines(text: string, maxWidth: number, metrics: LineBrea
     let last = 0;
 
     const measure = (ch: number): void => {
-        const code = (ch === NBSP ? SPACE : ch) & 0xff;
+        const code = cp1252Byte(ch === NBSP ? SPACE : ch);
         width += metrics.advance(code) + metrics.kerning(last, code);
         last = code;
     };

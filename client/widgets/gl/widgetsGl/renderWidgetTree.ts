@@ -65,8 +65,9 @@ import { drawWorldMapLabelGL, getWorldMapFlashTexture } from "./worldMapLabels";
 import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
 import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
+import type { WidgetPressMenu } from "../../../game/input/TouchPressMenu";
 import { rectangleAlphas } from "./rectFill";
-import { isLivePlayerModel, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
+import { isLivePlayerModel, isPlayerModelWidget, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
 import { ObjStackability } from "../../../rs/config/objtype/ObjStackability";
 import { sequenceInterpolation, type FrameInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import {
@@ -353,7 +354,8 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const osrsClientRef = (opts.game as any)?.osrsClient ?? null;
         (glr.canvas as any).__osrsClient = osrsClientRef;
         (glr as any).osrsClient = osrsClientRef;
-        input.setMenuHandler((x: number, y: number) => {
+        // The menu an interface has at a point, or null where the world's menu applies.
+        const menuAt = (x: number, y: number): any => {
             const canvas = glr.canvas as HTMLCanvasElement & { __ui?: any };
             const ui = (canvas.__ui = canvas.__ui || {});
             // A click-through chatbox's message area belongs to the world menu, which carries
@@ -398,7 +400,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const getWidgetOpMask = osrsClientRef?.widgetManager
                 ? (w: any) => osrsClientRef.widgetManager.getWidgetOpMask(w)
                 : undefined;
-            const openWorldMapIconMenu = (entries: any[]) => {
+            const worldMapIconMenu = (entries: any[]) => {
                 const menuState = new MenuState();
                 for (const entry of entries) {
                     const idx = menuState.add({
@@ -412,7 +414,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     });
                     entry.menuStateIndex = idx;
                 }
-                ui.menu = {
+                return {
                     open: true,
                     follow: false,
                     x: x | 0,
@@ -421,10 +423,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     targetWidget: null,
                     source: "worldmap",
                     menuState,
-                } as any;
-                try {
-                    (ui as any).closeWorldMenu?.();
-                } catch {}
+                };
             };
             try {
                 const hover = clicks?.getHoverTarget?.();
@@ -446,8 +445,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         return !!lower && lower !== "cancel";
                     });
                     if (real) {
-                        openWorldMapIconMenu(entries);
-                        return;
+                        return worldMapIconMenu(entries);
                     }
                 }
             } catch {}
@@ -473,7 +471,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 if (!UI_isIf1MenuButton(w)) return entries;
                 try {
                     return UI_withStackedIf1ButtonEntries(w, entries, hits ?? collectHits(), (hit) =>
-                        UI_deriveMenuEntriesForWidget(hit, false, getWidgetFlags, getByUid, getWidgetOpMask) || [],
+                        UI_deriveMenuEntriesForWidget(hit, false, getWidgetFlags, getByUid, getWidgetOpMask, "opening") || [],
                     );
                 } catch {
                     return entries;
@@ -508,6 +506,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                         getWidgetFlags,
                                         getByUid,
                                         getWidgetOpMask,
+                                        "opening",
                                     ) || [];
                                 // Widget menu entries are already in OSRS display order (top-to-bottom).
                                 // Do not apply normalizeMenuEntries here; it expects OSRS insertion order and
@@ -531,7 +530,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                             ?.debugId,
                                     },
                                 });
-                                ui.menu = {
+                                return {
                                     open: true,
                                     follow: false,
                                     x: x | 0,
@@ -540,11 +539,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                                     targetWidget: w,
                                     source: "widgets",
                                     menuState,
-                                } as any;
-                                try {
-                                    (ui as any).closeWorldMenu?.();
-                                } catch {}
-                                return;
+                                };
                             }
                         }
                     }
@@ -579,6 +574,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             getWidgetFlags,
                             getByUid,
                             getWidgetOpMask,
+                            "opening",
                         ) || [];
                     // Widget menu entries are already in OSRS display order (top-to-bottom).
                     // Do not apply normalizeMenuEntries here; it expects OSRS insertion order and
@@ -608,7 +604,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         includeExamineIds: !!(opts.game as any)?.osrsClient?.debugId,
                     },
                 });
-                ui.menu = {
+                return {
                     open: true,
                     follow: false,
                     x: x | 0,
@@ -617,12 +613,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     targetWidget: chosen,
                     source: "widgets",
                     menuState,
-                } as any;
-                try {
-                    // Ensure any world menu state is closed so interaction sampling isn't locked
-                    (ui as any).closeWorldMenu?.();
-                } catch {}
-                return;
+                };
             }
             // No actionable widget entries. If the click still landed on UI that
             // blocks the world (panels, modals), show a Cancel-only menu - a
@@ -652,7 +643,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         includeExamineIds: !!(opts.game as any)?.osrsClient?.debugId,
                     },
                 });
-                ui.menu = {
+                return {
                     open: true,
                     follow: false,
                     x: x | 0,
@@ -661,15 +652,40 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     targetWidget: blockingWidget ?? null,
                     source: "widgets",
                     menuState,
-                } as any;
-                try {
-                    (ui as any).closeWorldMenu?.();
-                } catch {}
-                return;
+                };
             }
             // Otherwise, let the map renderer own pinned menu population (world options).
             // It will write to __ui.menu later in the frame.
-        });
+            return null;
+        };
+        // A script may have hidden, rebuilt or refilled the pressed element during the hold: its menu is made anew.
+        const isPressCurrent = (pressed: WidgetPressMenu): boolean => {
+            const target = pressed.menu.targetWidget;
+            const manager = osrsClientRef?.widgetManager;
+            // A world map menu has no element to check, and the map may have closed.
+            if (!target) return false;
+            if (!manager) return true;
+            return manager.getWidgetByUid(target.uid) === target
+                && !manager.isEffectivelyHidden(target.uid)
+                && target.itemId === pressed.itemId;
+        };
+        input.setMenuHandler(
+            (x, y, pressed) => {
+                if (pressed === null) return;
+                const menu = pressed && isPressCurrent(pressed) ? pressed.menu : menuAt(x, y);
+                if (!menu) return;
+                const ui = ((glr.canvas as any).__ui ??= {});
+                ui.menu = menu;
+                try {
+                    // Ensure any world menu state is closed so interaction sampling isn't locked
+                    ui.closeWorldMenu?.();
+                } catch {}
+            },
+            (x, y) => {
+                const menu = menuAt(x, y);
+                return menu && { menu, itemId: menu.targetWidget?.itemId };
+            },
+        );
     } catch {}
     const scheduleRender = () => {
         if (ui.raf) return;
@@ -962,6 +978,15 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     const clickPassState = widgetFlagsVersion * 4 +
         (ClientState.isSpellSelected ? 2 : 0) + (ClientState.isItemSelected === 1 ? 1 : 0);
 
+    function drawHostAfter(uid: number): void {
+        if (opts.drawAfter?.has(uid)) sc.withBaseClip(() => opts.drawnAfter?.(uid));
+    }
+
+    /** What the host draws may stick out of a widget that is outside the clip. */
+    function drawHostInside(uid: number): void {
+        for (const key of opts.drawAfterInside?.get(uid) ?? []) drawHostAfter(key);
+    }
+
     /** Cache scripts own visibility, including scrollbars with no scrollable range. */
     function isComponentHidden(w: Widget): boolean {
         // Parent visibility propagates through traversal: hidden parents skip descendants.
@@ -1193,6 +1218,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         const liveModelInClip = !!liveBounds && isClipValid(
             calculateStandardClip(clip, liveBounds.x, liveBounds.y, liveBounds.width, liveBounds.height));
         if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive && !liveModelInClip) {
+            drawHostInside((w.uid as number) | 0);
             return; // IF3 widget is completely outside visible area and has no children
         }
         // A partial pass outside this container draws none of it: an IF3 layer clips its children.
@@ -1207,6 +1233,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                 !opts.widgetOverlayAnchors?.has((w.uid as number) | 0)
             ) {
                 opts.afterWidgetDrawn?.((w.uid as number) | 0, w);
+                drawHostInside((w.uid as number) | 0);
                 return;
             }
         }
@@ -2160,16 +2187,6 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                             y1: Math.ceil(hitY1),
                         });
                     }
-                }
-                const playerDots: number[][] = worldMapRenderHost?.worldMapPlayers ?? [];
-                const dotSize = Math.max(2, 3 * renderScale);
-                for (const [dotX, dotY, dotPlane, isBot] of playerDots) {
-                    const displayPos = currentArea.position(dotPlane, dotX, dotY);
-                    if (!displayPos) continue;
-                    const dot = projectDisplayToScreen(displayPos.x + 0.5, displayPos.y + 0.5);
-                    if (dot.x < x || dot.y < y || dot.x > x + width || dot.y > y + height) continue;
-                    glr.drawRect(dot.x - dotSize / 2, dot.y - dotSize / 2, dotSize, dotSize,
-                        isBot ? [1, 1, 1, 1] : [1, 1, 0, 1]);
                 }
                 // Plugin WorldMapPoints (Quest Helper's step location, RuneLite plugins' markers),
                 // edge-snapped when asked. A RuneLite point draws its own image anchored on the tile
@@ -3156,10 +3173,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const appearanceKey = (() => {
                 // modelType=7 widgets render a PlayerComposition clone; cache must vary by appearance.
                 try {
-                    const isPlayerModel =
-                        ((w.contentType ?? 0) | 0) === 328 ||
-                        ((w.modelType ?? 0) | 0) === 7 ||
-                        (w as any).isPlayerModel === true;
+                    const isPlayerModel = isPlayerModelWidget(w);
                     const isPlayerChathead = (w as any).isPlayerChathead === true;
                     if (!isPlayerModel && !isPlayerChathead) return null;
 
@@ -3209,10 +3223,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             const isPlayerDesignPreview =
                 (((w.contentType ?? 0) | 0) === 327 || ((w.contentType ?? 0) | 0) === 328) &&
                 (((w.modelType ?? 0) | 0) === 5 || ((w.modelType ?? 0) | 0) === 7);
-            const isPlayerModel =
-                ((w.contentType ?? 0) | 0) === 328 ||
-                ((w.modelType ?? 0) | 0) === 7 ||
-                (w as any).isPlayerModel === true;
+            const isPlayerModel = isPlayerModelWidget(w);
             const modelCacheId =
                 typeof w.itemId === "number" && (w.itemId | 0) >= 0
                     ? `item:${w.itemId | 0}:${(w.itemQuantity ?? 0) | 0}`
@@ -3820,12 +3831,16 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                     }
                 }
 
-                if (interfaceParentGroup !== undefined) opts.afterInterfaceDrawn?.(interfaceParentGroup);
+                if (interfaceParentGroup !== undefined) {
+                    opts.afterInterfaceDrawn?.(interfaceParentGroup);
+                    drawHostAfter((interfaceParentGroup << 16) | 0xffff);
+                }
                 // Restore scissor after drawing children
                 // Restore clip after child rendering
                 sc.pop();
-            } else if (profileWidgetRender) {
-                containerScaffoldMs += performance.now() - containerScaffoldStartMs;
+            } else {
+                drawHostInside((w.uid as number) | 0);
+                if (profileWidgetRender) containerScaffoldMs += performance.now() - containerScaffoldStartMs;
             }
             if (profileWidgetRender) {
                 containerMs += performance.now() - containerStartMs;
@@ -3834,6 +3849,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             containerScaffoldMs += performance.now() - containerScaffoldStartMs;
         }
         opts.afterWidgetDrawn?.(widgetUid, w);
+        if (widgetUid !== 0) drawHostAfter(widgetUid);
     }
     // Maintain the root clip as the baseline scissor so container pop() calls
     // do not reset clipping back to the full viewport during partial redraws.
@@ -3845,6 +3861,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
     );
     drawNode(root, 0, 0, true, false);
     opts.afterInterfaceDrawn?.(root.groupId ?? (root.uid >>> 16));
+    drawHostAfter(((root.groupId ?? (root.uid >>> 16)) << 16) | 0xffff);
     // A legacy tooltip that is counting up, shown or counting down changes with time alone,
     // so it asks for the next pass itself.
     if (if1Tooltip.isActive()) scheduleRender();
@@ -3895,6 +3912,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
 
         sc.pop();
     }
+    if (deferredDragged.length > 0 && opts.drawAfter) opts.drawnAfter?.();
     // Draw focus above decorative children/borders, preserving the widget's clip.
     for (const { x, y, width, height, clip } of keyboardOutlines) {
         sc.pushCanvasRect(clip.x0, clip.y0, clip.x1 - clip.x0, clip.y1 - clip.y0);

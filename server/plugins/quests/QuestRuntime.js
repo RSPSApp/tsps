@@ -913,6 +913,9 @@ function closeOtherModal(player, group) {
   if (current >= 0 && current !== group) player.getPacketSender().sendInterfaceRemoval?.();
 }
 
+/** The book the player has open, one object from opening to closing, or undefined. */
+const openedBook = (player) => openBooks.get(player);
+
 /** Closes an open book and runs its reader callback, if it has one. */
 function closeBook(player) {
   const book = openBooks.get(player);
@@ -1353,7 +1356,7 @@ function startTranscript(api, player, npcId, page, variant, select, npc = null, 
   const event = { player, npcId, npc, definition, explicit: scoped };
   const options = collectPageOptions(record);
   const context = { player, npc, npcId, definition, pages: [{ page, variants: [variant] }], speakerIdByName: transcriptSpeakers,
-    pageOptions: options.byText, pageOptionList: options.list, pageLines: collectPageLines(record),
+    pageOptions: options.byText, pageOptionList: options.list, pageSameAsAbove: options.sameAsAbove, pageLines: collectPageLines(record),
     pageMenuBefore: collectMenuBefore(record, variant, { page }),
     pageInitialMenu: collectMenuBefore(record, variant, { initial: true, callerName: definition.getName() }),
     // The transcript being played, as NpcDialogues' own resolution names it for hooks (npc-dialogue:choice/line).
@@ -1438,6 +1441,7 @@ module.exports = {
   rewardLines,
   questClosed,
   openBook,
+  openedBook,
   bookOwnsBusy(player) {
     const book = openBooks.get(player);
     return openScrolls.has(player) || book?.manageBusy === true || book?.reading === true;

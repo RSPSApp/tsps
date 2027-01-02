@@ -147,6 +147,105 @@
     },
     {
       "table": "transports",
+      "from": [1673, 9800, 0],
+      "to": [1677, 9747, 0],
+      "menu": "Climb-down Tunnel entrance",
+      "id": 31692,
+      "expectedVarbits": null,
+      "varbits": "6027>3;6027<11"
+    },
+    {
+      "table": "transports",
+      "from": [1646, 9848, 0],
+      "to": [1643, 3450, 0],
+      "menu": "Climb Sand pile",
+      "id": 31691,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1647, 9848, 0],
+      "to": [1643, 3450, 0],
+      "menu": "Climb Sand pile",
+      "id": 31691,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1646, 3449, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1646, 3450, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1645, 3451, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1644, 3451, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1643, 3450, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1643, 3449, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1644, 3448, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
+      "from": [1645, 3448, 0],
+      "to": [1646, 9848, 0],
+      "menu": "Enter Cave",
+      "id": 31690,
+      "expectedVarbits": "6027>6",
+      "varbits": "6027>3"
+    },
+    {
+      "table": "transports",
       "from": [3057, 3484, 0],
       "to": [3057, 3484, 1],
       "menu": "Climb-up Ladder",
@@ -5712,6 +5811,15 @@
       "menu": "Open Door",
       "id": 42934,
       "added": { "ticks": 3 }
+    },
+    {
+      "table": "transports",
+      "from": [3308, 3491, 0],
+      "to": [3308, 3493, 0],
+      "menu": "Climb-over Broken fence",
+      "id": 2618,
+      "newFrom": [3308, 3491, 0],
+      "newTo": [3308, 3494, 0]
     }
   ]
 }

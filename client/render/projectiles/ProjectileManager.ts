@@ -246,6 +246,7 @@ export class ProjectileManager implements IProjectileManager {
 
         const id = this.nextId++;
         const config: ProjectileConfig = {
+            launch: shot,
             projectileId: launch.projectileId,
             debugId: id,
             sourceX: source.x,

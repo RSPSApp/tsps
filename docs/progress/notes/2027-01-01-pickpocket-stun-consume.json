@@ -1,0 +1,67 @@
+{
+  "item": "Skills/Thieving",
+  "note": "2027-01-01, PR #11992 (branch fix/thieving-stun-eat): eating food and drinking potions now work during a failed pickpocket stun; eating during the stun or while an extended pickpocket lock still runs extends the pickpocket lock by the food's attack delay without extending the 9-tick movement stun, while potions add no delay and non-pickpocket stuns continue to block both. Verified against public rev 243 recordings (rsprox.com 88f5bed60aaa4957a9c791222d295ebc t8171-8185, 10eb95ac21cf4770966d462ce7ec801b t27233-27247, 7d8eb76c9c534e6ba504d8aec05a8139 t24849-24863), local capture 20261231T172218-f20d3d7 (rev 243, world 369, t59-72 food and t86-97 potions), and server/tests/pickpocket-stun-consume.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/items/Food.plugin.js",
+    "server/plugins/items/Potions.plugin.js",
+    "server/plugins/skills/thieving/Pickpocket.Thieving.js",
+    "server/tests/pickpocket-stun-consume.test.cjs"
+  ],
+  "parity": {
+    "aspects": [
+      {
+        "id": "implement-training-actions",
+        "rsprox": [
+          {
+            "id": "rsprox.com:88f5bed60aaa4957a9c791222d295ebc",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-11-25",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Eating food during a pickpocket stun and again while the extended pickpocket lock still runs extends the next attempt by each bite's attack delay: stun t8171, cake t8176 and t8180, clicks t8182 and t8184 refused, next attempt t8185 (S+14)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/88f5bed60aaa4957a9c791222d295ebc/?from=8169&to=8187"
+          },
+          {
+            "id": "rsprox.com:10eb95ac21cf4770966d462ce7ec801b",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-08",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Double bite during pickpocket stun and extended lock: stun t27233, cake t27238 and t27242, clicks t27244 and t27246 refused, next attempt t27247 (S+14)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/10eb95ac21cf4770966d462ce7ec801b/?from=27231&to=27249"
+          },
+          {
+            "id": "rsprox.com:7d8eb76c9c534e6ba504d8aec05a8139",
+            "visibility": "public",
+            "revision": 243,
+            "captureDate": "2026-12-06",
+            "worldActivity": "normal world",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Double bite during pickpocket stun and extended lock: stun t24849, cake t24853 and t24857, clicks t24860 and t24861 refused, next attempt t24863 (S+14)."
+            ],
+            "excerptRef": "https://rsprox.com/recordings/7d8eb76c9c534e6ba504d8aec05a8139/?from=24848&to=24864"
+          },
+          {
+            "id": "unnumbered-local:20261231t172218-f20d3d7",
+            "visibility": "local",
+            "revision": 243,
+            "captureDate": "2026-12-31",
+            "worldActivity": "normal world 369",
+            "qualifiesForTargetMode": true,
+            "covered": [
+              "Prifddinas elf pickpocket stun t61, sea turtle eaten t63 (HP 94->99), movement stun ends t70, pickpocket locked t70-71 and unlocks t72 (S+11); stun t88, Saradomin brew t90 and super restore t93 drunk during stun with no extra pickpocket delay (attempt t97, S+9)."
+            ]
+          }
+        ],
+        "notes": "PR #11992 adds eating and drinking during pickpocket stuns with the food attack-delay extension on the pickpocket lock."
+      }
+    ]
+  }
+}

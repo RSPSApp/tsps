@@ -141,7 +141,8 @@ function dialogueAction(event) {
     // The way out ends with Brian's own line, so the rest of this branch is not played.
     event.handled = true;
     event.end = true;
-    if (!Obstacles.isBusy(player)) Run.leave(player, { hold: 0, emptyHanded: true });
+    // The screen fades a tick after the Continue (rsprox.com fa773ae415914ad681d26a0f804c3c2e t42-43).
+    if (!Obstacles.isBusy(player)) Run.leave(player, { hold: 1, emptyHanded: true });
   }
 }
 
@@ -150,7 +151,7 @@ function activateJewel({ player }) {
     player.sendMessage(Common.message("jewelOutside"));
     return true;
   }
-  if (!Obstacles.isBusy(player)) Run.startBrian(player, Run.VARIANTS.jewel);
+  if (!Obstacles.isBusy(player)) Run.startBrian(player, Run.VARIANTS.jewel, { busy: true });
   return true;
 }
 

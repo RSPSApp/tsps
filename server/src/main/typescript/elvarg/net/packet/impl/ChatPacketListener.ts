@@ -34,8 +34,8 @@ export class ChatPacketListener {
     const typed = Misc.typedText(raw, 80);
     const command = Misc.commandText(raw);
     if (command.startsWith("::")) {
-      // A yell is chat, so its text keeps its brackets. Every other command is read without them.
-      CommandPacketListener.execute(player, (/^::yell /i.test(typed) ? typed : command).slice(2));
+      // A yell is chat and a password can have brackets, so these keep them. Every other command is read without them.
+      CommandPacketListener.execute(player, (/^::(yell|changepassword) /i.test(typed) ? typed : command).slice(2));
       return;
     }
     if (!ChatPacketListener.allowChat(player, typed)) return;

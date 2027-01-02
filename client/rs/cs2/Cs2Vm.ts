@@ -96,6 +96,12 @@ export interface ScriptEvent {
 }
 
 /**
+ * A plugin's listener (RuneLite's JavaScriptCallback): in a listener's arguments it stands where the
+ * script id would, and is called instead of a script.
+ */
+export type ScriptEventCallback = (event: ScriptEvent, vm: Cs2Vm) => void;
+
+/**
  * Create a new ScriptEvent with default values
  */
 export function createScriptEvent(partial?: Partial<ScriptEvent>): ScriptEvent {
@@ -185,16 +191,6 @@ export interface Cs2Context {
     varManager: VarManager;
     loadScript: (id: number) => Script | null;
     onScriptFinished?: (scriptId: number) => void;
-    /**
-     * A script is about to run, before the VM's own pre-script listeners (RuneLite's ScriptPreFired,
-     * higher priority first).
-     */
-    /**
-     * A script is about to run. `vm` is given for a script invoked from another, whose arguments
-     * are still on the stacks (RuneLite's ScriptPreFired lets a listener change them); a
-     * top-level run gives no vm but passes its arguments as `intArgs` and `objectArgs`.
-     */
-    onScriptPre?: (scriptId: number, vm?: Cs2Vm, intArgs?: readonly number[], objectArgs?: readonly any[]) => void;
 
     /**
      * PARITY: OSRS Protocol Revision (e.g., 179, 220).
@@ -445,9 +441,12 @@ function dynamicComponentId(w: any): number {
 
 export class Cs2Vm {
     readonly scriptCallbackListeners = new Set<(script: Script, eventName: string) => void>();
-    readonly scriptPreListeners = new Set<(id: number, event: ScriptEvent | null) => void>();
-    readonly scriptPostListeners = new Set<(id: number) => void>();
-    private sourceScriptEvent: ScriptEvent | null = null;
+    /** `getArgs` gives a top-level script's id and arguments; a called script, whose arguments are on the stacks, has none. */
+    readonly scriptPreListeners = new Set<(id: number, event: ScriptEvent | null, getArgs?: () => readonly unknown[]) => void>();
+    /** `failed` when the script was cut short by an error. */
+    readonly scriptPostListeners = new Set<(id: number, failed?: boolean) => void>();
+    /** What started the next top-level script, for `scriptPreListeners`. That script takes it, so one run from inside it doesn't. */
+    private startedBy: { event: ScriptEvent | null; args: readonly unknown[] } | null = null;
 
     // Configuration constants
     static readonly MAX_OPCOUNT = 500_000;
@@ -1319,6 +1318,8 @@ export class Cs2Vm {
         objectArgs?: any[],
         maxOpcount: number = Cs2Vm.MAX_OPCOUNT,
         longArgs?: bigint[],
+        /** The arguments in the order they were sent, for listeners: the lists above split them by type. */
+        sentArgs?: readonly unknown[],
     ): void {
         // For non-event top-level runs (no active widget context),
         // clear any previous event context so opcodes don't see stale event_* values.
@@ -1338,6 +1339,7 @@ export class Cs2Vm {
         this.context.widgetManager.beginBatch();
 
         try {
+            if (sentArgs) this.startedBy = { event: null, args: [script.id, ...sentArgs] };
             this.executeInternal(script, intArgs, objectArgs, longArgs);
         } finally {
             this.isExecuting = false;
@@ -1548,8 +1550,15 @@ export class Cs2Vm {
 
     /** Execute a script - internal method that supports nesting */
     private executeInternal(script: Script, intArgs?: number[], objectArgs?: any[], longArgs?: bigint[]): void {
-        this.context.onScriptPre?.(script.id, undefined, intArgs, objectArgs);
-        for (const listener of this.scriptPreListeners) listener(script.id, this.sourceScriptEvent);
+        const source = this.startedBy;
+        this.startedBy = null;
+        // Run from inside another script's opcode, this one's frames sit on top of that script's.
+        const baseDepth = this.callStackDepth;
+        const prevScriptId = this.currentScriptId;
+        if (this.scriptPreListeners.size > 0) {
+            const getArgs = () => source?.args ?? [script.id, ...(intArgs ?? []), ...(objectArgs ?? []), ...(longArgs ?? [])];
+            for (const listener of this.scriptPreListeners) listener(script.id, source?.event ?? null, getArgs);
+        }
         this.traceScriptEnter(script);
         const rootScript = script;
         const prevLocalStrings = this.currentLocalStrings;
@@ -1636,7 +1645,7 @@ export class Cs2Vm {
         let switches = currentScript.switches;
 
         const restoreCallerFrame = (): boolean => {
-            if (this.callStackDepth === 0) {
+            if (this.callStackDepth === baseDepth) {
                 return false;
             }
 
@@ -1681,11 +1690,12 @@ export class Cs2Vm {
 
         const cleanupFrames = (): void => {
             this.returnLocalArraysToPool(localInts, localStrings);
-            while (this.callStackDepth > 0) {
+            while (this.callStackDepth > baseDepth) {
                 const frame = this.callStack[--this.callStackDepth];
                 this.returnLocalArraysToPool(frame.localInts, frame.localStrings);
             }
             this.currentLocalStrings = prevLocalStrings;
+            this.currentScriptId = prevScriptId;
         };
 
         while (true) {
@@ -1857,7 +1867,6 @@ export class Cs2Vm {
 
                         // RuneLite's ScriptPreFired: the args are still on the stacks, where a listener
                         // may read or change them (intStack[intStackSize - n]).
-                        this.context.onScriptPre?.(subScript.id, this);
                         for (const listener of this.scriptPreListeners) listener(subScript.id, null);
                         const subFrame = allocateFrameLocals(subScript);
                         for (let i = subScript.intArgCount - 1; i >= 0; i--) {
@@ -1982,9 +1991,9 @@ export class Cs2Vm {
         }
         const aborted = this.executionState === ExecutionState.ABORTED;
         if (aborted) {
-            for (const listener of this.scriptPostListeners) listener(currentScript.id);
-            for (let i = this.callStackDepth - 1; i >= 0; i--) {
-                for (const listener of this.scriptPostListeners) listener(this.callStack[i].script.id);
+            for (const listener of this.scriptPostListeners) listener(currentScript.id, true);
+            for (let i = this.callStackDepth - 1; i >= baseDepth; i--) {
+                for (const listener of this.scriptPostListeners) listener(this.callStack[i].script.id, true);
             }
         }
         cleanupFrames();
@@ -2364,6 +2373,9 @@ export class Cs2Vm {
             if (Array.isArray(rawListener) && rawListener.length > 0) {
                 // Use the cache-loaded listener array
                 const rawScriptId = rawListener[0];
+                if (typeof rawScriptId === "function") {
+                    return this.runCallback(rawScriptId, createScriptEvent({ widget, ...event, args: rawListener }));
+                }
                 if (typeof rawScriptId !== "number" || rawScriptId <= 0) {
                     return false;
                 }
@@ -2377,6 +2389,7 @@ export class Cs2Vm {
                 const fullEvent = createScriptEvent({
                     widget,
                     ...event,
+                    args: rawListener,
                 });
 
                 // Parse args from raw listener (after script ID)
@@ -2413,6 +2426,7 @@ export class Cs2Vm {
                 // BUGFIX: Save execution state before nested call - nested script completion
                 // sets executionState=FINISHED which would prematurely terminate outer script
                 const wasRunning = this.executionState === ExecutionState.RUNNING;
+                this.startedBy = { event: fullEvent, args: rawListener };
                 try {
                     this.execute(
                         script,
@@ -2461,6 +2475,8 @@ export class Cs2Vm {
 
         // Substitute magic numbers with actual event values
         const handlerObjectArgs = handler.objectArgs ?? handler.stringArgs ?? [];
+        // A script's own listener keeps its arguments by type, so mixed ones have lost their order.
+        fullEvent.args = [scriptId, ...intArgs, ...handlerObjectArgs];
         const substituted = this.substituteMagicArgs(intArgs, handlerObjectArgs, fullEvent);
 
         // Set active widget and dot widget for the script
@@ -2482,6 +2498,7 @@ export class Cs2Vm {
         // BUGFIX: Save execution state before nested call - nested script completion
         // sets executionState=FINISHED which would prematurely terminate outer script
         const wasRunning = this.executionState === ExecutionState.RUNNING;
+        this.startedBy = { event: fullEvent, args: fullEvent.args };
         try {
             // Use execute() instead of run() to handle nested events safely.
             // execute() checks if already running and uses executeInternal without reset.
@@ -2516,6 +2533,16 @@ export class Cs2Vm {
         }
     }
 
+    /** Calls a plugin's listener. What it throws is logged, so the client carries on. */
+    private runCallback(callback: ScriptEventCallback, event: ScriptEvent): true {
+        try {
+            callback(event, this);
+        } catch (err) {
+            console.error("[Cs2Vm] A plugin's widget listener failed:", err);
+        }
+        return true;
+    }
+
     /**
      * Run a script event from an array-style handler (legacy format from cache)
      * The args array has scriptId at [0] followed by int/string args
@@ -2526,6 +2553,7 @@ export class Cs2Vm {
         }
 
         const scriptId = event.args[0];
+        if (typeof scriptId === "function") return this.runCallback(scriptId, event);
         if (typeof scriptId !== "number" || scriptId <= 0) {
             return false;
         }
@@ -2569,8 +2597,7 @@ export class Cs2Vm {
         const prevField526 = this.eventContext.opSubIndex;
         this.applyEventContextFromScriptEvent(event);
 
-        const previousScriptEvent = this.sourceScriptEvent;
-        this.sourceScriptEvent = event;
+        this.startedBy = { event, args: event.args };
         try {
             this.run(script, substituted.intArgs, substituted.objectArgs, Cs2Vm.MAX_OPCOUNT);
             return true;
@@ -2578,7 +2605,6 @@ export class Cs2Vm {
             console.error(`[Cs2Vm] Script ${scriptId} crashed:`, err);
             return false;
         } finally {
-            this.sourceScriptEvent = previousScriptEvent;
             // Restore previous widget context after event handler completes
             this.activeWidget = prevActiveWidget;
             this.dotWidget = prevDotWidget;

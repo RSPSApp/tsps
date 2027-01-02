@@ -35,7 +35,7 @@ before(async () => {
   House = require('../plugins/skills/construction/House.Construction');
   Instance = require('../plugins/skills/construction/Instance.Construction');
   House.attach(api);
-  TeleportInterface = require('../plugins/interface/TeleportInterface.plugin');
+  TeleportInterface = require('../plugins/interface/TeleportInterface.entry');
   TeleportInterface.register(api);
   yanillePortalId = require('../plugins/skills/construction/Estate.Construction').HOUSE_LOCATIONS
     .find(({ id }) => id === 6).portal;

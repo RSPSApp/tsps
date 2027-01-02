@@ -1,0 +1,109 @@
+{
+  "$comment": "The chat animation of each recorded line of Holy Grail's talks, by who speaks and the exact words: `heads` on the quest's page, `outsideTheQuest` on Galahad's own. From the public recordings docs/quests/holy-grail/README.md lists, which agree on every line two of them have. Kept apart from chathead-animations.json so that common lines don't change other talks' heads.",
+  "heads": {
+    "player": {
+      "Now I am a knight of the round table, do you have any more quests for me?": 589,
+      "Tell me of this quest.": 554,
+      "I'd enjoy trying that.": 588,
+      "Hello. King Arthur has sent me on a quest for the Holy Grail. He thought you could offer some assistance.": 589,
+      "Any suggestions?": 554,
+      "Thank you for the advice.": 588,
+      "Hello, I am in search of the Holy Grail.": 588,
+      "Well I would, but I don't know where I am going!": 614,
+      "I seek an item from the realm of the Fisher King.": 588,
+      "I don't suppose I could borrow that? It could come in useful on my quest.": 555,
+      "Ok, I will go searching.": 588,
+      "Any idea how to get into the castle?": 554,
+      "...I didn't see any bells.": 575,
+      "I seek the Holy Grail.": 588,
+      "Any ideas how I can restore the land?": 588,
+      "You don't look too well.": 588,
+      "Who is your son?": 554,
+      "I shall go and see if I can find him.": 588,
+      "Hello, do you have a knight named Sir Percival?": 588,
+      "Any idea which way that would be?": 554,
+      "Come with me, I shall make you a king.": 588,
+      "Your father is apparently someone called the Fisher King. He is dying and wishes you to be his heir.": 611,
+      "Well, I do have the means to get us there - a magic whistle!": 589,
+      "I have retrieved the Grail!": 567
+    },
+    "King Arthur": {
+      "Aha! I'm glad you are here! I am sending out various knights on an important quest. I was wondering if you too would like to take up this quest?": 590,
+      "Well, we recently found out that the Holy Grail has passed into Gielinor.": 589,
+      "This is most fortuitous!": 588,
+      "None of my knights ever did return with it last time. Now we have the opportunity to give it another go, maybe this time we will have more luck!": 590,
+      "Go speak to Merlin. He may be able to give a better clue as to where it is now you have freed him from that crystal.": 590,
+      "He has set up his workshop in the room next to the library.": 589,
+      "Ah yes. I remember young Percival. He rode off on a quest a couple of months ago. We are getting a bit worried, he's not back yet...": 590,
+      "He was going to try and recover the golden boots of Arkaneeses.": 589,
+      "Not exactly. We discovered some magic golden feathers that are said to point the way to the boots...": 589,
+      "They certainly point somewhere.": 588,
+      "Just blowing gently on them will supposedly show the way to go.": 589,
+      "How goes thy quest?": 554,
+      "Wow! Incredible! You truly are a splendid knight!": 567
+    },
+    "Merlin": {
+      "Ah yes... the Holy Grail...": 567,
+      "That is a powerful artefact indeed. Returning it here would help Camelot a lot.": 568,
+      "Due to its nature the Holy Grail is likely to reside in a holy place.": 568,
+      "I believe there is a holy island somewhere not far away... I'm not entirely sure... I spent too long inside that crystal! Anyway, go and talk to someone over there.": 557,
+      "I suppose you could also try speaking to Sir Galahad?": 567,
+      "He returned from the quest many years after everyone else. He seems to know something about it, but he can only speak about those experiences cryptically.": 570
+    },
+    "High Priest": {
+      "Many greetings. Welcome to our fair island.": 567,
+      "The object of which you speak did once pass through holy Entrana. I know not where it is now however.": 568,
+      "Nor do I really care.": 588
+    },
+    "Crone": {
+      "Did you say the Grail? You are a Grail knight, yes? Well you'd better hurry. A Fisher King is in pain.": 555,
+      "Go to where the six heads face, blow the whistle and away you go!": 589,
+      "Good luck with that.": 588
+    },
+    "Galahad": {
+      "Welcome to my home. It's rare for me to have guests! Would you like a cup of tea? I'll just put the kettle on.": 589,
+      "Funny you should mention that, but when I left there I took this small cloth from the table as a keepsake.": 589
+    },
+    "Fisherman": {
+      "Hi! I don't get many visitors here!": 567,
+      "Why, that's easy!": 571,
+      "Just ring one of the bells outside.": 588,
+      "You must be blind then. There's ALWAYS bells there when I go to the castle.": 589
+    },
+    "Grail Maiden": {
+      "Welcome to the Grail castle. You should come inside, it's cold out here.": 576
+    },
+    "The Fisher King": {
+      "Ah! You got inside at last! You spent all that time fumbling around outside, I thought you'd never make it here.": 569,
+      "Ah excellent. A knight come to seek the Holy Grail. Maybe our land can be restored to its former glory.": 568,
+      "At the moment the Grail cannot be removed from the castle. Legend has it a questing knight will one day work out how to restore our land; then he will claim the Grail as his prize.": 570,
+      "None at all.": 610,
+      "Nope, I don't feel so good either.": 610,
+      "I fear my life is running short... Alas, my son and heir is not here. I am waiting for my son to return to this castle.": 590,
+      "If you could find my son, that would be a great weight off my shoulders.": 589,
+      "He is known as Percival.": 588,
+      "I believe he is a knight of the round table.": 588
+    },
+    "Sir Percival": {
+      "Wow, thank you! I could hardly breathe in there!": 567,
+      "What are you talking about?": 554,
+      "The king of where?": 554,
+      "I have been told that before.": 610,
+      "I have not been able to find that castle again though...": 610,
+      "Ok, I will see you there then!": 588
+    },
+    "Black Knight Titan": {
+      "<col=ff0000>Puny mortal... <col=ff0000>You cannot defeat me...": 614,
+      "<col=ff0000>I... <col=ff0000>Am... <col=ff0000>INVINCIBLE!!!": 614
+    }
+  },
+  "outsideTheQuest": {
+    "Galahad": {
+      "Welcome to my home. It's rare for me to have guests! Would you like a cup of tea? I'll just put the kettle on.": 589,
+      "Sometimes I do, yes. Still not many people to share my solidarity with, as most of the religious men around here are worshippers of Saradomin. Half a moment, your cup of tea is ready.": 591
+    },
+    "player": {
+      "Do you get lonely out here on your own?": 588
+    }
+  }
+}

@@ -21,27 +21,69 @@ function looter(counts = {}, { inventory = 0, bank = 0 } = {}) {
 
 const ALL = { vardorvis: 1, duke: 1, whisperer: 1, leviathan: 1 };
 
+/** An api whose own-anywhere lookups find the kit in a grave, Death's Office or item retrieval. */
+function kitApi({ grave = [], office = [], retrieval = [] } = {}) {
+  return {
+    core: {
+      Bank: {
+        owns: (player, id) =>
+          (player.getInventory?.()?.getAmount?.(id) ?? 0) > 0 ||
+          (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0),
+      },
+    },
+    emitCustomEvent(name, payload) {
+      if (name === "gravestones:state") { payload.grave = grave.length ? { items: grave } : null; payload.office = office; }
+      if (name === "item-retrieval:items") payload.items = retrieval;
+    },
+  };
+}
+
+/** The kit as a stored/retrieved entry looks: id-style in a grave or the office, itemId-style in retrieval. */
+const KIT = { id: ITEM_ID, amount: 1 };
+const KIT_RETRIEVAL = { itemId: ITEM_ID, amount: 1 };
+
 test("the kit is owed on the awakened kill that completes the four, before its count lands", () => {
   // The current boss's count is still 0: the drop roll is not ordered after the count handler.
-  assert.equal(OrnamentKit.owed(looter({ ...ALL, duke: 0 }), "duke", true), true);
-  assert.equal(OrnamentKit.owed(looter(ALL), "leviathan", true), true, "and after, for a lost kit");
+  const dukeLooter = looter({ ...ALL, duke: 0 });
+  assert.equal(OrnamentKit.owed(dukeLooter, "duke", true, kitApi()), true);
+  const leviathanLooter = looter(ALL);
+  assert.equal(OrnamentKit.owed(leviathanLooter, "leviathan", true, kitApi()), true, "and after, for a lost kit");
 });
 
 test("the kit is not owed while an awakened boss is unbeaten, on a normal kill, or when held", () => {
-  assert.equal(OrnamentKit.owed(looter({ ...ALL, whisperer: 0 }), "leviathan", true), false);
-  assert.equal(OrnamentKit.owed(looter(ALL), "leviathan", false), false, "a normal kill never re-awards it");
-  assert.equal(OrnamentKit.owed(looter(ALL, { inventory: 1 }), "leviathan", true), false, "held in the inventory");
-  assert.equal(OrnamentKit.owed(looter(ALL, { bank: 1 }), "leviathan", true), false, "held in the bank");
-  assert.equal(OrnamentKit.owed(looter(ALL), "unknown", true), false);
+  assert.equal(OrnamentKit.owed(looter({ ...ALL, whisperer: 0 }), "leviathan", true, kitApi()), false);
+  const all = looter(ALL);
+  assert.equal(OrnamentKit.owed(all, "leviathan", false, kitApi()), false, "a normal kill never re-awards it");
+  const held = looter(ALL, { inventory: 1 });
+  assert.equal(OrnamentKit.owed(held, "leviathan", true, kitApi()), false, "held in the inventory");
+  const banked = looter(ALL, { bank: 1 });
+  assert.equal(OrnamentKit.owed(banked, "leviathan", true, kitApi()), false, "held in the bank");
+  assert.equal(OrnamentKit.owed(all, "unknown", true, kitApi()), false);
+});
+
+test("a kit in the grave, Death's Office or item retrieval counts as kept, not lost", () => {
+  const player = looter(ALL);
+  assert.equal(OrnamentKit.owed(player, "leviathan", true, kitApi({ grave: [KIT] })), false, "in the player's grave");
+  assert.equal(OrnamentKit.owed(player, "leviathan", true, kitApi({ office: [KIT] })), false, "at Death's Office");
+  assert.equal(OrnamentKit.owed(player, "leviathan", true, kitApi({ retrieval: [KIT_RETRIEVAL] })), false, "kept by an item retrieval service");
 });
 
 test("the quest-item answer only speaks for the kit row", () => {
+  OrnamentKit.attach(kitApi());
   const other = { itemId: 1234, player: looter(ALL) };
   OrnamentKit.answer(other, "duke", true);
   assert.equal(other.allowed, undefined);
   const kit = { itemId: ITEM_ID, player: looter({ ...ALL, duke: 0 }) };
   OrnamentKit.answer(kit, "duke", true);
   assert.equal(kit.allowed, true);
+});
+
+/** A kit held only as a live ground pile is lost, so it can be regained (the reviewed `ground: false` rule). */
+test("a kit lying on the ground is still owed", () => {
+  const player = looter(ALL);
+  const api = kitApi();
+  api.getItemOnGroundManager = () => ({ ownedBy: () => [{ getItem: () => ({ getId: () => ITEM_ID }) }] });
+  assert.equal(OrnamentKit.owed(player, "leviathan", true, api), true, "on the ground only: owed again");
 });
 
 /** An api stub that records custom-event listeners and swallows the rest. */
@@ -52,12 +94,18 @@ function stubApi() {
       CombatMethod: class {},
       CombatType: { MELEE: 1, MAGIC: 2 },
       Location: class { constructor(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+      Bank: {
+        owns: (player, id) =>
+          (player.getInventory?.()?.getAmount?.(id) ?? 0) > 0 ||
+          (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount?.(id) ?? 0) > 0),
+      },
     },
     persistAttribute() {},
     registerNpcCombatMethodProvider() {},
     onCombatHitResolved() {}, onNpcBeforeDeath() {}, onNpcDeath() {}, onPlayerLogin() {},
     onCustomEvent(name, fn) { listeners.set(name, [...(listeners.get(name) ?? []), fn]); },
     emit(name, event) { for (const fn of listeners.get(name) ?? []) fn(event); },
+    emitCustomEvent(name, event) { for (const fn of listeners.get(name) ?? []) fn(event); },
   };
 }
 
@@ -83,6 +131,7 @@ test("Vardorvis answers through npc-drops:quest-item dispatch", () => {
 });
 
 test("Duke and the Whisperer answer from their fight's awakened flag", () => {
+  OrnamentKit.attach(kitApi());
   const duke = require("../plugins/bosses/dukesucellus/Fight.DukeSucellus");
   const dukeRequest = {
     npc: { __dukeSucellusFight: { stats: { awakened: true } } },

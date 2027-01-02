@@ -2,6 +2,7 @@
 const Common = require("./Common.BalloonTransport");
 const { taken } = require("../Landing");
 const { tileOf } = require("../LastClick");
+const { onNextLine } = require("../NextLine");
 const MENU = 219;
 const CHAT = (162 << 16) | 568;
 const questions = new Map();
@@ -90,8 +91,8 @@ function beforeInput(input) {
     : packet.type === "widget_action" ? packet.groupId : -1;
   const reply = group >= 0 && group !== MENU;
   if (reply && clickedMount !== undefined && (box || mounts.has(clickedMount))) {
-    const current = sender.getSubInterfaceAt(CHAT);
-    if (clickedMount !== current && (mounts.has(clickedMount)
+    const current = sender.getSubInterfaceAt(CHAT), next = onNextLine(input);
+    if (!next && clickedMount !== current && (mounts.has(clickedMount)
         || (mounts.has(current) && group === current.groupId))) input.handled = true;
   }
   if (box && !box.current()) {
@@ -106,7 +107,7 @@ function continueTalk(event) {
   const { player, groupId } = event, box = questions.get(player);
   if (groupId === MENU || !box?.transcript || groupId !== box.mount?.groupId) return;
   event.handled = true;
-  if (event.clickedMount !== undefined && event.clickedMount !== box.mount) return;
+  if (!onNextLine(event) && event.clickedMount !== undefined && event.clickedMount !== box.mount) return;
   if (!box.current()) return endQuestion(player, box);
   player.getDialogueManager().handleResume(event.buttonId, event.action);
   if (player.getPacketSender().getChatboxOwner() === box.owner) pin(player, box.owner, null, true, box.underWindows);

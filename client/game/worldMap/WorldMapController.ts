@@ -66,6 +66,7 @@ export type WorldMapControllerDeps = {
  */
 export class WorldMapController {
     worldMapState: WorldMapState = WorldMapState.empty();
+    overlayZoom?: number;
 
     worldMapDragStartMouseX: number = -1;
     worldMapDragStartMouseY: number = -1;

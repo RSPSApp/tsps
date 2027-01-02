@@ -73,6 +73,7 @@ module.exports = {
     api.onItemAction("Box trap", { Lay: Traps.activate });
     api.onItemAction("Rabbit snare", { Lay: Traps.activate });
     api.onObjectInteraction("Sandworm castings", { Dig: Sandworms.dig });
+    api.onItemAction("Bucket of sandworms", { "Take-grubs": Sandworms.takeGrubs });
     api.onObjectInteraction("Rabbit snare", { Check: Traps.check, Dismantle: Traps.dismantle, Reset: Traps.reset });
     api.onObjectInteraction("Rabbit hole", { Flush: Rabbits.flush });
     for (const name of ["Insect net", "Magic insect net"])

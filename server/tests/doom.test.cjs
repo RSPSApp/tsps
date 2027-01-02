@@ -25,6 +25,7 @@ const Rewards = require('../plugins/bosses/doom/Rewards.DoomOfMokhaiotl');
 const Scoreboard = require('../plugins/bosses/doom/Scoreboard.DoomOfMokhaiotl');
 const Loot = require('../plugins/bosses/doom/Loot.DoomOfMokhaiotl');
 const Records = require('../plugins/bosses/doom/Records.DoomOfMokhaiotl');
+Records.resetWorld();
 const Burrow = require('../plugins/bosses/doom/Burrow.DoomOfMokhaiotl');
 const { chargeTicks } = require('../plugins/bosses/doom/Shield.DoomOfMokhaiotl');
 
@@ -1151,9 +1152,45 @@ test('acid goes one way for a whole delve, with 2 blobs at delve 3 and 3 from de
 
 test('rocks and orbs by delve (capture)', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(Hazards.rockPieces), [8, 12, 15, 17, 18]);
+  // Captures 1164/1168/3343 (delve 6), 3285/3343 (7), 3285/3343 (8 first rock), 3342/3343 (9+):
+  // 18-21 at delve 6 (18 itself recorded twice), 20-24 at 7, 22-26 first rock at 8, 21-24 at 9+.
+  const pieceRanges = { 6: [18, 21], 7: [20, 24], 8: [22, 26], 9: [21, 24], 20: [21, 24] };
+  for (const [level, [min, max]] of Object.entries(pieceRanges)) {
+    const seen = new Set();
+    for (let i = 0; i < 600; i++) {
+      const pieces = Hazards.rockPieces(Number(level));
+      assert.ok(pieces >= min && pieces <= max, `delve ${level}: ${pieces} pieces outside ${min}-${max}`);
+      seen.add(pieces);
+    }
+    assert.equal(Math.min(...seen), min, `delve ${level} never rolls its low end`);
+    assert.equal(Math.max(...seen), max, `delve ${level} never rolls its high end`);
+  }
   assert.deepEqual([0, 1, 2].map((index) => Hazards.rockOrbFlight(4, index).end), [90, 120, 150]);
   assert.deepEqual([0, 1].map((index) => Hazards.rockOrbFlight(2, index).end), [150, 180]);
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 20].map((level) => Boss.orbFlight(level).end), [205, 205, 175, 175, 145, 145, 145, 145, 145, 145]);
+});
+
+test('a double throw: the second rock bursts into its recorded 15-20 pieces (captures 1168/3285/3342/3343)', () => {
+  for (const level of [8, 9, 30]) {
+    const { player, run } = runAt(level);
+    try {
+      // Mid-arena, where all 81 tiles around the player are free (at the edge arrival tile the
+      // second rock often cannot place 15 pieces in 120 tries).
+      const mid = run.tile({ x: 1311, y: 9569, z: 0 });
+      player.location = new Location(mid.x, mid.y, 0);
+      run.attacks.active = true;
+      const bursts = [];
+      const burst = run.hazards.burstRock.bind(run.hazards);
+      run.hazards.burstRock = (...args) => { const tiles = burst(...args); bursts.push(tiles.length); return tiles; };
+      run.attacks.rockThrow();
+      ticks(11);
+      assert.equal(bursts.length, 2, `delve ${level}: two bursts`);
+      assert.ok(bursts[0] >= 21 && bursts[0] <= 26, `delve ${level}: first rock ${bursts[0]} pieces`);
+      assert.ok(bursts[1] >= 15 && bursts[1] <= 20, `delve ${level}: second rock ${bursts[1]} pieces`);
+    } finally {
+      run.end('exit');
+    }
+  }
 });
 
 test('coloured larvae show the prayers they use (capture: 6 melee, 7 magic, 8 ranged)', () => {
@@ -1690,7 +1727,7 @@ test('a larva reaching the Doom hurts the player at most 12, 20 from delve 8, 30
   run.end('exit');
 });
 
-test('larvae path around rocks to the Doom\'s centre, and crawl straight on when walled in', () => {
+test('larvae path around rocks to the Doom\'s centre, and stay put then despawn when walled in (Wiki)', () => {
   const { player, run } = surfacedRun();
   player.location = new Location(1311, 9565, 0);
   run.hazards.spawnLarva();
@@ -1713,6 +1750,16 @@ test('larvae path around rocks to the Doom\'s centre, and crawl straight on when
   larva.location = new Location(1302, 9566, 0);
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dx || dy) run.hazards.addRock({ x: 1302 + dx, y: 9566 + dy });
   assert.equal(run.hazards.larvaStep(larva, centre), null);
+  // Walled in: it does not crawl through the rocks, and after about 20 seconds it gives up.
+  const { LARVA } = require('../plugins/bosses/doom/Hazards.DoomOfMokhaiotl');
+  larva.__doomLarva.movedAt = run.ticks - 10;
+  ticks(2);
+  assert.ok(run.hazards.larvae.has(larva), 'still there within its 20 seconds');
+  assert.deepEqual([larva.location.getX(), larva.location.getY()], [1302, 9566], 'has not crawled through the rocks');
+  larva.__doomLarva.born = run.ticks - LARVA.lifetime - 1;
+  larva.__doomLarva.movedAt = run.ticks - 10;
+  ticks(2);
+  assert.ok(!run.hazards.larvae.has(larva), 'despawned after about 20 seconds walled in');
   run.end('exit');
 });
 

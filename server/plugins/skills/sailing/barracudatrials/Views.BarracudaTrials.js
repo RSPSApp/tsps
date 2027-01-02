@@ -2,6 +2,7 @@
 // when Play or a second conversation has drawn the same group in its place.
 const common = require("./Common.BarracudaTrials");
 const { gone } = require("../../../world/ScopedTalks");
+const { onNextLine } = require("../../../world/NextLine");
 const CHAT = (162 << 16) | 568;
 const MAIN = (161 << 16) | 16;
 const HUD = (161 << 16) | 8;
@@ -53,7 +54,8 @@ function mounted(player, view) {
   return player.getPacketSender().getSubInterfaceAt(view.mount.targetUid) === view.mount;
 }
 
-function remember(player, target, redraw) {
+/** `talk`: the conversation a page belongs to, when its chatbox has no owner. */
+function remember(player, target, redraw, talk) {
   const sender = player.getPacketSender();
   const mount = sender.getSubInterfaceAt?.(target);
   if (!mount?.groupId) return;
@@ -62,7 +64,7 @@ function remember(player, target, redraw) {
   if (old && old.mount !== mount) retired.add(old.mount);
   const owner = sender.getChatboxOwner?.();
   const here = target === CHAT && owner && owner === old?.owner ? old.here : target === CHAT ? checkpoint(player) : uncovered(player);
-  views.set(player, { mount, redraw, here, owner });
+  views.set(player, { mount, redraw, here, owner, talk });
 }
 
 function close(player, views) {
@@ -104,6 +106,7 @@ function input(event) {
   if (group === 219 || clickedMount === undefined) return;
   const target = group === 931 ? HUD : group === 932 || group === 933 ? MAIN : CHAT;
   const view = target === CHAT ? check(player, chats) : check(player, windows);
+  if (target === CHAT && onNextLine(event, view?.talk)) return;
   if (retired.has(clickedMount) || (target !== CHAT || view?.mount.groupId === group)
       && (!clickedMount || clickedMount !== player.getPacketSender().getSubInterfaceAt(target))) event.handled = true;
 }
@@ -117,8 +120,8 @@ function modal(player, redraw) {
   remember(player, MAIN, redraw);
 }
 
-function presented(player) {
-  remember(player, CHAT);
+function presented(player, talk) {
+  remember(player, CHAT, undefined, talk);
 }
 
 // Native pages call send again on refreshCurrent, including wrapped continuations.

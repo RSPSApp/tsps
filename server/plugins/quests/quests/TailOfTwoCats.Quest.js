@@ -57,6 +57,8 @@
  *  - Object prompts the transcript lacks (needing 4 seeds/a dibber, no logs in the
  *    fireplace, not holding a vial) use plain game messages.
  */
+const { rewardSlot } = require("../../interface/RewardItem");
+
 module.exports = function registerTailOfTwoCatsQuest(api) {
   const {
     Animation,
@@ -1926,21 +1928,22 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
 
   function rubAntiqueLamp(event) {
     if (event.itemId !== ANTIQUE_LAMP_ITEM_ID) return false;
-    const { player, item, slot } = event;
-    lampPending.set(player, { item, slot });
+    const { player, item } = event;
+    lampPending.set(player, item);
     api.emitCustomEvent("xpreward:open", {
       player,
       minLevel: 30,
       title: "Choose the stat you wish to be advanced!",
-      onConfirm: (skill, name) => confirmLamp(player, item, slot, skill, name),
+      onConfirm: (skill, name) => confirmLamp(player, item, skill, name),
     });
     return true;
   }
 
-  function confirmLamp(player, item, slot, skill, name) {
-    if (lampPending.get(player)?.item !== item) return null;
+  function confirmLamp(player, item, skill, name) {
+    if (lampPending.get(player) !== item) return null;
     lampPending.delete(player);
-    if (player.getInventory().get(slot) !== item) return null;
+    const slot = rewardSlot(player, item, ANTIQUE_LAMP_ITEM_ID);
+    if (slot < 0) return null;
     const manager = player.getSkillManager();
     const before = manager.getExperience(skill);
     manager.addExperience(skill, LAMP_EXPERIENCE, true);

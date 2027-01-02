@@ -117,28 +117,50 @@ function isOpenAt(type, player, location) {
   return isOpen(type, player, location.getX(), location.getY());
 }
 
-/** A mixed square is shaded in blocks this many tiles wide, each by its centre tile (ours). */
-const BLOCK = 8;
+/** By league type: the surface as { minX, minY, size, area } blocks that each belong to one area; ground open to everyone has none. */
+const blocksByLeague = new Map();
 
-/**
- * The surface ground the character may not stand on, as [minX, minY, maxX, maxY] tile rects: whole
- * locked map squares, and 8 x 8 blocks of the mixed squares. For the world map's shading.
- */
-function lockedRects(type, player) {
-  const index = indexFor(type);
-  const squares = new Set([...index.keys(), ...tilesByLeague.get(type).keys()]);
-  const rects = [];
-  for (const square of squares) {
-    if ((square & 0xff) >= UNDERGROUND_ROWS) continue;
-    const minX = (square >> 8) * 64, minY = (square & 0xff) * 64;
-    const size = tilesByLeague.get(type).has(square) ? BLOCK : 64;
-    for (let x = minX; x < minX + 64; x += size) {
-      for (let y = minY; y < minY + 64; y += size) {
-        if (!isOpen(type, player, x + (size >> 1), y + (size >> 1))) rects.push([x, y, x + size - 1, y + size - 1]);
-      }
+/** The block as it is when all its tiles are one area's, else its quarters, down to single tiles. */
+function pushBlocks(type, minX, minY, size, blocks) {
+  const area = areaAt(type, minX, minY);
+  for (let x = minX; x < minX + size; x++) {
+    for (let y = minY; y < minY + size; y++) {
+      if (areaAt(type, x, y) === area) continue;
+      const half = size >> 1;
+      for (const [dx, dy] of [[0, 0], [0, half], [half, 0], [half, half]]) pushBlocks(type, minX + dx, minY + dy, half, blocks);
+      return;
     }
   }
-  return stacked(rects);
+  if (area !== null) blocks.push({ minX, minY, size, area });
+}
+
+function blocksFor(type) {
+  if (blocksByLeague.has(type)) return blocksByLeague.get(type);
+  const blocks = [];
+  const mixed = tilesByLeague.get(type);
+  for (const square of new Set([...indexFor(type).keys(), ...mixed.keys()])) {
+    if ((square & 0xff) >= UNDERGROUND_ROWS) continue;
+    const minX = (square >> 8) * 64, minY = (square & 0xff) * 64;
+    if (mixed.has(square)) {
+      pushBlocks(type, minX, minY, 64, blocks);
+      continue;
+    }
+    const area = areaAt(type, minX, minY);
+    if (area !== null) blocks.push({ minX, minY, size: 64, area });
+  }
+  blocksByLeague.set(type, blocks);
+  return blocks;
+}
+
+/**
+ * The surface ground the character may not stand on, as [minX, minY, maxX, maxY] tile rects, to the
+ * tile. For the world map's shading.
+ */
+function lockedRects(type, player) {
+  indexFor(type);
+  const offered = Common.league(type).areas, unlocked = Common.unlocked(player);
+  const isLocked = ({ area }) => !(offered.includes(area) && unlocked.includes(area));
+  return stacked(blocksFor(type).filter(isLocked).map(({ minX, minY, size }) => [minX, minY, minX + size - 1, minY + size - 1]));
 }
 
 /** Rects of one column that touch are joined, to keep the content packet small (about 45 KB without them). */

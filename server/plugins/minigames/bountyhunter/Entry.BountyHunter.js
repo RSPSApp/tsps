@@ -1,5 +1,7 @@
 "use strict";
 
+const Interactions = require("./Interactions.BountyHunter");
+
 /**
  * Getting into and out of Daimon's Crater (https://oldschool.runescape.wiki/w/Bounty_Hunter,
  * Transcript:Bounty_Hunter_portal, Transcript:Corrupted_Warrior_(Bounty_Hunter)):
@@ -75,11 +77,11 @@ function rules(player) {
   const chain = new DialogueChainBuilder();
   RULES.forEach((line, index) => chain.add(new NpcDialogue(index, NpcIdentifiers.CORRUPTED_WARRIOR_3, line)));
   chain.add(new ActionDialogue(RULES.length, {
-    execute: () => api.sendMultiChatboxPrompt(player, "Buying or selling kills within Bounty Hunter is against the rules.",
+    execute: () => Interactions.ask(player, "Buying or selling kills within Bounty Hunter is against the rules.",
       "Yes, I acknowledge these rules.", () => acceptRules(player),
       "No.", () => {}),
   }));
-  player.getDialogueManager().startDialogues(chain);
+  Interactions.show(player, chain);
 }
 
 function enterFromFerox(player) {
@@ -92,18 +94,19 @@ function enterFromFerox(player) {
     rules(player);
     return;
   }
-  api.sendMultiChatboxPrompt(player, "Teleport to Bounty Hunter?",
-    "Yes", () => player.moveTo(tile(bh.CRATER.lobbyArrival)),
+  Interactions.ask(player, "Teleport to Bounty Hunter?",
+    "Yes", () => { if (!portalRefusal(player)) player.moveTo(tile(bh.CRATER.lobbyArrival)); },
     "No", () => {});
 }
 
 function leaveToFerox(player) {
-  api.sendMultiChatboxPrompt(player, "Leave Bounty Hunter?",
+  Interactions.ask(player, "Leave Bounty Hunter?",
     "Yes", () => player.moveTo(tile(bh.CRATER.feroxArrival)),
     "No", () => {});
 }
 
 function usePortal({ player, objectId }) {
+  if (!Interactions.free(player)) return;
   const { BOUNTY_HUNTER_PORTAL, BOUNTY_HUNTER_PORTAL_2 } = core.ObjectIdentifiers;
   if (objectId === BOUNTY_HUNTER_PORTAL) enterFromFerox(player);
   else if (objectId === BOUNTY_HUNTER_PORTAL_2) leaveToFerox(player);
@@ -161,6 +164,7 @@ function spawnTile() {
 
 function enterArena({ player, location }) {
   if (!inCraterBox(location)) return false;
+  if (!Interactions.free(player)) return;
   const refusal = arenaRefusal(player);
   if (refusal) {
     player.sendMessage(refusal);

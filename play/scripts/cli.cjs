@@ -7,7 +7,7 @@ const { backup } = require("./lib/backup.cjs");
 const control = require("./lib/control.cjs");
 const { offerRestore, runScript, waitingCharacters } = require("./lib/recovery.cjs");
 const { PlayerError, writeHelpReport } = require("./lib/report.cjs");
-const { addQuestHelper, addRunelite, playRunelite, refreshExtras } = require("./lib/extras.cjs");
+const { addRunelite, playRunelite, refreshExtras } = require("./lib/extras.cjs");
 const { takeLock } = require("./lib/lock.cjs");
 const { setup } = require("./lib/setup.cjs");
 const { update } = require("./lib/update.cjs");
@@ -36,8 +36,8 @@ async function stopFirst() {
 }
 
 const COMMANDS = {
-  setup: { help: "Setup: gets everything the game needs, builds it and starts it. Run it again to repair, or to add Quest Helper or RuneLite.",
-    exclusive: true, run: async () => { await stopFirst(); await setup(root, { ask, parts: { questHelper: addQuestHelper, runelite: addRunelite, repairExtras: (_, again) => refreshExtras(root, { again }), play: () => control.play(root) } }); } },
+  setup: { help: "Setup: gets everything the game needs, builds it and starts it. Run it again to repair, or to add RuneLite.",
+    exclusive: true, run: async () => { await stopFirst(); await setup(root, { ask, parts: { runelite: addRunelite, repairExtras: (_, again) => refreshExtras(root, { again }), play: () => control.play(root) } }); } },
   play: { help: "Play: starts the game and opens it in your browser.",
     exclusive: true, run: async () => {
       await control.play(root);

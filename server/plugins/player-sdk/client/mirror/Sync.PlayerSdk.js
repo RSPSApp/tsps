@@ -7,6 +7,8 @@
 // What the client does with a decoded frame (draw it) is not ported: the SDK keeps the decoded state (ClientScene). Round-tripped
 // against the server's real encoders in tests/player-sdk-sync.test.cjs.
 
+const { fromCp1252 } = require("./Frames.PlayerSdk");
+
 const SCENE_SIZE = 104;
 
 // client/common/Direction.ts
@@ -31,8 +33,6 @@ const PlayerUpdateMask = {
   FaceEntity: 0x40, ColorOverride: 0x200, ForceMovement: 0x400, Actions: 0x800, MovementType: 0x1000,
   MovementFlag: 0x2000, ExtendedPublicChat: 0x8000, SpotAnimation: 0x10000,
 };
-
-const cp1252 = new TextDecoder("windows-1252", { fatal: false });
 
 // ------------------------------------------------------------------------------------------------
 // BitStream (client/game/sync/BitStream.ts)
@@ -99,7 +99,7 @@ class BitStream {
   readStringCp1252NullTerminated() {
     const start = this.bytePos;
     while (this.bytePos < this.data.length && this.data[this.bytePos] !== 0) this.bytePos++;
-    const text = this.bytePos > start ? cp1252.decode(this.data.subarray(start, this.bytePos)) : "";
+    const text = this.bytePos > start ? fromCp1252(this.data.subarray(start, this.bytePos)) : "";
     if (this.bytePos < this.data.length) this.bytePos++; // the terminator
     return text;
   }
@@ -550,7 +550,7 @@ class PlayerUpdateDecoder {
     const autoChat = (stream.readUnsignedByteS() | 0) === 1;
     const payload = stream.readBytes(stream.readUnsignedByteC());
     if (payload.length === 0) return undefined;
-    return { color: packedColor >>> 8, effect: packedColor & 0xff, playerType, autoChat, text: cp1252.decode(payload) };
+    return { color: packedColor >>> 8, effect: packedColor & 0xff, playerType, autoChat, text: fromCp1252(payload) };
   }
 
   readExtendedChat(stream) {
@@ -563,7 +563,7 @@ class PlayerUpdateDecoder {
     const payload = stream.readBytes(length);
     if (payload.length === 0) return undefined;
     for (let i = 0; i < extraLen; i++) stream.readUnsignedByteA();
-    return { color: colorId, effect: packedColor & 0xff, playerType, autoChat, text: cp1252.decode(payload) };
+    return { color: colorId, effect: packedColor & 0xff, playerType, autoChat, text: fromCp1252(payload) };
   }
 }
 
@@ -815,7 +815,7 @@ function decodeAppearance(buffer) {
   const text = () => {
     const start = at;
     while (at < buffer.length && buffer[at] !== 0) at++;
-    const value = cp1252.decode(buffer.subarray(start, at));
+    const value = fromCp1252(buffer.subarray(start, at));
     if (at < buffer.length) at++;
     return value;
   };

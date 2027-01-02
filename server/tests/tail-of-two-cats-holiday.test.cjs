@@ -228,6 +228,26 @@ test("a logout inside a copy is saved outside Unferth's house, with the stage as
   }
 });
 
+test("a save made inside a copy and then a crash: the next login is outside Unferth's house, and Bob tells it again", async (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  for (const tick of [520, 553, 601, 690]) {
+    const f = await told(t);
+    await play(f, tick);
+    assert.ok(f.player.getPrivateArea(), `t${tick}: in the copy`);
+    const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+    const back = actor(t, 0, { cat: null, at: [3200, 3200, 0] });
+    codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(back.player);
+    h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+    h.ticks(back, 3);
+    assert.deepEqual([tick, tile(back.player.getLocation()), h.stage(back)], [tick, [2925, 3558, 0], 50]);
+    assert.equal(back.player.getAttribute("tail-of-two-cats:scene-exit") ?? null, null);
+    assert.deepEqual([tick, held(back)], [tick, FREE]);
+    await talkTo(back, NPC.BOB, WONDERFUL);
+  }
+});
+
 test("a Continue sent twice starts one scene, and one after the end starts none", async (t) => {
   const f = await told(t);
   const line = { type: "dialogue_continue", widgetId: (231 << 16) | 5, childIndex: -1 };
@@ -454,14 +474,28 @@ for (const tick of [509, 511, 512]) {
   }
 }
 
-test("a second queued Continue cannot skip the next lair line", async (t) => {
-  const f = await told(t);
-  await play(f, 553);
-  await f.connection.dispatch([CONTINUE, CONTINUE]);
-  h.tick(f);
-  assert.equal(h.shown(f)?.text, CHAT.get(556)[0]);
-  await h.continueLine(f);
-  assert.equal(h.shown(f), null);
+test("two Continues in every tick, as client bytes, pass two lair lines in a row, and the holiday plays to its end once", async (t) => {
+  const { decodeClientPackets } = require("../dist/net/protocol/ClientProtocol");
+  const lair = async (clicks) => {
+    const f = await told(t), seen = [];
+    await play(f, 553);
+    for (let i = 0; i < 260 && h.stage(f) < 60; i++) {
+      const shown = group(f) === 231 && h.shown(f);
+      if (shown) {
+        seen.push(shown.text);
+        await f.connection.dispatch(decodeClientPackets(Buffer.from("3eff7f00e70005".repeat(clicks), "hex")));
+      }
+      h.tick(f);
+    }
+    // Copied now: what the cats say overhead is noted for every test actor there.
+    return { f, seen, sent: [f.log.songs.filter(([, id]) => id === MUSIC), f.log.sounds, f.log.said].map((list) => list.map(([, what]) => what)) };
+  };
+  const { f, seen, sent } = await lair(2);
+  const line = (tick) => CHAT.get(tick)[0].replaceAll("<br>", " ");
+  // 556 and 575 follow at once; 581, 604 and 607 come a tick or more after the line before.
+  assert.deepEqual(seen, [553, 572, 578, 581, 604, 607, 704].map(line));
+  assert.deepEqual([h.stage(f), held(f), h.shown(f)?.text], [60, FREE, "Phew!"]);
+  assert.deepEqual(sent, (await lair(1)).sent, "its song, sounds and words overhead are those of single clicks");
 });
 
 test("a replacement option belongs to the live prompt", async (t) => {

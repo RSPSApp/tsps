@@ -100,7 +100,8 @@ test("pre-quest the ruins entrance is sealed with a message, not a silent no-op"
 /** The open part of each stage's journal page ends with these words (the Wiki's Transcript:The Heart of Darkness/Journal). */
 const JOURNAL_ENDINGS = [
   [0, "to have completed Twilight's Promise."],
-  [2, "I should discuss this with Itzla."],
+  [2, "a plan for dealing with the Twilight Emissaries. I should discuss this with Itzla."], // The Queen has yet to arrive.
+  [6, "failing to stop the attack on the Teomat. I should discuss this with Itzla."],
   [8, "A Contact of his will meet me there."],
   [12, "I should wait in the room for Itzla's Contact to arrive."],
   [14, "I should meet with Itzla's Contact in the room."],

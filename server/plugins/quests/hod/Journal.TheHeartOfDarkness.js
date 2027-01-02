@@ -2,8 +2,9 @@
 /**
  * The Heart of Darkness' quest journal, in the words of the OSRS Wiki's transcript of it (Transcript:The Heart of
  * Darkness/Journal, revid 14942280), live's own spelling included ("Ennuis", "impled", "interuppted"). No recording opens
- * it. Ours: the line breaks, which the transcript doesn't keep; which of our stages shows which of its pages; and the
- * requirements on the not-started page, which it leaves out.
+ * it. Ours: the line breaks, which the transcript doesn't keep; which of our stages shows which of its pages; the
+ * requirements on the not-started page, which it leaves out; and PLAN, its first page without the Queen's visit, for a
+ * player who leaves Itzla before she arrives (it has no page for that).
  */
 const { page } = require("../JournalPage");
 
@@ -15,6 +16,11 @@ const NOT_STARTED = [
   "{have completed [Twilight's Promise{.",
 ];
 
+const PLAN = [
+  "{I spoke to [Prince Itzla Arkan{ in the [Teomat{ atop [Ralos'",
+  "[Rise{. He told me he had a plan for dealing with the [Twilight",
+  "[Emissaries{. I should discuss this with [Itzla{.",
+];
 const QUEENS_VISIT = [
   "{I spoke to [Prince Itzla Arkan{ in the [Teomat{ atop [Ralos'",
   "[Rise{. He told me he had a plan for dealing with the [Twilight",
@@ -281,7 +287,8 @@ const pages = (S) => [
   [S.WOKE, [...GORGE, MEET_CONTACT]],
   [S.PAID, [...GORGE, WAIT_FOR_CONTACT]],
   [S.TO_GORGE, [RENT_ROOM]],
-  [S.STARTED, [QUEENS_VISIT]],
+  [S.QUEEN_LEFT, [QUEENS_VISIT]],
+  [S.STARTED, [PLAN]],
   [0, [NOT_STARTED]],
 ].map(([stage, parts]) => [stage, page(...parts)]);
 

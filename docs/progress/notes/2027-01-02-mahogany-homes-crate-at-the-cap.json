@@ -1,0 +1,5 @@
+{
+  "item": "Minigames/Mahogany Homes",
+  "note": "2027-01-02, branch fix/mahogany-homes-crate-loot: a supply crate is kept, with \"You don't have enough inventory space to open that.\", while the pack holds a stack of its possible loot that has no room for more. It was spent for nothing. Our rule, as for the other openable items: no recording opens a crate at such a stack. Verified by server/tests/mahogany-homes-supply-crate.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/tests/mahogany-homes-supply-crate.test.cjs"]
+}

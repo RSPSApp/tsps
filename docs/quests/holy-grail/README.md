@@ -36,10 +36,12 @@ and on every stage they set.
   and the three of Galahad's talk before the quest (D; after it is inferred) have live's.
 - **fixed** (2027-01-02) King Arthur's feather is in the pack as its box shows (B 844, C 7604), not once it is
   continued. Galahad's tea and its diary task come as the box is continued (D 1317-1321), not as it opens, and
-  outside the quest his kettle has its box (D 1300).
+  before the quest his kettle has its box (D 1300).
 - **fixed** (2027-01-02) The fisherman's bell lay there from the question on. It comes as his last line is continued
-  (B 637, C 7309: 500 ticks less what it still had). Ringing it is heard (sound 3018) and the player turns to the nearest
+  (B 637, C 7309: the one moment that gives both bells the same lifetime, 500 ticks). Ringing it is heard (sound 3018) and the player turns to the nearest
   Grail Maiden (B 691, C 7370).
+- **inferred** (2027-01-02) The recordings show finished talks only: the tea (D 1317-1321) and the bell (B 612-637, C 7278-7309) come
+  at the end. A player who breaks the talk off before that gets neither here; asking again gives it, so nothing is lost for good.
 - **fixed** (2027-01-02) The two whistles in Draynor Manor lie there for 35 ticks (A 725, C 6609); they come back on
   entering the room again (Wiki). They lay for 300.
 - **fixed** (2027-01-02) Sir Percival stood beside the sacks before the box said the sack was opened. He comes out as

@@ -215,6 +215,27 @@ test("a plugin hops through the switcher, as with a click on the row", () => {
     assert.deepEqual(done, []);
 });
 
+test("a world behind a relay, whose number moved up, is not its neighbour", () => {
+    servers = ["Alpha", "Bravo", "Charlie"].map((name) => ({ ...world(name, 1, "nl"), address: "relay.example" }));
+    client.loginState.serverAddress = "elsewhere.example";
+    const bravo = service().getWorlds()!.getWorlds().find((one) => one.getActivity() === "Bravo")!;
+    const target = api.createWorld();
+    target.setId(bravo.getId());
+    target.setAddress(bravo.getAddress());
+    target.setActivity(bravo.getActivity());
+    const go = () => {
+        client.stateMachine.transition(GameState.LOGGED_IN, true);
+        mounted = SWITCHER;
+        api.hopToWorld(target);
+        client.stateMachine.transition(GameState.LOGIN_SCREEN, true);
+        api.changeWorld(target);
+        return done.splice(0).filter((one) => one !== "ask");
+    };
+    assert.deepEqual(go(), ["sound 2266", "hop 1 false", "select_server 1"]);
+    servers = servers.slice(1);
+    assert.deepEqual(go(), []);
+});
+
 test("on the login screen a plugin chooses a listed world", () => {
     const target = api.createWorld();
     target.setId(7);

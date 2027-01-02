@@ -688,7 +688,7 @@ startUp() {
   - `getRegion()` is null for a place we don't know. Canada, the Netherlands, Sweden and Finland are ours.
   - A deployment that hides the world list has only the player's own world in it.
 - **Hopping:** `openWorldHopper()` opens the World Switcher, and `hopToWorld()` presses a world's row in it, so the player is asked first unless they turned that off. `changeWorld()` chooses a world on the login screen.
-  - **Different from RuneLite:** these only go to a world on the list. It is found by its number, and nothing happens when the plugin gives another address with it: most numbers are places in the list, so they can change.
+  - **Different from RuneLite:** these only go to a world on the list. It is found by its number, and nothing happens when the plugin gives another address or activity with it: most numbers are places in the list, so they can change. Give both, because worlds behind a relay share one address.
 - **Icons over heads:** `player.getOverheadIcon()` is the prayer, `npc.getOverheadArchiveIds()` and `getOverheadSpriteIds()` the sprites.
 
 ## 5. Event source map

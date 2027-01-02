@@ -420,6 +420,7 @@ function expandRows(plan, values) {
       walk(entry.rows, here, `${key}.`);
     } else {
       const { variables: _variables, id: _id, ...raw } = entry;
+      if (raw.spawnHotspot && !raw.location) raw.location = polygonHotspot(raw.spawnHotspot).anchor;
       out.push({ row: substitute(raw, here), raw, scope: here });
     }
   });
@@ -626,11 +627,20 @@ const MAX_MINUTES = 24 * 60;
 // A player row's `minutes` as the run's time limit for the host's play.
 const timeLimit = (row) => (row.minutes ? { timeoutMs: Math.round(row.minutes * 60_000) } : {});
 
+function polygonHotspot(id) {
+  const spot = require("../data/DataServer.PlayerSdk").DataServer.wildernessHotspots().find(s => s.id === id);
+  if (!spot?.area.polygon) fail(`Unknown polygon hotspot '${id}'`);
+  return spot;
+}
+
 /** One script row checked and tidied (`declared(value, where)` says whether a "$name" is declared in the row's scope). */
 function normalizeLeaf(row, where, known, declared) {
   const params = row?.params ?? {};
   if (typeof params !== "object" || Array.isArray(params)) fail(`${where}: params must be an object`);
   for (const value of Object.values(params)) declared(value, where);
+  if (row.spawnHotspot !== undefined && (row.players || row.near || typeof row.spawnHotspot !== "string")) {
+    fail(`${where}: spawnHotspot needs a named polygon on a fixed bot row`);
+  }
   const tileVar = declared(row.location, where) && typeof row.location === "string";
   const script = String(row?.script ?? "");
   // A row of named players may only set them up (an account setup, no script).
@@ -680,6 +690,10 @@ function normalizeLeaf(row, where, known, declared) {
   }
   const location = tileVar ? row.location : checkTile(row.location ?? row.at, where);
   if (location) out.location = location;
+  if (row.spawnHotspot !== undefined) {
+    polygonHotspot(row.spawnHotspot);
+    out.spawnHotspot = row.spawnHotspot;
+  }
   if (row.setup) out.setup = row.setup;
   const onDeath = normalizeOnDeath(row.onDeath, where);
   if (onDeath !== undefined) out.onDeath = onDeath;
@@ -1120,21 +1134,30 @@ function forget(name) {
 /** Logs `count` bots in on row `index` of a deployed plan at `at`, remembering their row. */
 function spawnRow(record, index, at, count, deployBots) {
   const row = record.rows[index];
-  const { spawned } = deployBots({
-    script: row.script, count, params: row.params, location: at, setup: row.setup, prefix: row.prefix ?? "Bot", source: record.source,
-    ...(row.names ? { names: row.names } : {}), ...(row.activity ? { activity: row.activity } : {}), ...(row.persistent ? { persistent: true } : {}),
-  });
-  for (const name of spawned) {
-    record.bots.push(name);
-    record.rowOf.set(name, index);
-    if (row.brain) Llm.grant(name, row.brain, { by: record.source }); // a model is a plan's grant: the row names it, no script holds one
+  function spawn(location, amount, names) {
+    const { spawned } = deployBots({
+      script: row.script, count: amount, params: row.params, location, setup: row.setup, prefix: row.prefix ?? "Bot", source: record.source,
+      ...(names ? { names } : {}), ...(row.activity ? { activity: row.activity } : {}), ...(row.persistent ? { persistent: true } : {}),
+    });
+    for (const name of spawned) {
+      record.bots.push(name);
+      record.rowOf.set(name, index);
+      if (row.brain) Llm.grant(name, row.brain, { by: record.source });
+    }
+    return spawned.length;
   }
-  return spawned.length;
+  if (row.spawnHotspot) {
+    const spots = require("./pvp/Hotspots.PlanPvp");
+    const { area } = polygonHotspot(row.spawnHotspot);
+    const tiles = spots.polygonSpawns(area, count);
+    return tiles.reduce((total, tile, i) => total + spawn(tile, 1, row.names?.slice(i, i + 1)), 0);
+  }
+  return spawn(at, count, row.names);
 }
 
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** What makes a row's bots different players (not just a different brain setting): a change here logs them in again. */
-const identityOf = (row) => ({ script: row.script, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, brain: row.brain, prefix: row.prefix, location: row.location, near: row.near, density: row.density, players: undefined });
+const identityOf = (row) => ({ script: row.script, spawnHotspot: row.spawnHotspot, setup: row.setup, names: row.names, activity: row.activity, persistent: row.persistent, brain: row.brain, prefix: row.prefix, location: row.location, near: row.near, density: row.density, players: undefined });
 
 /**
  * Brings a running copy in line with a changed plan, live, matching rows by index: a row that is gone loses its bots (and its

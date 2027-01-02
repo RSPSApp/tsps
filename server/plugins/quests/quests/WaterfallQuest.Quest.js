@@ -528,7 +528,9 @@ module.exports = function registerWaterfallQuest(api) {
   function endScene(player, token) {
     if (travelLocks.get(player) !== token) return false;
     travelLocks.delete(player);
-    player.getMovementQueue().setBlockMovement(false);
+    const queue = player.getMovementQueue();
+    // A scene that noted its hold leaves alone one taken since.
+    if (token.hold === undefined || token.hold === queue.getBlockMovementGeneration?.()) queue.setBlockMovement(false);
     return true;
   }
 
@@ -1382,7 +1384,8 @@ module.exports = function registerWaterfallQuest(api) {
       if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
       sceneStep(player, token, 2, () => {
         finishCrossingMove(player);
-        queue.reset().setBlockMovement(true);
+        // They can act as they arrive: Roving Elves' seed planted on this tick holds them past the door's end.
+        token.hold = queue.reset().setBlockMovement(true).getBlockMovementGeneration?.();
         if (onWay()) player.moveTo(to);
         sceneStep(player, token, 1, () => {
           Scenes.fade(player, false);

@@ -1,3 +1,4 @@
+import { hasValidCoverage, polygonGeometry } from "./WorldZoneGeometry";
 import { getCustomDefinitionKey } from "../../../custom/definitions/CustomDefinitionStore";
 import { applyEditorCustomContent, connectEditorCustomContent, EDITOR_CUSTOM_CONTENT_MESSAGE, mapAlias, resolvePlacement } from "./EditorCustomContent";
 import { OBJECT_SPAWNS_MESSAGE, OBJECT_SPAWNS_REQUEST_MESSAGE, parseObjectSpawns, type ObjectSpawn, type ObjectSpawnsMessage } from "./hostProtocol/objectSpawnsMessage";
@@ -353,11 +354,22 @@ export function parseEditModeWorldDefinition(value: unknown): EditModeWorldDefin
             throw new Error(`World API zone ${index} has invalid tags`);
         }
         const tags = [...new Set(zone.tags)] as EditModeWorldZone["tags"];
+        const description = typeof zone._description === "string" ? { _description: zone._description } : {};
+        if (zone.holes !== undefined) throw new Error(`World API zone ${index} cannot have holes`);
+        if (zone.polygon !== undefined) {
+            const points = zone.polygon;
+            if (!tags.length || !Array.isArray(points) || points.length < 3 || points.length > 1024 ||
+                ["minX", "maxX", "minY", "maxY"].some(key => zone[key] !== undefined) ||
+                !points.every(p => Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n) && n >= 0 && n <= 16384)) ||
+                !hasValidCoverage(points)) throw new Error(`World API zone ${index} has an invalid polygon`);
+            return { ...description, polygon: points, z: worldPlane(zone.z, `World API zone ${index}.z`), tags };
+        }
         if (["minX", "maxX", "minY", "maxY", "z"].every((key) => zone[key] === undefined)) {
-            return { tags };
+            return { ...description, tags };
         }
         if (tags.length === 0) throw new Error(`World API zone ${index} has invalid tags`);
         const parsed: EditModeWorldZone = {
+            ...description,
             minX: worldCoordinate(zone.minX, `World API zone ${index}.minX`),
             maxX: worldCoordinate(zone.maxX, `World API zone ${index}.maxX`),
             minY: worldCoordinate(zone.minY, `World API zone ${index}.minY`),
@@ -1302,7 +1314,8 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
         const renderDistance = Math.ceil(renderer.getFrameRenderDistanceTiles());
         const rects: ZoneGroundRect[] = [];
         for (const zone of world.zones) {
-            if (zone.minX === undefined) continue; // Global rules have no editable rectangle.
+            if (zone.z === undefined) continue; // Global rules have no editable outline.
+            const bounds = zone.polygon ? polygonGeometry(zone.polygon).bounds : zone;
             // F2P land is matched on x/y by the server, so it shows on every plane.
             const showF2p = state.config.showF2pZones && zone.tags.includes("f2p");
             if (!showF2p && !state.config.renderAllHeightLevels && zone.z !== state.config.heightLevel) continue;
@@ -1327,36 +1340,17 @@ export function installEditMode(client: OsrsClient): EditModePlugin {
                 }
                 const mapMinX = map.getRenderBaseWorldX?.() ?? map.mapX * 64;
                 const mapMinY = map.getRenderBaseWorldY?.() ?? map.mapY * 64;
-                const minX = Math.max(zone.minX, mapMinX);
-                const maxX = Math.min(zone.maxX, mapMinX + 63);
-                const minY = Math.max(zone.minY, mapMinY);
-                const maxY = Math.min(zone.maxY, mapMinY + 63);
+                const minX = Math.max(bounds.minX, mapMinX);
+                const maxX = Math.min(bounds.maxX, mapMinX + 63);
+                const minY = Math.max(bounds.minY, mapMinY);
+                const maxY = Math.min(bounds.maxY, mapMinY + 63);
                 if (minX > maxX || minY > maxY) continue;
-                if (showSafe) rects.push({ minX, maxX, minY, maxY, plane: zone.z, colorRgb: 0x86efac, alpha: ZONE_OVERLAY_ALPHA });
-                if (showF2p) rects.push({ minX, maxX, minY, maxY, plane: state.config.heightLevel, colorRgb: 0x93c5fd, alpha: ZONE_OVERLAY_ALPHA });
-                if (showPvp) {
-                    rects.push({
-                        minX,
-                        maxX,
-                        minY,
-                        maxY,
-                        plane: zone.z,
-                        colorRgb: PVP_ZONE_COLOR,
-                        alpha: ZONE_OVERLAY_ALPHA,
-                    });
-                }
-                if (showDuel) rects.push({ minX, maxX, minY, maxY, plane: zone.z, colorRgb: 0xc4b5fd, alpha: ZONE_OVERLAY_ALPHA });
-                if (showMulti) {
-                    rects.push({
-                        minX,
-                        maxX,
-                        minY,
-                        maxY,
-                        plane: zone.z,
-                        colorRgb: MULTI_COMBAT_ZONE_COLOR,
-                        alpha: ZONE_OVERLAY_ALPHA,
-                    });
-                }
+                const footprint = { minX, maxX, minY, maxY, polygon: zone.polygon, plane: zone.z, alpha: ZONE_OVERLAY_ALPHA };
+                if (showSafe) rects.push({ ...footprint, colorRgb: 0x86efac });
+                if (showF2p) rects.push({ ...footprint, plane: state.config.heightLevel, colorRgb: 0x93c5fd });
+                if (showPvp) rects.push({ ...footprint, colorRgb: PVP_ZONE_COLOR });
+                if (showDuel) rects.push({ ...footprint, colorRgb: 0xc4b5fd });
+                if (showMulti) rects.push({ ...footprint, colorRgb: MULTI_COMBAT_ZONE_COLOR });
             }
         }
         ensureZoneGroundOverlay(renderer)?.setRects(rects);

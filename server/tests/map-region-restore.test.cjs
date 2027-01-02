@@ -222,3 +222,64 @@ test('only patch objects precede world edits, and the browser host exports the l
   RegionManager.init();
   assert.ok(RegionManager.getRegionid(257), "startup preserves the new square in the collision index");
 });
+
+test('two plugins can patch Ferox independently, in either order, and restore just their own edits', t => {
+  const { applyMapPatch } = require('../plugins/world/MapPatch');
+  const region = 12700;
+  const maps = MapRegionReplacementManager;
+  t.after(() => maps.removeMapRegion(region));
+  const lobby = { floor: [[3175, 10026, 0, null, null, null, null, null, 189]], add: [[30209, 3175, 10026, 0, 10, 0]] };
+  const camp = { floor: [[3166, 10008, 0, null, null, null, null, null, 63]], add: [[30210, 3166, 10008, 0, 10, 0]] };
+  const patch = (api, changes) => applyMapPatch(api, { regions: { [region]: changes } });
+  const bytes = () => maps.getReplacementMapData(region);
+  patch(owner, lobby);
+  const lobbyOnly = bytes();
+  patch(other, camp);
+  const both = bytes();
+  assert.notDeepEqual(both.objectData, lobbyOnly.objectData);
+  assert.notDeepEqual(both.terrainData, lobbyOnly.terrainData);
+  const snapshot = { regions: [] };
+  owner.emitCustomEvent('editor:map', snapshot);
+  assert.deepEqual(snapshot.regions, [region]);
+  assert.equal(owner.restoreMapRegion(region), true);
+  const campOnly = bytes();
+  assert.equal(other.restoreMapRegion(region), true);
+  patch(other, camp);
+  assert.deepEqual(bytes(), campOnly);
+  patch(owner, lobby);
+  assert.deepEqual(bytes(), both);
+  assert.equal(other.restoreMapRegion(region), true);
+  assert.deepEqual(bytes(), lobbyOnly);
+  assert.equal(owner.restoreMapRegion(region), true);
+  assert.equal(bytes(), null);
+});
+
+test('conflicting Ferox edits fail atomically and saved packs retain priority', t => {
+  const { applyMapPatch } = require('../plugins/world/MapPatch');
+  const maps = MapRegionReplacementManager;
+  const region = 12700;
+  t.after(() => maps.removeMapRegion(region));
+  const floor = [[3175, 10026, 0, null, 4, null, null, null, 189]];
+  const add = [[30209, 3175, 10026, 0, 10, 0]];
+  applyMapPatch(owner, { regions: { [region]: { floor, add } } });
+  const original = maps.getRegionPack(region);
+  const shape = [[3175, 10026, 0, null, null, 3, null, null, null]];
+  for (const edits of [{ floor }, { floor: shape }, { add: [[30210, 3175, 10026, 0, 10, 1]] }]) {
+    assert.throws(() => applyMapPatch(other, { regions: { 1: { new: true }, [region]: edits } }), /Conflicting.*12700.*3175/);
+    assert.equal(maps.getSource(1), null);
+    assert.deepEqual(maps.getRegionPack(region), original);
+  }
+  const rollback = maps.rollbackPoint(region);
+  const native = CacheMaps.getRegion(region);
+  maps.replaceMapRegionData(region, native.terrainData, native.objectData, 'world.pack');
+  applyMapPatch(other, { regions: { [region]: { floor } } });
+  assert.equal(maps.getSource(region), 'world.pack');
+  assert.equal(owner.restoreMapRegion(region), false);
+  rollback();
+  assert.equal(maps.hasPatchLayers(region), true);
+  assert.deepEqual(maps.getRegionPack(region), original);
+  assert.equal(owner.restoreMapRegion(region), true);
+  applyMapPatch(other, { regions: { [region]: { floor: shape } } });
+  assert.throws(() => applyMapPatch(owner, { regions: { [region]: { floor } } }), /Conflicting.*overlay/);
+  assert.equal(other.restoreMapRegion(region), true);
+});

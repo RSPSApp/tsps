@@ -1,3 +1,5 @@
+import { decodeCp1252 } from "../../common/cp1252";
+
 export class BitStream {
     private readonly data: Uint8Array;
     private bytePos = 0;
@@ -237,7 +239,7 @@ export class BitStream {
             bytes.push(value);
         }
         if (bytes.length === 0) return "";
-        return new TextDecoder("windows-1252", { fatal: false }).decode(new Uint8Array(bytes));
+        return decodeCp1252(new Uint8Array(bytes));
     }
 
     readStringCp1252NullTerminated(): string {
@@ -248,7 +250,7 @@ export class BitStream {
             bytes.push(value);
         }
         if (bytes.length === 0) return "";
-        return new TextDecoder("windows-1252", { fatal: false }).decode(new Uint8Array(bytes));
+        return decodeCp1252(new Uint8Array(bytes));
     }
 
     readBytes(length: number): Uint8Array {

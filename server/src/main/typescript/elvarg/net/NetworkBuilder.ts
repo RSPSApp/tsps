@@ -125,6 +125,7 @@ import {
   type LoginTokenEntry,
 } from "./login/LoginTokens";
 import { SessionTokens, type SessionToken } from "./login/SessionTokens";
+import { PasswordUtil } from "../util/PasswordUtil";
 import { LoginLimiter, sharedAddressKey, TOO_MANY_ATTEMPTS, TOO_MANY_ATTEMPTS_MESSAGE } from "./login/LoginLimiter";
 
 const OBJECT_ACTIONS = new ObjectActionPacketListener();
@@ -2011,7 +2012,8 @@ export class ClientConnection {
       protocolName.length > 12 ||
       !Misc.isValidName(protocolName) ||
       password.length < 1 ||
-      password.length > 64
+      password.length > 64 ||
+      !PasswordUtil.hasAllowedCharacters(password)
     ) {
       this.failLogin(3, "Invalid username or password.");
       return;
@@ -2316,6 +2318,12 @@ export class ClientConnection {
     if (GameConstants.PLAYER_PERSISTENCE.heldFromLogin?.(pending.username, pending.profile, { log: true })) {
       this.releasePendingName();
       this.failLogin(BEING_RESTORED, BEING_RESTORED_MESSAGE);
+      return;
+    }
+    if (GameConstants.PLAYER_PERSISTENCE.passwordChangedSince?.(pending.credentialName, this.offlineWriteMark) === true) {
+      // This login was made with the password from before, and entering would write that one back.
+      this.releasePendingName();
+      this.failLogin(3, "Invalid username or password.");
       return;
     }
     if (pending.save && GameConstants.PLAYER_PERSISTENCE.writtenOfflineSince?.(pending.username, this.offlineWriteMark) === true) {

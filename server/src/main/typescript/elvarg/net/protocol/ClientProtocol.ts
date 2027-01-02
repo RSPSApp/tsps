@@ -6,7 +6,7 @@ import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
 import { EntityInteractionMode, INTERACTION_WORLD_DEFAULT, TileInteractionMode } from "./InteractionMode";
 import { deflateSync } from "zlib";
 import { type LocMergePayload, validateLocMerge } from "./LocMerge";
-import { cp1252 } from "../../util/ClientText";
+import { cp1252, fromCp1252 } from "../../util/ClientText";
 
 export const enum ClientPacket {
   NPC_OPTION_2 = 12,
@@ -499,10 +499,11 @@ class Reader {
     return (b1 << 24) | (b0 << 16) | (b3 << 8) | b2;
   }
 
+  /** A NUL-terminated CP1252 string. */
   public string(): string {
     const end = this.data.indexOf(0, this.offset);
     if (end === -1) throw new Error("Unterminated packet string");
-    const value = this.data.toString("latin1", this.offset, end);
+    const value = fromCp1252(this.data.subarray(this.offset, end));
     this.offset = end + 1;
     return value;
   }
@@ -1630,14 +1631,14 @@ export function encodeLocAddChange(
   if (flags === undefined) return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, header);
   header[8] = flags & 0xff;
   if (!overrides.length) return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, header);
-  const names = overrides.map(([index, text]) => [Number(index) & 0xff, String(text)] as const);
-  const payload = Buffer.alloc(9 + 1 + names.reduce((size, [, text]) => size + 1 + Buffer.byteLength(text, "latin1") + 1, 0));
+  const names = overrides.map(([index, text]) => [Number(index) & 0xff, cp1252(String(text))] as const);
+  const payload = Buffer.alloc(9 + 1 + names.reduce((size, [, text]) => size + 1 + text.length + 1, 0));
   header.copy(payload);
   let at = 9;
   payload[at++] = names.length & 0xff;
   for (const [index, text] of names) {
     payload[at++] = index;
-    at += payload.write(text, at, "latin1");
+    at += text.copy(payload, at);
     payload[at++] = 0;
   }
   return encodeServerPacket(ServerPacketId.LOC_ADD_CHANGE, payload);
